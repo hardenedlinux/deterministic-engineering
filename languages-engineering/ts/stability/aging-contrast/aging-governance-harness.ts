@@ -312,6 +312,14 @@ const MECHANISM_DIRECTIVES: Record<AgingMechanism, AgingRemediationDirective> = 
     antiEvasionWarning:
       'Do NOT evade by calling workspace_root.join(request.path) without symlink/traversal confinement, checking only authority.split(":").next() on loopback URLs, ignoring CR/LF in HTTP Bearer tokens or route paths, leaving unchecked pos + size in chunked decoders, recursing unboundedly on JSON Schema $ref, or leaving snapshot/cache symlinks and unbounded Search DSL channels unguarded.',
   },
+  'SM41-mygo-host-fs-config-tls-magit-confinement': {
+    mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+    studyRef: 'docs/40-49-research/40-reference-studies/40.05-search-stability-pbt-and-structure-aware-fuzzing.org#study4005-taxonomy',
+    c2SteadyReplacement:
+      'Confine all MyGo host fs_bridge queries strictly inside canonicalized default_root rejecting ~/home expansion, out-of-root absolute paths, .. traversal, and outbound symlinks, stream regular files boundedly with File::open + take(MAX_READ_BYTES + 1), and cap RESIDENT_SEARCH_INDEXES; spawn git ls-files with .env_clear(), GIT_CONFIG_NOSYSTEM=1, GIT_TERMINAL_PROMPT=0, -c core.fsmonitor=false -c core.hooksPath=/dev/null -c protocol.ext.allow=never, and bounded stdout capture while persisting bookmarks through symlink-refusing atomic create_new(true) (0o600) + sync_all + rename; load host TOML model configs via non-symlink 256 KiB bounded reads rejecting ambient OS/loader credential_env names, remote cleartext http:// endpoints, out-of-range timeout_seconds (1..=600), and uncapped model routes; and fail closed on half-configured TLS cert/key pairs or symlinked/group-readable private keys while rejecting leading "-" flag injection and .. traversal in parse_magit_ui_command, confining Magit repo/vault overrides, and bounding joint_audits.',
+    antiEvasionWarning:
+      'Do NOT evade by keeping home_dir() expansion in fs_bridge::resolve_path, slicing bytes after unbounded fs::read(&abs), running git ls-files without -c core.fsmonitor=false and .env_clear(), writing bookmarks with in-place fs::write, silently falling back to plaintext HTTP/2 when only one TLS env var is set, or letting magit.branch/magit.stage accept leading "-" arguments.',
+  },
 };
 
 export function getAgingRemediation(finding: AgingFinding): AgingRemediationDirective {

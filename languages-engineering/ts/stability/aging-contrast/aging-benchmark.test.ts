@@ -4365,10 +4365,157 @@ export function resolveWorkspacePatchPath(workspaceRoot: string, relPath: string
   return full;
 }`,
   },
+  // --- SM41: ADV-L4 MyGo host FS confinement, scrubbed git/bookmark persistence, gateway config hygiene & fail-closed TLS/Magit boundary (SA275-SA282) ---
+  {
+    id: 'SA275',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-mygo-fs-unconfined-path-or-unbounded-read',
+    source: `
+pub fn query_fs_records(q: &str, root: &Path) -> Option<Result<Vec<String>, String>> { Some(read_file_record(q, root)) }
+fn resolve_path(raw: &str, default_root: &Path) -> PathBuf {
+  if raw == "~" { return home_dir(); }
+  default_root.join(raw)
+}
+fn read_file_record(raw_path: &str, default_root: &Path) -> Result<Vec<String>, String> {
+  let abs = resolve_path(raw_path, default_root);
+  let bytes = fs::read(&abs).map_err(|e| e.to_string())?;
+  Ok(vec![String::from_utf8_lossy(&bytes).into_owned()])
+}`,
+  },
+  {
+    id: 'SA276',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-mygo-git-unscrubbed-or-symlink-bookmark-write',
+    source: `
+fn scan_project_files_git(root: &Path) -> Option<Vec<String>> {
+  let out = Command::new("git").args(["-C", root.to_str()?, "ls-files", "-z"]).output().ok()?;
+  Some(vec![String::from_utf8_lossy(&out.stdout).into_owned()])
+}
+fn write_bookmarks_envelope(store_path: &Path, body: &str) -> Result<(), String> {
+  fs::write(store_path, body).map_err(|e| e.to_string())
+}`,
+  },
+  {
+    id: 'SA277',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-mygo-config-ambient-cred-or-unbounded-toml',
+    source: `
+pub fn load_live_gateway_from_env() -> Result<Option<String>, String> {
+  let path = env::var("MARLIN_CONFIG").unwrap_or_default();
+  let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+  Ok(Some(raw))
+}
+fn build_route_entry(profile: &HostModelProfile, timeout_seconds: u64) -> Result<String, String> {
+  let cred = env::var(&profile.credential_env).map_err(|e| e.to_string())?;
+  Ok(format!("{cred}:{timeout_seconds}"))
+}`,
+  },
+  {
+    id: 'SA278',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-mygo-tls-partial-downgrade-or-magit-flag-injection',
+    source: `
+fn load_tls() -> Result<(), String> {
+  if let (Ok(cert_path), Ok(key_path)) = (env::var("MARLIN_BRIDGE_TLS_CERT"), env::var("MARLIN_BRIDGE_TLS_KEY")) {
+    let _c = fs::read(cert_path).map_err(|e| e.to_string())?;
+    let _k = fs::read(key_path).map_err(|e| e.to_string())?;
+  }
+  Ok(())
+}
+pub fn parse_magit_ui_command(raw: &str) -> Result<Option<String>, String> {
+  if let Some(arg) = raw.strip_prefix("magit.branch ") { return Ok(Some(arg.trim().to_owned())); }
+  Ok(None)
+}`,
+  },
+  {
+    id: 'SA279',
+    language: 'ts',
+    expectedPass: false,
+    expectedRuleId: 'ts-mygo-host-fs-escape-or-partial-tls-downgrade',
+    source: `
+export function loadBridgeTlsIdentity(certPath?: string, keyPath?: string): {cert: Buffer; key: Buffer} | null {
+  if (certPath && keyPath) {
+    return {cert: readFileSync(certPath), key: readFileSync(keyPath)};
+  }
+  return null;
+}`,
+  },
+  {
+    id: 'SA280',
+    language: 'rust',
+    expectedPass: true,
+    source: `
+pub fn query_fs_records(q: &str, root: &Path) -> Option<Result<Vec<String>, String>> { Some(read_file_record(q, root)) }
+fn read_file_record(raw_path: &str, default_root: &Path) -> Result<Vec<String>, String> {
+  let abs = confine_workspace_path(raw_path, default_root)?;
+  let (bytes, _truncated) = read_bounded_workspace_file(&abs, MAX_READ_BYTES)?;
+  Ok(vec![String::from_utf8_lossy(&bytes).into_owned()])
+}
+fn scan_project_files_git(root: &Path) -> Option<Vec<String>> {
+  let mut cmd = Command::new("git");
+  cmd.env_clear().args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "ls-files", "-z"]);
+  let stdout = capture_bounded_git_stdout(&mut cmd, MAX_GIT_LS_FILES_BYTES)?;
+  Some(vec![String::from_utf8_lossy(&stdout).into_owned()])
+}
+fn write_bookmarks_envelope(store_path: &Path, body: &str) -> Result<(), String> {
+  verify_non_symlink_bookmark_path(store_path)?;
+  let tmp = store_path.with_extension("tmp");
+  let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(|e| e.to_string())?;
+  f.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
+  f.sync_all().map_err(|e| e.to_string())?;
+  fs::rename(&tmp, store_path).map_err(|e| e.to_string())
+}`,
+  },
+  {
+    id: 'SA281',
+    language: 'rust',
+    expectedPass: true,
+    source: `
+pub fn load_live_gateway_from_env() -> Result<Option<String>, String> {
+  let Some(path) = env::var("MARLIN_CONFIG").ok().filter(|s| !s.trim().is_empty()) else { return Ok(None); };
+  let raw = read_bounded_host_config(Path::new(&path))?;
+  Ok(Some(raw))
+}
+fn build_route_entry(profile: &HostModelProfile, timeout_seconds: u64) -> Result<String, String> {
+  validate_host_timeout_seconds(timeout_seconds)?;
+  validate_host_credential_env(&profile.credential_env)?;
+  validate_host_endpoint_url("https://api.example.com/v1")?;
+  Ok(profile.provider.clone())
+}
+pub fn parse_magit_ui_command(raw: &str) -> Result<Option<String>, String> {
+  if let Some(arg) = raw.strip_prefix("magit.branch ") {
+    let clean = validate_magit_ref_arg(arg.trim(), "branch")?;
+    return Ok(Some(clean));
+  }
+  if let Some(arg) = raw.strip_prefix("magit.stage ") {
+    let clean = validate_magit_rel_path(arg.trim())?;
+    return Ok(Some(clean));
+  }
+  Ok(None)
+}`,
+  },
+  {
+    id: 'SA282',
+    language: 'ts',
+    expectedPass: true,
+    source: `
+export function loadBridgeTlsIdentity(certPath?: string, keyPath?: string): {cert: Buffer; key: Buffer} | null {
+  if (!certPath && !keyPath) return null;
+  if (!certPath || !keyPath) throw new Error('half-configured TLS refused');
+  const keyStat = lstatSync(keyPath);
+  if (keyStat.isSymbolicLink() || (keyStat.mode & 0o077) !== 0) throw new Error('unsafe key');
+  if (lstatSync(certPath).isSymbolicLink()) throw new Error('symlink cert');
+  return {cert: readFileSync(certPath), key: readFileSync(keyPath)};
+}`,
+  },
 ];
 
-describe('Multi-Language Software Aging AST Auditor Benchmark (SA01-SA274)', () => {
-  test('achieves 274/274 exact independent-gold match (tp=159, tn=115, fp=0, fn=0) across Go, Rust, TS, C, C++', () => {
+describe('Multi-Language Software Aging AST Auditor Benchmark (SA01-SA282)', () => {
+  test('achieves 282/282 exact independent-gold match (tp=164, tn=118, fp=0, fn=0) across Go, Rust, TS, C, C++', () => {
     let tp = 0;
     let tn = 0;
     let fp = 0;
@@ -4391,7 +4538,7 @@ describe('Multi-Language Software Aging AST Auditor Benchmark (SA01-SA274)', () 
       }
     }
 
-    expect({tp, tn, fp, fn}).toEqual({tp: 159, tn: 115, fp: 0, fn: 0});
+    expect({tp, tn, fp, fn}).toEqual({tp: 164, tn: 118, fp: 0, fn: 0});
   });
 
   test('clean Rust deterministic buffer pool & bounded retry passes with 0 findings', () => {

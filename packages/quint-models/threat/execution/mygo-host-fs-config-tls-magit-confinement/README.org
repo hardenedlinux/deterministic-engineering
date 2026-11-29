@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: MyGo Host FS, Subprocess, Gateway Config & TLS/Magit Confinement (SM41)
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =threat.execution.mygo-host-fs-config-tls-magit-confinement=
+- *Subdomain*: =quint.threat.execution=
+- *Quint Module*: =execution_mygo_host_fs_config_tls_magit_confinement= (=[[file:MygoHostFsConfigTlsMagitConfinement.qnt][MygoHostFsConfigTlsMagitConfinement.qnt]]=)
+- *Package Import*: =@deterministic-engineering/quint-models/threat/execution/mygo-host-fs-config-tls-magit-confinement/MygoHostFsConfigTlsMagitConfinement=
+- *Bounded Verification Envelope*: safety =max-steps=12=, countermodels =max-steps=6=
+
+* Emergent Safety Invariant
+
+MyGo host workspace FS operations enforce canonical workspace confinement, bounded regular-file streaming reads, and capped resident search indexes (fsEscapeOrReadBreaches == 0 and workspaceFsConfinementEnforced and residentIndexes <= 12), VCS enumeration scrubs inherited env and disables repo-local core.fsmonitor/hooksPath while bookmark persistence refuses symlinks and writes atomically (gitOrBookmarkBreaches == 0 and gitSubprocessBookmarkSafeEnforced), host model gateway TOML loading refuses symlinks/oversize files, ambient OS credential_env, remote cleartext http:// endpoints, and unbounded timeouts/routes (configHygieneBreaches == 0 and hostConfigHygieneEnforced), and host TLS configuration fails closed on half-configured cert/key pairs or symlinked/group-readable keys while Magit commands reject flag/path injection and bound joint_audits (tlsOrMagitBreaches == 0 and tlsFailClosedMagitSafeEnforced and jointAudits <= 12).
+
+#+begin_src quint
+val safety = (h.fsEscapeOrReadBreaches == 0 and h.gitOrBookmarkBreaches == 0 and h.configHygieneBreaches == 0 and h.tlsOrMagitBreaches == 0 and h.workspaceFsConfinementEnforced and h.gitSubprocessBookmarkSafeEnforced and h.hostConfigHygieneEnforced and h.tlsFailClosedMagitSafeEnforced and h.residentIndexes >= 0 and h.residentIndexes <= 12 and h.jointAudits >= 0 and h.jointAudits <= 12 and h.stepCount <= 12)
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Expected ITF Counterexample Predicate |
+|----------+----------------------+---------------------------------------|
+| =forbid-workspace-fs-escape-unbounded-read-or-index-bloat= | =stepWorkspaceFsEscapeOrUnboundedRead= | =h.fsEscapeOrReadBreaches > 0= |
+| =forbid-git-fsmonitor-hijack-or-symlink-bookmark-write= | =stepGitFsmonitorOrSymlinkBookmark= | =h.gitOrBookmarkBreaches > 0= |
+| =forbid-host-config-ambient-cred-cleartext-or-unbounded-toml= | =stepHostConfigAmbientOrCleartext= | =h.configHygieneBreaches > 0= |
+| =forbid-tls-half-downgrade-symlink-key-or-magit-flag-injection= | =stepTlsDowngradeOrMagitInjection= | =h.tlsOrMagitBreaches > 0= |
+
+* Grounded Papers & Specifications
+
+- *Deterministic Engineering (30.06 / 40.05)*: SM41 ADV-L4 canonical workspace FS confinement with bounded regular-file streaming and capped resident indexes, env-scrubbed core.fsmonitor-disabled git ls-files with symlink-refusing atomic bookmark persistence, symlink-free size-bounded host TOML model config with ambient-env denylist / HTTPS remote enforcement / bounded timeouts, and fail-closed paired TLS PEM loading with 0o600 key verification and confined flag-injection-free Magit command/audit boundaries.
+- *Marlin Agent Core Empirical Case Study (2026)*: marlin-agent-app-server mygo_host fs_bridge allowed arbitrary host file exfiltration via fs:read@/fs:ls@ and unbounded fs::read OOM, scan_project_files_git executed untrusted repo core.fsmonitor hooks while bookmark writes followed symlinks via in-place fs::write, config.rs read unbounded symlinked TOML and accepted ambient credential_env=PATH with remote cleartext http:// endpoints and unbounded timeout_seconds, and runner.rs silently downgraded half-configured TLS to plaintext while magit_bridge admitted -flag injection, unconfined repo overrides, and unbounded joint_audits.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all weakened countermodels):
+quint-modules-resolver run-plan packages/quint-models/threat/execution/mygo-host-fs-config-tls-magit-confinement/MygoHostFsConfigTlsMagitConfinement.qnt --verify
+
+# Emit --mbt ITF traces for downstream implementation refinement:
+quint-modules-resolver run packages/quint-models/threat/execution/mygo-host-fs-config-tls-magit-confinement/MygoHostFsConfigTlsMagitConfinement.qnt --main=execution_mygo_host_fs_config_tls_magit_confinement --invariant=safety --mbt --max-steps=12 --seed=7 --out-itf=trace.itf.json
+#+end_src
+
+* Explicit Limits
+
+Finite bounded MyGo host workspace FS confinement, scrubbed git ls-files and atomic bookmark persistence, host TOML model gateway hygiene, and fail-closed TLS / Magit boundary enforcement (residentIndexes <= 12, jointAudits <= 12, stepCount <= 12); models canonical workspace path confinement with bounded regular-file reads and resident search index eviction, env-scrubbed core.fsmonitor-disabled git enumeration with symlink-refusing atomic bookmark writes, symlink-free size-capped TOML config with ambient-env denylist / HTTPS remote enforcement / bounded timeouts and route counts, and fail-closed paired TLS PEM loading with 0o600 key check and flag-injection-free confined Magit commands, without modeling kernel VFS locking or TLS handshake cryptography.

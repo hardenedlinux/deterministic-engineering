@@ -46,7 +46,8 @@ export type AgingMechanism =
   | 'SM37-process-signal-ledger-fanout-confinement'
   | 'SM38-defense-pillar-crypto-state-confinement'
   | 'SM39-tui-config-supervisor-probe-confinement'
-  | 'SM40-asp-patch-transport-schema-cache-confinement';
+  | 'SM40-asp-patch-transport-schema-cache-confinement'
+  | 'SM41-mygo-host-fs-config-tls-magit-confinement';
 
 export interface AgingFinding {
   ruleId: string;
@@ -2748,6 +2749,131 @@ function auditRust(clean: string): AgingFinding[] {
     }
   }
 
+  // 98. Rust MyGo host fs_bridge resolves paths outside default_root (~/absolute/.. traversal/symlink) or slurps unbounded files via fs::read before slicing (ADV-L4, SM41).
+  const readFileRecMatch = /\bfn\s+read_file_record\s*\([^)]*\)/.exec(clean);
+  if (readFileRecMatch) {
+    const fnBody = extractBraceBlock(clean, readFileRecMatch.index);
+    const rawSlurp = /\bfs::read\s*\(/.test(fnBody);
+    const hasConfinement =
+      /\b(?:confine_workspace_path|read_bounded_workspace_file|starts_with)\b/.test(fnBody);
+    if (rawSlurp || !hasConfinement) {
+      findings.push({
+        ruleId: 'rust-mygo-fs-unconfined-path-or-unbounded-read',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, readFileRecMatch.index),
+        message: 'read_file_record slurps unbounded files via fs::read or omits canonical workspace-root confinement and non-symlink regular-file checks (ADV-L4, SM41).',
+      });
+    }
+  }
+  const mygoResolvePathMatch = /\bfn\s+resolve_path\s*\([^)]*\)/.exec(clean);
+  if (mygoResolvePathMatch && /\bquery_fs_records\b/.test(clean)) {
+    const fnBody = extractBraceBlock(clean, mygoResolvePathMatch.index);
+    if (/\bhome_dir\s*\(\s*\)/.test(fnBody) && !/\.starts_with\s*\(/.test(fnBody)) {
+      findings.push({
+        ruleId: 'rust-mygo-fs-unconfined-path-or-unbounded-read',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, mygoResolvePathMatch.index),
+        message: 'fs_bridge resolve_path expands ~/ and arbitrary absolute paths without canonical starts_with confinement inside default_root (ADV-L4, SM41).',
+      });
+    }
+  }
+
+  // 99. Rust MyGo host scan_project_files_git spawns unscrubbed git (honoring repo core.fsmonitor RCE) with unbounded .output(), OR write_bookmarks_envelope uses symlink-following non-atomic fs::write (ADV-L4, SM41).
+  const scanGitMatch = /\bfn\s+scan_project_files_git\s*\([^)]*\)/.exec(clean);
+  if (scanGitMatch) {
+    const fnBody = extractBraceBlock(clean, scanGitMatch.index);
+    const hasEnvScrub = /\.env_clear\s*\(\s*\)/.test(fnBody);
+    const disablesFsmonitor = /core\.fsmonitor=false/.test(fnBody);
+    const rawOutput = /\.output\s*\(\s*\)/.test(fnBody);
+    if (!hasEnvScrub || !disablesFsmonitor || rawOutput) {
+      findings.push({
+        ruleId: 'rust-mygo-git-unscrubbed-or-symlink-bookmark-write',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, scanGitMatch.index),
+        message: 'scan_project_files_git spawns git without .env_clear(), -c core.fsmonitor=false / hooksPath=/dev/null, or bounded stdout capture (ADV-L4, SM41).',
+      });
+    }
+  }
+  const writeBookmarkMatch = /\bfn\s+write_bookmarks_envelope\s*\([^)]*\)/.exec(clean);
+  if (writeBookmarkMatch) {
+    const fnBody = extractBraceBlock(clean, writeBookmarkMatch.index);
+    const usesDirectWrite = /\bfs::write\s*\(/.test(fnBody);
+    const hasSymlinkAndAtomic =
+      /\b(?:symlink_metadata|verify_non_symlink_bookmark_path)\b/.test(fnBody) &&
+      /create_new\s*\(\s*true\s*\)/.test(fnBody);
+    if (usesDirectWrite || !hasSymlinkAndAtomic) {
+      findings.push({
+        ruleId: 'rust-mygo-git-unscrubbed-or-symlink-bookmark-write',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, writeBookmarkMatch.index),
+        message: 'write_bookmarks_envelope writes in-place via fs::write or omits symlink refusal and create_new(true) atomic rename persistence (ADV-L4, SM41).',
+      });
+    }
+  }
+
+  // 100. Rust MyGo host config.rs reads unbounded symlinked TOML via fs::read_to_string OR resolves ambient credential_env / cleartext remote HTTP / unbounded timeout_seconds (ADV-L4, SM41).
+  const loadGatewayEnvMatch = /\bfn\s+load_live_gateway_from_env\s*\([^)]*\)/.exec(clean);
+  if (loadGatewayEnvMatch) {
+    const fnBody = extractBraceBlock(clean, loadGatewayEnvMatch.index);
+    if (/\bfs::read_to_string\s*\(/.test(fnBody)) {
+      findings.push({
+        ruleId: 'rust-mygo-config-ambient-cred-or-unbounded-toml',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, loadGatewayEnvMatch.index),
+        message: 'load_live_gateway_from_env reads host TOML via raw fs::read_to_string without symlink refusal, regular-file check, or MAX_HOST_CONFIG_BYTES ceiling (ADV-L4, SM41).',
+      });
+    }
+  }
+  const buildRouteMatch = /\bfn\s+build_route_entry\s*\([^)]*\)/.exec(clean);
+  if (buildRouteMatch) {
+    const fnBody = extractBraceBlock(clean, buildRouteMatch.index);
+    const validatesCred = /\b(?:validate_host_credential_env|is_safe_host_credential_env)\b/.test(fnBody);
+    const validatesEndpoint = /\bvalidate_host_endpoint_url\b/.test(fnBody);
+    const validatesTimeout = /\b(?:validate_host_timeout_seconds|MAX_HOST_TIMEOUT_SECS)\b/.test(fnBody);
+    if (!validatesCred || !validatesEndpoint || !validatesTimeout) {
+      findings.push({
+        ruleId: 'rust-mygo-config-ambient-cred-or-unbounded-toml',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, buildRouteMatch.index),
+        message: 'build_route_entry omits ambient credential_env validation, remote HTTPS endpoint enforcement, or bounded timeout_seconds range checks (ADV-L4, SM41).',
+      });
+    }
+  }
+
+  // 101. Rust MyGo host runner silently downgrades half-configured TLS to plaintext or reads cert/key via raw fs::read, OR magit_bridge parse_magit_ui_command admits -flag / traversal inputs (ADV-L4, SM41).
+  const tlsEnvPairMatch = /if\s+let\s*\(\s*Ok\s*\(\s*cert_path\s*\)\s*,\s*Ok\s*\(\s*key_path\s*\)\s*\)/.exec(clean);
+  if (tlsEnvPairMatch && /MARLIN_BRIDGE_TLS_CERT/.test(clean) && /MARLIN_BRIDGE_TLS_KEY/.test(clean)) {
+    findings.push({
+      ruleId: 'rust-mygo-tls-partial-downgrade-or-magit-flag-injection',
+      mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+      language: 'rust',
+      line: lineOfIndex(clean, tlsEnvPairMatch.index),
+      message: 'MyGo host TLS setup pairs MARLIN_BRIDGE_TLS_CERT and MARLIN_BRIDGE_TLS_KEY with `if let (Ok, Ok)` silently downgrading half-configured TLS to plaintext and using raw fs::read without symlink/0o600 key checks (ADV-L4, SM41).',
+    });
+  }
+  const parseMagitCmdMatch = /\bfn\s+parse_magit_ui_command\s*\([^)]*\)/.exec(clean);
+  if (parseMagitCmdMatch) {
+    const fnBody = extractBraceBlock(clean, parseMagitCmdMatch.index);
+    const validatesInputs =
+      /\b(?:validate_magit_rel_path|validate_magit_ref_arg)\b/.test(fnBody) ||
+      (/starts_with\s*\(\s*'-'\s*\)/.test(fnBody) && /\.\./.test(fnBody));
+    if (!validatesInputs) {
+      findings.push({
+        ruleId: 'rust-mygo-tls-partial-downgrade-or-magit-flag-injection',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, parseMagitCmdMatch.index),
+        message: 'parse_magit_ui_command admits leading "-" flag-injection tokens or ".." traversal paths into MagitAction variants (ADV-L4, SM41).',
+      });
+    }
+  }
+
   return findings;
 }
 
@@ -3231,6 +3357,22 @@ function auditTypeScript(clean: string): AgingFinding[] {
         language: 'ts',
         line: lineOfIndex(clean, tsPatchPathMatch.index),
         message: 'resolveWorkspacePatchPath joins untrusted patch path onto workspaceRoot without rejecting absolute paths, ".." traversal, or symlinks (ADV-L4, SM40).',
+      });
+    }
+  }
+
+  // 34. TS loadBridgeTlsIdentity silently downgrades half-configured cert/key pairs to plaintext instead of failing closed (ADV-L4, SM41).
+  const tsTlsLoadMatch = /\bfunction\s+loadBridgeTlsIdentity\s*\([^)]*\)(?:\s*:\s*(?:\{[^}]*\}|[^{])+)?\{/.exec(clean);
+  if (tsTlsLoadMatch) {
+    const fnBody = extractBraceBlock(clean, tsTlsLoadMatch.index + tsTlsLoadMatch[0].length - 1);
+    const hasHalfConfigRefusal = /throw\s+new\s+Error/.test(fnBody) && /\b(?:lstatSync|isSymbolicLink|mode)\b/.test(fnBody);
+    if (!hasHalfConfigRefusal) {
+      findings.push({
+        ruleId: 'ts-mygo-host-fs-escape-or-partial-tls-downgrade',
+        mechanism: 'SM41-mygo-host-fs-config-tls-magit-confinement',
+        language: 'ts',
+        line: lineOfIndex(clean, tsTlsLoadMatch.index),
+        message: 'loadBridgeTlsIdentity silently skips TLS on half-configured cert/key pairs or reads PEM files without symlink and permission checks (ADV-L4, SM41).',
       });
     }
   }
