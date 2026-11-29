@@ -320,6 +320,14 @@ const MECHANISM_DIRECTIVES: Record<AgingMechanism, AgingRemediationDirective> = 
     antiEvasionWarning:
       'Do NOT evade by keeping home_dir() expansion in fs_bridge::resolve_path, slicing bytes after unbounded fs::read(&abs), running git ls-files without -c core.fsmonitor=false and .env_clear(), writing bookmarks with in-place fs::write, silently falling back to plaintext HTTP/2 when only one TLS env var is set, or letting magit.branch/magit.stage accept leading "-" arguments.',
   },
+  'SM42-scheme-bridge-writeback-actor-aot-confinement': {
+    mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+    studyRef: 'docs/40-49-research/40-reference-studies/40.05-search-stability-pbt-and-structure-aware-fuzzing.org#study4005-taxonomy',
+    c2SteadyReplacement:
+      'Confine all UnifiedSchemeBridge read, command-payload, and workspace .org bundle paths inside canonical workspace_root refusing ~/ expansion, .. traversal, and symlinked files/dirs with 512 KiB regular-file streaming; validate target confinement BEFORE creating any parent directory in write_workspace_file_atomic and stage through unique PID+seq create_new(true) (0o600) + write_all + sync_all + rename + parent sync while bounding SwrCache at MAX_SWR_CACHE_ENTRIES with RAII in_flight Drop cleanup; replace unbounded SchemeBridgeActor mpsc::channel() with bounded sync_channel + try_send backpressure and payload caps while prioritizing binary-owned non-symlink gerbil_package_root() ahead of untrusted workspace/CWD ./scheme in marlin-app-server; and run AOT compiler commands with Stdio::null(), bounded concurrent stdout/stderr capture, timeout termination, and non-symlink bounded object reads.',
+    antiEvasionWarning:
+      'Do NOT evade by calling fs::create_dir_all(parent) before verifying resolved.starts_with(&ws_canon), staging write-back files with shared PID-only fs::write without sync_all, keeping unbounded SwrCache or SchemeBridgeActor mpsc::channel(), prioritizing untrusted MARLIN_BRIDGE_WORKSPACE_ROOT/scheme or cwd/scheme over gerbil_package_root(), or executing unbounded command.output() / symlink-following fs::read in AOT runner.',
+  },
 };
 
 export function getAgingRemediation(finding: AgingFinding): AgingRemediationDirective {

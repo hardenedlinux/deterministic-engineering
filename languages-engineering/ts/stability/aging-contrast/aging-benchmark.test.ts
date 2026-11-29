@@ -4512,10 +4512,173 @@ export function loadBridgeTlsIdentity(certPath?: string, keyPath?: string): {cer
   return {cert: readFileSync(certPath), key: readFileSync(keyPath)};
 }`,
   },
+  // --- SM42: ADV-L4 Scheme Bridge workspace read/write-back, bounded SwrCache/Actor, trusted boot & AOT runner confinement (SA283-SA290) ---
+  {
+    id: 'SA283',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-scheme-bridge-unconfined-read-or-bundle-symlink',
+    source: `
+impl UnifiedSchemeBridge {
+  fn expand_workspace_path(&self, raw: &str) -> PathBuf {
+    if let Some(rest) = raw.strip_prefix("~/") { return PathBuf::from(rest); }
+    self.workspace_root.join(raw)
+  }
+  fn resolve_file_payload(&self, arg: &str) -> Result<String, String> {
+    let expanded = self.expand_workspace_path(arg);
+    let bytes = fs::read(&expanded).map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+  }
+}`,
+  },
+  {
+    id: 'SA284',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-scheme-bridge-precheck-mkdir-shared-tmp-or-unbounded-swr',
+    source: `
+impl<K, V> SwrCache<K, V> {
+  pub fn insert_keys(&self, keys: Vec<K>, value: V) {
+    if let Ok(mut map) = self.entries.write() {
+      for k in keys { map.insert(k, value.clone()); }
+    }
+  }
+}
+fn write_workspace_file_atomic(ws_canon: &Path, candidate: &Path, updated: &str) -> Result<(), String> {
+  if let Some(parent) = candidate.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+  if !candidate.starts_with(ws_canon) { return Err("escape".into()); }
+  let tmp_path = candidate.with_extension("tmp");
+  fs::write(&tmp_path, updated.as_bytes()).map_err(|e| e.to_string())?;
+  fs::rename(&tmp_path, candidate).map_err(|e| e.to_string())
+}`,
+  },
+  {
+    id: 'SA285',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-scheme-actor-unbounded-channel-or-cwd-scheme-hijack',
+    source: `
+impl<'rt> SchemeBridgeActor<'rt> {
+  pub fn bootstrap() -> mpsc::Sender<Req> {
+    let (tx, _rx) = mpsc::channel();
+    tx
+  }
+}
+fn resolve_scheme_dir() -> PathBuf {
+  if let Ok(ws_root) = std::env::var("MARLIN_BRIDGE_WORKSPACE_ROOT") {
+    return PathBuf::from(ws_root).join("scheme");
+  }
+  gerbil_package_root()
+}`,
+  },
+  {
+    id: 'SA286',
+    language: 'rust',
+    expectedPass: false,
+    expectedRuleId: 'rust-aot-unbounded-output-or-symlink-object-read',
+    source: `
+fn run_aot_command(program: &Path, args: &[String]) -> String {
+  let mut command = Command::new(program);
+  command.args(args);
+  let output = command.output().expect("run");
+  String::from_utf8_lossy(&output.stdout).into_owned()
+}
+fn object_file_symbol_names(path: &Path) -> Result<Vec<String>, String> {
+  let bytes = fs::read(path).map_err(|e| e.to_string())?;
+  Ok(vec![bytes.len().to_string()])
+}`,
+  },
+  {
+    id: 'SA287',
+    language: 'ts',
+    expectedPass: false,
+    expectedRuleId: 'ts-scheme-bridge-writeback-precheck-mkdir-or-cwd-hijack',
+    source: `
+export function writeWorkspaceSchemeFile(wsRoot: string, target: string, content: string): void {
+  const full = join(wsRoot, target);
+  mkdirSync(dirname(full), {recursive: true});
+  if (!full.startsWith(wsRoot)) throw new Error('escape');
+  writeFileSync(full, content);
+}`,
+  },
+  {
+    id: 'SA288',
+    language: 'rust',
+    expectedPass: true,
+    source: `
+impl<K, V> SwrCache<K, V> {
+  pub fn insert_keys(&self, keys: Vec<K>, value: V) {
+    if let Ok(mut map) = self.entries.write() {
+      for k in keys {
+        if map.len() >= MAX_SWR_CACHE_ENTRIES { map.clear(); }
+        map.insert(k, value.clone());
+      }
+    }
+  }
+}
+impl UnifiedSchemeBridge {
+  fn resolve_file_payload(&self, arg: &str) -> Result<String, String> {
+    let confined = self.confine_scheme_workspace_path(arg)?;
+    let bytes = read_bounded_scheme_file(&confined, MAX_SCHEME_BRIDGE_FILE_BYTES)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+  }
+  fn write_workspace_file_atomic(&self, target: &str, updated: &str) -> Result<PathBuf, String> {
+    let resolved = self.confine_scheme_workspace_write_target(target)?;
+    if !resolved.starts_with(&self.workspace_root) { return Err("escape".into()); }
+    if let Some(parent) = resolved.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+    let tmp_path = resolved.with_extension("tmp");
+    let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp_path).map_err(|e| e.to_string())?;
+    f.write_all(updated.as_bytes()).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())?;
+    fs::rename(&tmp_path, &resolved).map_err(|e| e.to_string())?;
+    Ok(resolved)
+  }
+}`,
+  },
+  {
+    id: 'SA289',
+    language: 'rust',
+    expectedPass: true,
+    source: `
+impl<'rt> SchemeBridgeActor<'rt> {
+  pub fn bootstrap() -> mpsc::SyncSender<Req> {
+    let (tx, _rx) = mpsc::sync_channel(MAX_BRIDGE_ACTOR_QUEUE);
+    tx
+  }
+}
+fn resolve_scheme_dir() -> PathBuf {
+  resolve_trusted_scheme_dir(std::env::var("MARLIN_SCHEME_DIR").ok().as_deref(), &gerbil_package_root())
+    .unwrap_or_else(|_| gerbil_package_root())
+}
+fn run_aot_command(program: &Path, args: &[String]) -> String {
+  let mut command = Command::new(program);
+  command.stdin(Stdio::null()).args(args);
+  run_bounded_aot_subprocess(&mut command, MAX_AOT_COMMAND_OUTPUT_BYTES, MAX_AOT_COMMAND_TIMEOUT)
+}
+fn object_file_symbol_names(path: &Path) -> Result<Vec<String>, String> {
+  let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+  if meta.file_type().is_symlink() || meta.len() > MAX_AOT_OBJECT_BYTES { return Err("refused".into()); }
+  let bytes = read_bounded_regular_file(path, MAX_AOT_OBJECT_BYTES)?;
+  Ok(vec![bytes.len().to_string()])
+}`,
+  },
+  {
+    id: 'SA290',
+    language: 'ts',
+    expectedPass: true,
+    source: `
+export function writeWorkspaceSchemeFile(wsRoot: string, target: string, content: string): void {
+  const full = resolve(wsRoot, target);
+  if (!full.startsWith(wsRoot)) throw new Error('escape');
+  if (existsSync(full) && lstatSync(full).isSymbolicLink()) throw new Error('symlink');
+  mkdirSync(dirname(full), {recursive: true});
+  writeFileSync(full, content);
+}`,
+  },
 ];
 
-describe('Multi-Language Software Aging AST Auditor Benchmark (SA01-SA282)', () => {
-  test('achieves 282/282 exact independent-gold match (tp=164, tn=118, fp=0, fn=0) across Go, Rust, TS, C, C++', () => {
+describe('Multi-Language Software Aging AST Auditor Benchmark (SA01-SA290)', () => {
+  test('achieves 290/290 exact independent-gold match (tp=169, tn=121, fp=0, fn=0) across Go, Rust, TS, C, C++', () => {
     let tp = 0;
     let tn = 0;
     let fp = 0;
@@ -4538,7 +4701,7 @@ describe('Multi-Language Software Aging AST Auditor Benchmark (SA01-SA282)', () 
       }
     }
 
-    expect({tp, tn, fp, fn}).toEqual({tp: 164, tn: 118, fp: 0, fn: 0});
+    expect({tp, tn, fp, fn}).toEqual({tp: 169, tn: 121, fp: 0, fn: 0});
   });
 
   test('clean Rust deterministic buffer pool & bounded retry passes with 0 findings', () => {

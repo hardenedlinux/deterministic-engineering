@@ -78,8 +78,14 @@ bounded regular-file streaming, env-scrubbed =core.fsmonitor=false= VCS
 enumeration & symlink-refusing atomic bookmark persistence, symlink-free
 size-capped host TOML model gateway config hygiene (ambient =credential_env=,
 remote HTTPS, bounded timeouts/routes), and fail-closed paired TLS PEM loading
-with =0o600= key checks & confined flag-free Magit commands/audits defects*
-(=SM1=–=SM41= in
+with =0o600= key checks & confined flag-free Magit commands/audits, and hostile
+(=ADV-L4=) =UnifiedSchemeBridge= workspace read/command/Org-Babel/=org=-bundle
+confinement, pre-mkdir symlink-safe atomic write-back with =create_new(true)= +
+=sync_all()= & bounded panic-safe =SwrCache=, bounded =SchemeBridgeActor=
+=sync_channel(64)= backpressure & trusted non-symlink =marlin-app-server= Scheme
+boot, and AOT link-unit runner symlink-free =output_dir=/object reads with
+bounded concurrent subprocess capture & timeout defects*
+(=SM1=–=SM42= in
 [[file:../../40-49-research/40-reference-studies/40.04-software-aging-and-steady-state-stability.org][40.04]],
 [[file:../../40-49-research/40-reference-studies/40.05-search-stability-pbt-and-structure-aware-fuzzing.org][40.05]],
 and [[file:../../40-49-research/40-reference-studies/40.06-ci-cd-scientific-caching-and-subdomain-sharding.org][40.06]])
@@ -88,7 +94,7 @@ realistic multi-layer agent/UI architectures (**Marlin Rust/Scheme Host + MyGo
 Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
 
 - *Independent Gold & Mandatory Adversarial Pressure Floor (=>= ADV-L3=, Target =ADV-L4=)*:
-  Every static case (=SA01=–=SA282=), closed-loop persona, formal countermodel,
+  Every static case (=SA01=–=SA290=), closed-loop persona, formal countermodel,
   metamorphic search property (=MR1=–=MR6=), structure-aware / hostile fuzz
   property, and runtime soak/exploit assertion carries a fixed independent
   expected outcome (=pass= vs. =refuse= + exact mechanism / rule / ITF
@@ -96,8 +102,8 @@ Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
   =ADV-L1= happy-path-only suites are formally rejected in Lean 4).
 - *Five Coupled Verification Layers*:
   1. *Formal Finite-State Models (Quint + Apalache 0.62.1 + 100% =--mbt=)*:
-     42 stability & AI-defensive models (138 auto-derived countermodels — with
-     =SM22= marking the 100th and =SM41= marking the **119th Quint formal
+     43 stability & AI-defensive models (142 auto-derived countermodels — with
+     =SM22= marking the 100th and =SM42= marking the **120th Quint formal
      model** in the repository!) + 3 UI concurrency kernel models (7
      auto-derived countermodels) covering cyclic
      drain, buffer ratchet, metastable retry collapse, GC headroom pacing,
@@ -215,12 +221,19 @@ Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
      env-scrubbed =core.fsmonitor=false= =git ls-files= & symlink-refusing
      atomic bookmark persistence, symlink-free size-capped host TOML model
      gateway hygiene, and fail-closed paired TLS PEM loading with =0o600= key
-     checks & confined flag-free Magit commands/audits (=SM41=).
+     checks & confined flag-free Magit commands/audits (=SM41=), and hostile
+     =ADV-L4= =UnifiedSchemeBridge= workspace read/command/Org-Babel/=org=
+     bundle confinement, pre-mkdir symlink-safe atomic write-back with
+     =create_new(true)+sync_all()= & bounded panic-safe =SwrCache=, bounded
+     =SchemeBridgeActor= =sync_channel(64)= backpressure & trusted non-symlink
+     =marlin-app-server= Scheme boot, and AOT runner symlink-free
+     =output_dir=/object reads with bounded concurrent subprocess capture &
+     timeout (=SM42=).
   2. *Unbounded Algebraic & LeanPoo Object Proofs (Lean 4)*:
      [[file:../../../packages/lean-models/DeterministicEngineering/Core/Stability.lean][Core/Stability.lean]]
-     (Sections 1–17, 51 theorems, zero =sorry=) plus 25 dedicated objectified
-     =LeanPoo= domain modules (297 theorems, zero =sorry=, 348 total stability
-     & AI-defensive theorems; 745 committed audited theorems across all 59 Lean
+     (Sections 1–17, 51 theorems, zero =sorry=) plus 26 dedicated objectified
+     =LeanPoo= domain modules (309 theorems, zero =sorry=, 360 total stability
+     & AI-defensive theorems; 757 committed audited theorems across all 60 Lean
      modules):
      [[file:../../../packages/lean-models/DeterministicEngineering/Engineering/StreamingOutputBudget.lean][Engineering/StreamingOutputBudget.lean]]
      (=SM17=, 10 theorems),
@@ -363,7 +376,16 @@ Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
      atomic bookmark persistence, symlink-free size-capped host TOML model
      gateway config hygiene, fail-closed paired TLS PEM loading with =0o600=
      key verification & confined flag-free Magit commands/audits, live
-     countermodels, and regression-invalidated =LeanPoo.Proof.reuse=),
+     countermodels, and regression-invalidated =LeanPoo.Proof.reuse=), and
+     [[file:../../../packages/lean-models/DeterministicEngineering/Engineering/SchemeBridgeWritebackActorAotConfinement.lean][Engineering/SchemeBridgeWritebackActorAotConfinement.lean]]
+     (=SM42=, 60th committed Lean module, 12 theorems proving canonical
+     workspace-confined =UnifiedSchemeBridge= reads/commands/Org-Babel/=org=
+     bundles, pre-mkdir symlink-safe atomic write-back & bounded panic-safe
+     =SwrCache=, bounded =SchemeBridgeActor= =sync_channel(64)= backpressure &
+     trusted non-symlink =marlin-app-server= Scheme boot, AOT runner
+     symlink-free =output_dir=/object reads & bounded concurrent subprocess
+     capture/timeout, live countermodels, and regression-invalidated
+     =LeanPoo.Proof.reuse=),
      proving arbitrary-cycle zero drift, ARB linear exhaustion, spike-independent
      capped pool ceilings, GC headroom cycle bounds, bounded fan-out retention,
      bounded-projection idle-eviction liveness, lag-resync/coalesced
@@ -399,7 +421,7 @@ Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
        soak, and native OLS Slope Oracle.
      - TypeScript / Bun: Reusable Independent Steady-State Slope Oracle
        ([[file:../../../languages-engineering/ts/stability/aging-contrast/slope-oracle.ts][slope-oracle.ts]]),
-       live Quint =--mbt= ITF state-machine refinement across all 42 formal
+       live Quint =--mbt= ITF state-machine refinement across all 43 formal
        stability & AI-defensive models
        ([[file:../../../languages-engineering/ts/stability/aging-contrast/mbt-stability-replay.test.ts][mbt-stability-replay.test.ts]],
        [[file:../../../languages-engineering/ts/stability/aging-contrast/ipc-ime-chaos-fuzz.test.ts][ipc-ime-chaos-fuzz.test.ts]],
@@ -429,31 +451,32 @@ Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
        [[file:../../../languages-engineering/ts/stability/aging-contrast/defense-pillar-crypto-state-confinement-fuzz.test.ts][defense-pillar-crypto-state-confinement-fuzz.test.ts]],
        [[file:../../../languages-engineering/ts/stability/aging-contrast/tui-config-supervisor-probe-confinement-fuzz.test.ts][tui-config-supervisor-probe-confinement-fuzz.test.ts]],
        [[file:../../../languages-engineering/ts/stability/aging-contrast/asp-patch-transport-schema-cache-confinement-fuzz.test.ts][asp-patch-transport-schema-cache-confinement-fuzz.test.ts]],
-       and [[file:../../../languages-engineering/ts/stability/aging-contrast/mygo-host-fs-config-tls-magit-confinement-fuzz.test.ts][mygo-host-fs-config-tls-magit-confinement-fuzz.test.ts]]),
+       [[file:../../../languages-engineering/ts/stability/aging-contrast/mygo-host-fs-config-tls-magit-confinement-fuzz.test.ts][mygo-host-fs-config-tls-magit-confinement-fuzz.test.ts]],
+       and [[file:../../../languages-engineering/ts/stability/aging-contrast/scheme-bridge-writeback-actor-aot-confinement-fuzz.test.ts][scheme-bridge-writeback-actor-aot-confinement-fuzz.test.ts]]),
        500-case parametric search metamorphic fuzzing across =MR1=–=MR6= with
        3 deterministic refutations ([[file:../../../languages-engineering/ts/stability/aging-contrast/search-metamorphic-fuzz.test.ts][search-metamorphic-fuzz.test.ts]]),
-       12,500-trial structure-aware & hostile =ADV-L4= fuzzing (250 trials each
-       across =SM12=–=SM21= + 500 hostile =ADV-L4= trials each for =SM22=–=SM41=
-       + 180 live Quint ITF MBT traces), live self-auditing CI workflow/CAS tests,
+       13,000-trial structure-aware & hostile =ADV-L4= fuzzing (250 trials each
+       across =SM12=–=SM21= + 500 hostile =ADV-L4= trials each for =SM22=–=SM42=
+       + 186 live Quint ITF MBT traces), live self-auditing CI workflow/CAS tests,
        and the 4-layer Marlin + MyGo + WebView UI soak suite
        ([[file:../../../languages-engineering/ts/stability/aging-contrast/marlin-mygo-fullstack-soak.test.ts][marlin-mygo-fullstack-soak.test.ts]]).
-  4. *282-Case Multi-Language Aging, Stability & AI-Defensive AST Auditor (=SA01=–=SA282=)*:
+  4. *290-Case Multi-Language Aging, Stability & AI-Defensive AST Auditor (=SA01=–=SA290=)*:
      [[file:../../../languages-engineering/ts/stability/aging-contrast/aging-ast-auditor.ts][aging-ast-auditor.ts]]
      & [[file:../../../languages-engineering/ts/stability/aging-contrast/aging-benchmark.test.ts][aging-benchmark.test.ts]]
-     (=tp=164, tn=118, fp=0, fn=0=), empirically calibrated across full 3-repo
-     production sweeps (**0 SM22–SM41 findings across all committed production
+     (=tp=169, tn=121, fp=0, fn=0=), empirically calibrated across full 3-repo
+     production sweeps (**0 SM22–SM42 findings across all committed production
      Rust files in =marlin-agent-core=, including =marlin-agent-kernel=,
-     =marlin-agent-tui=, =marlin-agent-search-engine=, and
-     =marlin-agent-app-server=**).
+     =marlin-agent-tui=, =marlin-agent-search-engine=,
+     =marlin-agent-app-server=, and =marlin-gerbil-scheme=**).
   5. *Closed-Loop AI Aging & Defensive Governance Harness & CLI*:
      [[file:../../../languages-engineering/ts/stability/aging-contrast/aging-governance-harness.ts][aging-governance-harness.ts]],
      [[file:../../../languages-engineering/ts/stability/aging-contrast/agent-stability-audit.ts][agent-stability-audit.ts]]
      (=just audit-agent-stability=, supporting =--files=, =--dir --lang --exclude-tests=,
      and =--diff=), emitting SARIF 2.1.0 and structured C2 repair packets across
-     =SM2=–=SM5=, =SM7=–=SM9=, and =SM12=–=SM40=, validated against 3 AI agent
+     =SM2=–=SM5=, =SM7=–=SM9=, and =SM12=–=SM42=, validated against 3 AI agent
      personas plus a full-stack Marlin/MyGo C2 convergence scenario.
 
-* Two-Hundred-Seventy-Four-Case Static Aging, Stability & AI-Defensive Cohort (=SA01=–=SA274=)
+* Two-Hundred-Ninety-Case Static Aging, Stability & AI-Defensive Cohort (=SA01=–=SA290=)
 :PROPERTIES:
 :CUSTOM_ID: bench3006-cohort
 :END:
@@ -742,6 +765,14 @@ Go Bridge + WebView TS UI**) without requiring multi-hour soak runs in CI.
 | =SA280= | Rust | Clean control | Pass (0 findings) | Hardened =fs_bridge= (=confine_workspace_path= + =read_bounded_workspace_file= + env-scrubbed =core.fsmonitor=false= git + symlink-refusing =create_new(true)= bookmark persistence) |
 | =SA281= | Rust | Clean control | Pass (0 findings) | Hardened =config.rs= (=read_bounded_host_config= + =validate_host_credential_env= + =validate_host_endpoint_url= + =validate_host_timeout_seconds=) & =parse_magit_ui_command= (=validate_magit_rel_path=/=validate_magit_ref_arg=) |
 | =SA282= | TypeScript | Clean control | Pass (0 findings) | TS =loadBridgeTlsIdentity= failing closed on half-configured cert/key, symlinks, and non-owner-only key modes |
+| =SA283= | Rust | =SM42= (=ADV-L4=) | Refuse (=rust-scheme-bridge-unconfined-read-or-bundle-symlink=) | =UnifiedSchemeBridge= expanding =~/=/unconfined paths in =resolve_file_payload=/=execute_command= or following symlinks / reading unboundedly via =fs::read= in =collect_workspace_org_bundle= |
+| =SA284= | Rust | =SM42= (=ADV-L4=) | Refuse (=rust-scheme-bridge-precheck-mkdir-shared-tmp-or-unbounded-swr=) | =write_workspace_file_atomic= calling =fs::create_dir_all= BEFORE =starts_with= confinement or staging via shared-tmp non-fsynced =fs::write=, or =SwrCache= omitting =MAX_SWR_CACHE_ENTRIES= cap |
+| =SA285= | Rust | =SM42= (=ADV-L4=) | Refuse (=rust-scheme-actor-unbounded-channel-or-cwd-scheme-hijack=) | =SchemeBridgeActor::bootstrap= using unbounded =mpsc::channel()=, or =marlin-app-server::resolve_scheme_dir= prioritizing untrusted workspace/CWD =./scheme= ahead of =gerbil_package_root()= |
+| =SA286= | Rust | =SM42= (=ADV-L4=) | Refuse (=rust-aot-unbounded-output-or-symlink-object-read=) | AOT runner =run_aot_command= executing unbounded =command.output()= without timeout/pipe cap, or =object_file_symbol_names= using symlink-following unbounded =fs::read= |
+| =SA287= | TypeScript | =SM42= (=ADV-L4=) | Refuse (=ts-scheme-writeback-precheck-mkdir-or-unbounded-actor=) | TS =writeWorkspaceFileAtomic= creating parent dirs before canonical root containment check or omitting =lstatSync= symlink refusal |
+| =SA288= | Rust | Clean control | Pass (0 findings) | Hardened =UnifiedSchemeBridge= (=confine_scheme_workspace_path= + =read_bounded_scheme_file= + confinement-before-mkdir =create_new(true)+sync_all()= write-back) & bounded panic-safe =SwrCache= (=MAX_SWR_CACHE_ENTRIES=) |
+| =SA289= | Rust | Clean control | Pass (0 findings) | Hardened =SchemeBridgeActor= (=mpsc::sync_channel(MAX_BRIDGE_ACTOR_QUEUE)=), trusted non-symlink =resolve_scheme_dir= (=resolve_trusted_scheme_dir=), & bounded symlink-safe AOT =run_aot_command=/=object_file_symbol_names= |
+| =SA290= | TypeScript | Clean control | Pass (0 findings) | TS =writeWorkspaceFileAtomic= verifying =startsWith= canonical root confinement & =lstatSync= symlink refusal before =mkdirSync= and staging via exclusive temp write |
 
 * Empirical Adversarial Challenge Receipts on Downstream Packages
 :PROPERTIES:
@@ -799,14 +830,15 @@ package-domain adversarial test suites:
 | =marlin-agent-core= | =crates/marlin-agent-tui/src/{config,bootstrap,app/asp_supervisor,app/runtime_probe,app/mod,app/startup}.rs=, =crates/marlin-agent-tui/tests/unit/{harness,sm39_tui_confinement}.rs= | =SM39= (=ADV-L4=, 117th Quint Model, 57th committed LeanPoo Module — TUI Config, ASP Supervisor, Diagnostic Probe & Local Scheme Bootstrap Confinement) | Hostile =ADV-L4= LIVE RED proved **4/4 live runtime exploits (0/4 passed) + 7/7 real-file SM39 static catches** (=SA259=–=SA262= across 523 tracked prod Rust files, 0 SM39 FP): =Config::load= read a 300 KiB TOML file & followed symlinks unboundedly while =catalog_with= admitted =timeout_seconds=0=/=86400= and =ModelProfile::route= exfiltrated ambient OS/loader/SSH/Git =credential_env= (=PATH=/=HOME=/=LD_PRELOAD=/=SSH_AUTH_SOCK=); =spawn_managed_asp_gateway= leaked live host secret =MARLIN_SM39_HOST_SECRET_CANARY= into child env without =.env_clear()=, accepted =@=-userinfo spoofed =http://127.0.0.1:80@evil.example=, lacked a boot-line timeout, and searched relative =PATH= entries (=./asp-gateway=); =RuntimeProbe::start= followed a leaf symlink and overwrote victim file with ="0,1,0,0\n"= without a byte cap; =bootstrap::resolve_local_scheme_prefix= let an untrusted CWD =./scheme= hijack the compiled binary's own repository prefix and followed symlinks | Hardened =config.rs= (=MAX_TUI_CONFIG_BYTES=256KiB= + =O_NOFOLLOW=/=symlink_metadata= bounded read, =validate_timeout_seconds= =1..=600=, =validate_tui_credential_env= blocking ambient OS/loader/SSH/Git/Cargo/Gerbil vars, =validate_tui_ui_package=), =app/asp_supervisor.rs= (=apply_scrubbed_asp_env= 15-var allowlist + =.env_clear()=, strict =validate_managed_asp_endpoint=, 5s =read_bounded_boot_line_with_timeout= + SM37-guarded process-group reap, absolute-only =PATH=/=MARLIN_ASP_GATEWAY_BIN= discovery), =app/runtime_probe.rs= (=open_confined_probe_file= parent/leaf symlink refusal + =O_NOFOLLOW= + =0o600= + =MAX_RUNTIME_PROBE_BYTES=4MiB= cap), and =bootstrap.rs= (executable-derived repo root checked first + non-symlink =symlink_metadata= verification): =marlin-agent-tui --no-default-features= **sm39_ 4/4 PASS, asp_supervisor 4/4 PASS, bootstrap 3/3 PASS, --lib 297/298 PASS (1 pre-existing unrelated =frame_schedule= 8ms-vs-16ms mismatch; 10 pre-existing ignored; 0 new ignored), =declarative_ui_boundary_guard= 5/5 PASS**, =clippy --no-default-features --lib --tests --no-deps= **0 warnings across all SM39 files** (1 pre-existing =render.rs:329= Rust 1.95 lint), =audit-stability= & =audit-g2= **62/62 =marlin-agent-tui/src= files = 0 findings**, full 529-file sweep = **0 SM39 findings (=SA01=–=SA266=)** |
 | =marlin-agent-core= | =crates/marlin-agent-search-engine/src/{asp_http_client/{patch_client,domain_types,transport,sync},engine,open_edb_hydrator,edb_bridge/runner}.rs=, =crates/marlin-agent-search-engine/tests/{unit_test,unit/sm40_search_engine_confinement}.rs= | =SM40= (=ADV-L4=, 118th Quint Model, 58th committed LeanPoo Module — ASP HTTP Patch Confinement, Loopback Transport Integrity, Circular Schema Anti-DoS & Search-Index Cache/Queue Isolation) | Hostile =ADV-L4= LIVE RED proved **4/4 live runtime exploits + 8/8 real-file SM40 static catches** (=SA267=–=SA270= across 20 prod Rust files in =marlin-agent-search-engine/src=, 0 SM40 FP across 541 repo Rust files): =apply_ast_patch_via_asp_http= accepted ="../outside/victim.rs"= (and absolute/symlink paths), reading & overwriting an outside victim file returning =Ok(AspHttpAstPatchReceipt { status: Applied, ... })=; =AspForwardingEndpoint::new= admitted ="http://127.0.0.1:80@evil.example"=, =HttpEndpointPath::new= & =with_control_token= admitted CRLF HTTP header smuggling, =http_loopback_request= silently truncated >16 MiB responses, and =decode_http_body= suffered unchecked =pos + size= chunked integer-overflow panic; =TargetedJsonSchemaDocument::resolve_schema_node= crashed the entire process with =fatal runtime error: stack overflow, aborting (signal 6 SIGABRT)= on circular =$ref=; =save_workspace_snapshot_atomic= & =hydrate_workspace_open_edb_org_and_cache= followed leaf/parent symlinks using =File::create=, and =package_search_dsl_worker= queued jobs on an unbounded =mpsc::channel()= | Hardened =patch_client.rs= (=confine_workspace_patch_path= rejecting absolute/traversal/symlink components + =read_bounded_non_symlink= 8 MiB cap + TOCTOU re-verify & symlink-refusing =atomic_write_file=), =domain_types.rs= (strict non-zero =u16= loopback =host:port= without =@=/path/controls, CRLF-free =with_control_token= & =HttpEndpointPath::new=, =MAX_SCHEMA_REF_DEPTH=32= + visited-pointer =resolve_schema_node_bounded=), =transport.rs= (loopback-IP-verified =connect_timeout=, fail-closed =cap + 1= response ceiling, checked =pos.checked_add(size)= & mandatory =0=-chunk CRLF terminator validation in =decode_http_body=), =sync.rs= (single-segment =projectMarkers= + non-symlink cache saves), =engine.rs= & =open_edb_hydrator.rs= (non-symlink snapshot/cache guards + =create_new(true)= + parent fsync), and =edb_bridge/runner.rs= (bounded =mpsc::sync_channel(64)= with =try_send= backpressure + non-symlink =default_marlin_scheme_dir=): =marlin-agent-search-engine= **--test unit_test 10/10 PASS (43.11s, SM40 4/4 + fail-closed =asp-rust= =mode=deny= 0 Error/0 Warning + =language_agnostic_engine_boundary_guard=, 0 ignored)**, =clippy --all-targets --no-deps -D warnings= **0 warnings**, =audit-stability= & =audit-g2= **20/20 =marlin-agent-search-engine/src= files = 0 findings**, full 541-file sweep = **0 SM40 findings (=SA01=–=SA274=)** |
 | =marlin-agent-core= | =crates/marlin-agent-app-server/src/mygo_host/{fs_bridge,config,runner,magit_bridge}.rs=, =crates/marlin-agent-app-server/tests/{unit_test,unit/sm41_mygo_host_confinement}.rs= | =SM41= (=ADV-L4=, 119th Quint Model, 59th committed LeanPoo Module — MyGo Host FS Confinement, Scrubbed Git/Bookmark Persistence, Gateway Config Hygiene & Fail-Closed TLS/Magit Boundary) | Hostile =ADV-L4= LIVE RED proved **4/4 live runtime exploits (0.75s) + 8/8 real-file SM41 static catches** (=SA275=–=SA278= across =mygo_host/{fs_bridge,config,runner,magit_bridge}.rs=, 0 SM41 FP across the entire =marlin-agent-core= repo): =query_fs_records("fs:read@../outside/secret.txt", &ws)= escaped workspace root and leaked =TOP_SECRET_OUTSIDE_WORKSPACE= (with outbound symlink/absolute/=~/= escapes & unbounded =fs::read= slurp); =query_fs_records("fs:project-files!", &repo)= executed an untrusted repo-local =.git/config= =core.fsmonitor= hook script on disk (live RCE) and symlinked =MARLIN_EMACS_BOOKMARKS_PATH= overwrote an outside victim file via in-place =fs::write=; =load_live_gateway_from_env= followed symlinked TOML, loaded ambient =credential_env="PATH"=, admitted remote cleartext =http://evil.example/v1/messages=, and accepted =timeout_seconds=999999999=; half-configured TLS (=MARLIN_BRIDGE_TLS_CERT= without =KEY=) silently downgraded to plaintext HTTP/2 while =parse_magit_ui_command= admitted ="magit.branch -D"= & ="magit.stage ../../../etc/passwd"= and =WorkspaceMagitBridge= accepted out-of-workspace =repo_override= | Hardened =fs_bridge.rs= (=confine_workspace_path= rejecting =~/=/traversal/out-of-root/symlinks, =read_bounded_workspace_file= 256 KiB regular-file streaming, =MAX_RESIDENT_SEARCH_INDEXES=16= eviction, =env_clear()= + =-c core.fsmonitor=false -c core.hooksPath=/dev/null -c protocol.ext.allow=never= bounded-stdout git enumeration, symlink-refusing =create_new(true)= =0o600= + =sync_all= + =rename= bookmarks), =config.rs= (=read_bounded_host_config= 256 KiB non-symlink TOML, =validate_host_credential_env= ambient denylist, =validate_host_endpoint_url= HTTPS remote / loopback-only =http://=, =1..=600s= timeout & 64-route caps, fail-closed paired =load_bridge_tls_config= with =0o600= key mode/PEM checks & =parse_bounded_chunk_delay_ms= <= 5000ms), =runner.rs= (delegating TLS & chunk delay fail-closed to =config.rs=), and =magit_bridge.rs= (=validate_magit_rel_path=/=validate_magit_ref_arg= rejecting =-flag=/=..=/control chars, =confine_magit_subpath= on =repo_override=/=vault_dir=, =MAX_JOINT_AUDITS=512=): =marlin-agent-app-server --features ui-grpc= **SM41 4/4 PASS (0.35s, 0 ignored)**, **--lib mygo_host 5/5 PASS (20.21s)**, **--test unit_test 39/39 functional tests PASS** (0 Error/Warning in SM41 test/=config.rs=/=runner.rs=; pre-existing =asp-rust= warnings confined to untouched =bridge_framework.rs= & legacy inline test blocks), =clippy --lib --test unit_test --bins --no-deps -D warnings= **0 warnings**, =audit-g2= **5/5 SM41 files = 0 findings**, =audit-stability= **4/4 SM41 prod files = 0 findings**, full repo sweep = **0 SM41 findings (=SA01=–=SA282=)** |
+| =marlin-agent-core= | =crates/marlin-agent-app-server/src/mygo_host/bridge_framework.rs=, =crates/marlin-gerbil-scheme/src/{scheme_bridge_actor,bin/marlin_app_server,aot_runtime/linked/run}.rs=, =sm42_scheme_bridge_confinement.rs=, =sm42_actor_boot_and_aot_confinement.rs= | =SM42= (=ADV-L4=, 120th Quint Model, 60th committed LeanPoo Module — Scheme Bridge Write-Back, Bounded Actor/Boot & AOT Runner Confinement) | Hostile =ADV-L4= LIVE RED proved **4/4 live runtime exploits (0/4 passed) + 8/8 real-file static catches** (=7 SM42 SA283=–=SA286 + 1 SM21= across 4 files, 0 SM42 FP repo-wide): =UnifiedSchemeBridge::query= admitted =../outside/secret.org= traversal (with =~/=/absolute/symlink escapes & =collect_workspace_org_bundle= following symlinks/unbounded =fs::read=); =write_workspace_file_atomic= called =fs::create_dir_all= **before** =starts_with= confinement creating =outside_pwned= outside =workspace_root=, staged via predictable shared-tmp =fs::write= without =create_new(true)=/=sync_all()=, and left =SwrCache= unbounded without panic-safe =in_flight= cleanup; =SchemeBridgeActor::bootstrap= used unbounded =mpsc::channel()= while =marlin-app-server= booted live server on symlinked =MARLIN_SCHEME_DIR= and prioritized untrusted workspace/CWD =./scheme= ahead of binary-owned =gerbil_package_root()=; AOT =build_gerbil_aot_link_unit= accepted symlinked =output_dir= invoking =gsc= and ran unbounded =command.output()= / symlink-following =fs::read= in =object_file_symbol_names= | Hardened =bridge_framework.rs= (=confine_scheme_workspace_path= + =read_bounded_scheme_file= 512 KiB regular-file streaming across query/command/Org-Babel/=org= bundles, confinement-before-mkdir + unique =create_new(true)= =0o600= + =sync_all()= + parent-dir sync write-back, =MAX_SWR_CACHE_ENTRIES=256= eviction + RAII =InFlightGuard= Drop cleanup, plus SM20/SM24 env-scrubbed bounded-pipe =run_confined_org_babel=), =scheme_bridge_actor.rs= (bounded =mpsc::sync_channel(64)= with =try_send= backpressure, 512 KiB payload & control-char validation, =resolve_trusted_scheme_dir=/=validate_non_symlink_scheme_dir=/=non_symlink_gerbil_lib_dir=), =bin/marlin_app_server.rs= (binary-owned trusted Scheme root, fail-closed symlink refusal before gRPC boot, non-symlink =.gerbil/lib=), and =aot_runtime/linked/run.rs= (=ensure_non_symlink_output_dir=, concurrent bounded-pipe 4 MiB / 120s timeout =run_bounded_aot_subprocess= with =Stdio::null()=, symlink-free 64 MiB =object_file_symbol_names=): =marlin-agent-app-server --features ui-grpc= **SM42 2/2 PASS (0.08s, 0 ignored)**, **--lib mygo_host 5/5 PASS (28.55s)**, =clippy -D warnings= **0 warnings**; =marlin-gerbil-scheme --features app-server-host= **SM42 3/3 PASS (3.96s, 0 ignored)**, **--lib scheme_bridge_actor 1/1 PASS**, **--test unit_test 141/141 PASS (8.11s, 3 pre-existing ignored, 0 new ignored)**, =clippy -D warnings= **0 warnings**; =audit-g2= **7/7 SM42 files = 0 findings**, =audit-stability= **4/4 SM42 prod files = 0 findings**, full repo sweep = **0 SM42 findings (=SA01=–=SA290=)** |
 
 * Unified Verification Command
 
 #+begin_src sh
-# Run full 5-language stability & AI-defensive gate (Quint/MBT + Lean 4 / LeanPoo + C/CBMC + C++20 + Rust + Go devenv -race/synctest/runtime-soak + TS Slope Oracle + SA01-SA282 + Metamorphic/ADV-L4 Fuzz + Closed-Loop Governance):
+# Run full 5-language stability & AI-defensive gate (Quint/MBT + Lean 4 / LeanPoo + C/CBMC + C++20 + Rust + Go devenv -race/synctest/runtime-soak + TS Slope Oracle + SA01-SA290 + Metamorphic/ADV-L4 Fuzz + Closed-Loop Governance):
 just check-stability
 
-# Audit current git diff or explicit files for SM2-SM5, SM7-SM9, and SM12-SM41 aging/search/cancellation/pipe/persistence/ADV-L4-confinement hazards:
+# Audit current git diff or explicit files for SM2-SM5, SM7-SM9, and SM12-SM42 aging/search/cancellation/pipe/persistence/ADV-L4-confinement hazards:
 just audit-agent-stability --files languages-engineering/go/stability/aging-contrast/deterministic_steady.go
 #+end_src
 

@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Scheme Bridge Write-Back, Bounded Actor/Boot & AOT Runner Confinement (SM42)
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =threat.execution.scheme-bridge-writeback-actor-aot-confinement=
+- *Subdomain*: =quint.threat.execution=
+- *Quint Module*: =execution_scheme_bridge_writeback_actor_aot_confinement= (=[[file:SchemeBridgeWritebackActorAotConfinement.qnt][SchemeBridgeWritebackActorAotConfinement.qnt]]=)
+- *Package Import*: =@deterministic-engineering/quint-models/threat/execution/scheme-bridge-writeback-actor-aot-confinement/SchemeBridgeWritebackActorAotConfinement=
+- *Bounded Verification Envelope*: safety =max-steps=12=, countermodels =max-steps=6=
+
+* Emergent Safety Invariant
+
+UnifiedSchemeBridge confines all reads, command payloads, and org workspace bundles strictly inside canonical workspace_root refusing symlinks and oversize files (schemeReadBundleBreaches == 0 and schemeReadBundleConfined), atomic write-back validates confinement before any directory creation and persists via non-symlink create_new(true)+sync_all+rename while SwrCache bounds entry count and releases in_flight via RAII (writebackOrSwrBreaches == 0 and atomicWritebackAndSwrBounded and swrCacheEntries <= 12), SchemeBridgeActor enforces bounded sync_channel backpressure with payload bounds while marlin-app-server prioritizes non-symlink binary-owned gerbil_package_root over untrusted workspace/CWD scheme directories (actorOrBootHijackBreaches == 0 and actorQueueAndTrustedBootEnforced and pendingActorReqs <= 12), and AOT link-unit commands enforce Stdio::null(), bounded concurrent stdout/stderr capture, timeout termination, and non-symlink bounded object reads (aotSubprocessOrSymlinkBreaches == 0 and aotSubprocessAndObjectSafeEnforced).
+
+#+begin_src quint
+val safety = (h.schemeReadBundleBreaches == 0 and h.writebackOrSwrBreaches == 0 and h.actorOrBootHijackBreaches == 0 and h.aotSubprocessOrSymlinkBreaches == 0 and h.schemeReadBundleConfined and h.atomicWritebackAndSwrBounded and h.actorQueueAndTrustedBootEnforced and h.aotSubprocessAndObjectSafeEnforced and h.swrCacheEntries >= 0 and h.swrCacheEntries <= 12 and h.pendingActorReqs >= 0 and h.pendingActorReqs <= 12 and h.stepCount <= 12)
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Expected ITF Counterexample Predicate |
+|----------+----------------------+---------------------------------------|
+| =forbid-scheme-bridge-read-command-or-org-bundle-escape= | =stepSchemeBridgeReadOrBundleEscape= | =h.schemeReadBundleBreaches > 0= |
+| =forbid-precheck-mkdir-shared-tmp-writeback-or-unbounded-swr= | =stepPrecheckMkdirOrSwrBloat= | =h.writebackOrSwrBreaches > 0= |
+| =forbid-unbounded-actor-mailbox-or-untrusted-cwd-scheme-hijack= | =stepActorFloodOrUntrustedSchemeBoot= | =h.actorOrBootHijackBreaches > 0= |
+| =forbid-unbounded-aot-capture-or-symlink-object-audit= | =stepAotCaptureOrSymlinkObjectAudit= | =h.aotSubprocessOrSymlinkBreaches > 0= |
+
+* Grounded Papers & Specifications
+
+- *Deterministic Engineering (30.06 / 40.05)*: SM42 ADV-L4 canonical workspace-confined non-symlink Scheme bridge reads and org bundling, pre-mkdir confined create_new(true)+fsync atomic write-back with bounded panic-safe SwrCache eviction, bounded sync_channel SchemeBridgeActor backpressure with binary-owned trusted non-symlink Scheme bootstrap precedence, and bounded-pipe timeout-guarded AOT compiler subprocesses with non-symlink object symbol auditing.
+- *Marlin Agent Core Empirical Case Study (2026)*: marlin-agent-app-server UnifiedSchemeBridge exfiltrated outside/symlinked files via resolve_file_payload, execute_command, and collect_workspace_org_bundle, created escaped directories outside workspace_root prior to starts_with checks and overwrote symlinked targets via shared-tmp fs::write while SwrCache grew unboundedly; marlin-gerbil-scheme SchemeBridgeActor queued requests on unbounded mpsc::channel(), marlin-app-server prioritized untrusted workspace/CWD ./scheme/gerbil.pkg over binary-owned gerbil_package_root(), and aot_runtime/linked/run.rs ran unbounded command.output() and symlink-following fs::read on objects.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all weakened countermodels):
+quint-modules-resolver run-plan packages/quint-models/threat/execution/scheme-bridge-writeback-actor-aot-confinement/SchemeBridgeWritebackActorAotConfinement.qnt --verify
+
+# Emit --mbt ITF traces for downstream implementation refinement:
+quint-modules-resolver run packages/quint-models/threat/execution/scheme-bridge-writeback-actor-aot-confinement/SchemeBridgeWritebackActorAotConfinement.qnt --main=execution_scheme_bridge_writeback_actor_aot_confinement --invariant=safety --mbt --max-steps=12 --seed=7 --out-itf=trace.itf.json
+#+end_src
+
+* Explicit Limits
+
+Finite bounded UnifiedSchemeBridge workspace read/bundle confinement, pre-mkdir atomic write-back and SwrCache eviction bounding, bounded SchemeBridgeActor sync_channel mailbox with trusted binary-first non-symlink Scheme bootstrap, and bounded AOT compiler subprocess capture with non-symlink object symbol auditing (swrCacheEntries <= 12, pendingActorReqs <= 12, stepCount <= 12); models workspace confinement, atomic create_new+fsync staging, bounded mailbox backpressure, trusted package-root precedence, and bounded pipe/object reads, without modeling Gambit GC or OS scheduler internals.

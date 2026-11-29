@@ -47,7 +47,8 @@ export type AgingMechanism =
   | 'SM38-defense-pillar-crypto-state-confinement'
   | 'SM39-tui-config-supervisor-probe-confinement'
   | 'SM40-asp-patch-transport-schema-cache-confinement'
-  | 'SM41-mygo-host-fs-config-tls-magit-confinement';
+  | 'SM41-mygo-host-fs-config-tls-magit-confinement'
+  | 'SM42-scheme-bridge-writeback-actor-aot-confinement';
 
 export interface AgingFinding {
   ruleId: string;
@@ -2874,6 +2875,116 @@ function auditRust(clean: string): AgingFinding[] {
     }
   }
 
+  // 102. Rust UnifiedSchemeBridge expands ~/ or unconfined paths in resolve_file_payload/execute_command, or collect_workspace_org_bundle follows symlinks / unbounded fs::read (ADV-L4, SM42).
+  const schemeBridgeImplMatch = /\bimpl\s+UnifiedSchemeBridge\b/.exec(clean);
+  if (schemeBridgeImplMatch) {
+    const implBody = extractBraceBlock(clean, schemeBridgeImplMatch.index);
+    const hasHomeExpand = /\bexpand_workspace_path\b/.test(implBody) && /strip_prefix\s*\(\s*"~\/"\s*\)/.test(implBody);
+    const rawReadInBridge = /\bfs::read\s*\(\s*&(?:expanded|path)\s*\)/.test(implBody);
+    const hasConfinement = /\bconfine_scheme_workspace_path\b/.test(implBody) && /\bread_bounded_scheme_file\b/.test(implBody);
+    if (hasHomeExpand || rawReadInBridge || !hasConfinement) {
+      findings.push({
+        ruleId: 'rust-scheme-bridge-unconfined-read-or-bundle-symlink',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, schemeBridgeImplMatch.index),
+        message: 'UnifiedSchemeBridge expands ~/ or unconfined workspace paths or reads via unbounded/symlink-following fs::read instead of canonical confinement and bounded streaming (ADV-L4, SM42).',
+      });
+    }
+  }
+
+  // 103. Rust UnifiedSchemeBridge::write_workspace_file_atomic creates parent dirs before starts_with confinement or uses shared-tmp fs::write, OR SwrCache::insert_keys lacks MAX_SWR_CACHE_ENTRIES cap (ADV-L4, SM42).
+  const schemeWriteMatch = /\bfn\s+write_workspace_file_atomic\s*\([^)]*\)/.exec(clean);
+  if (schemeWriteMatch) {
+    const fnBody = extractBraceBlock(clean, schemeWriteMatch.index);
+    const mkdirIdx = fnBody.search(/\bfs::create_dir_all\s*\(/);
+    const checkIdx = fnBody.search(/\.starts_with\s*\(/);
+    const mkdirBeforeCheck = mkdirIdx !== -1 && (checkIdx === -1 || mkdirIdx < checkIdx);
+    const directTmpWrite = /\bfs::write\s*\(\s*&tmp_path/.test(fnBody);
+    const hasAtomicFsync = /create_new\s*\(\s*true\s*\)/.test(fnBody) && /sync_all\s*\(\s*\)/.test(fnBody);
+    if (mkdirBeforeCheck || directTmpWrite || !hasAtomicFsync) {
+      findings.push({
+        ruleId: 'rust-scheme-bridge-precheck-mkdir-shared-tmp-or-unbounded-swr',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, schemeWriteMatch.index),
+        message: 'write_workspace_file_atomic creates parent directories before workspace confinement or stages via shared-tmp non-fsynced fs::write instead of create_new(true)+sync_all (ADV-L4, SM42).',
+      });
+    }
+  }
+  const swrImplMatch = /\bimpl\s*<\s*K\s*,\s*V\s*>\s*SwrCache\s*<\s*K\s*,\s*V\s*>/.exec(clean);
+  if (swrImplMatch) {
+    const implBody = extractBraceBlock(clean, swrImplMatch.index);
+    if (!/\bMAX_SWR_CACHE_ENTRIES\b/.test(implBody)) {
+      findings.push({
+        ruleId: 'rust-scheme-bridge-precheck-mkdir-shared-tmp-or-unbounded-swr',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, swrImplMatch.index),
+        message: 'SwrCache inserts entries without a MAX_SWR_CACHE_ENTRIES eviction ceiling or RAII in_flight panic guard (ADV-L4, SM42).',
+      });
+    }
+  }
+
+  // 104. Rust SchemeBridgeActor uses unbounded mpsc::channel(), OR marlin-app-server::resolve_scheme_dir prioritizes untrusted workspace/CWD ./scheme over binary-owned gerbil_package_root() (ADV-L4, SM42).
+  const schemeActorImplMatch = /\bimpl\s*(?:<'rt>\s*)?SchemeBridgeActor\b/.exec(clean);
+  if (schemeActorImplMatch) {
+    const implBody = extractBraceBlock(clean, schemeActorImplMatch.index);
+    if (/\bmpsc::channel\s*\(\s*\)/.test(implBody)) {
+      findings.push({
+        ruleId: 'rust-scheme-actor-unbounded-channel-or-cwd-scheme-hijack',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, schemeActorImplMatch.index),
+        message: 'SchemeBridgeActor::bootstrap uses unbounded mpsc::channel() instead of bounded mpsc::sync_channel with try_send backpressure and payload size caps (ADV-L4, SM42).',
+      });
+    }
+  }
+  const resolveSchemeDirMatch = /\bfn\s+resolve_scheme_dir\s*\(\s*\)/.exec(clean);
+  if (resolveSchemeDirMatch && /\bgerbil_package_root\s*\(\s*\)/.test(clean)) {
+    const fnBody = extractBraceBlock(clean, resolveSchemeDirMatch.index);
+    const checksUntrustedFirst =
+      (/MARLIN_BRIDGE_WORKSPACE_ROOT/.test(fnBody) || /current_dir\s*\(\s*\)/.test(fnBody)) &&
+      !/\bresolve_trusted_scheme_dir\b/.test(fnBody);
+    if (checksUntrustedFirst) {
+      findings.push({
+        ruleId: 'rust-scheme-actor-unbounded-channel-or-cwd-scheme-hijack',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, resolveSchemeDirMatch.index),
+        message: 'resolve_scheme_dir loads untrusted MARLIN_BRIDGE_WORKSPACE_ROOT/scheme or cwd/scheme ahead of binary-owned gerbil_package_root() without symlink refusal (ADV-L4, SM42).',
+      });
+    }
+  }
+
+  // 105. Rust AOT runner run_aot_command uses unbounded command.output() without Stdio::null()/byte cap/timeout, OR object_file_symbol_names uses symlink-following unbounded fs::read (ADV-L4, SM42).
+  const runAotCmdMatch = /\bfn\s+run_aot_command\s*\([^)]*\)/.exec(clean);
+  if (runAotCmdMatch) {
+    const fnBody = extractBraceBlock(clean, runAotCmdMatch.index);
+    if (/command\.output\s*\(\s*\)/.test(fnBody)) {
+      findings.push({
+        ruleId: 'rust-aot-unbounded-output-or-symlink-object-read',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, runAotCmdMatch.index),
+        message: 'run_aot_command executes unbounded command.output() without Stdio::null(), bounded concurrent pipe capture, or timeout kill (ADV-L4, SM42).',
+      });
+    }
+  }
+  const objSymMatch = /\bfn\s+object_file_symbol_names\s*\([^)]*\)/.exec(clean);
+  if (objSymMatch) {
+    const fnBody = extractBraceBlock(clean, objSymMatch.index);
+    if (/\bfs::read\s*\(/.test(fnBody) && !/\b(?:symlink_metadata|MAX_AOT_OBJECT_BYTES)\b/.test(fnBody)) {
+      findings.push({
+        ruleId: 'rust-aot-unbounded-output-or-symlink-object-read',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'rust',
+        line: lineOfIndex(clean, objSymMatch.index),
+        message: 'object_file_symbol_names reads object files via unbounded symlink-following fs::read without symlink_metadata or MAX_AOT_OBJECT_BYTES cap (ADV-L4, SM42).',
+      });
+    }
+  }
+
   return findings;
 }
 
@@ -3373,6 +3484,25 @@ function auditTypeScript(clean: string): AgingFinding[] {
         language: 'ts',
         line: lineOfIndex(clean, tsTlsLoadMatch.index),
         message: 'loadBridgeTlsIdentity silently skips TLS on half-configured cert/key pairs or reads PEM files without symlink and permission checks (ADV-L4, SM41).',
+      });
+    }
+  }
+
+  // 35. TS writeWorkspaceSchemeFile creates parent dirs before workspace confinement or omits exclusive staging (ADV-L4, SM42).
+  const tsSchemeWriteMatch = /\bfunction\s+writeWorkspaceSchemeFile\s*\([^)]*\)(?:\s*:\s*(?:\{[^}]*\}|[^{])+)?\{/.exec(clean);
+  if (tsSchemeWriteMatch) {
+    const fnBody = extractBraceBlock(clean, tsSchemeWriteMatch.index + tsSchemeWriteMatch[0].length - 1);
+    const mkdirIdx = fnBody.search(/\bmkdirSync\s*\(/);
+    const checkIdx = fnBody.search(/\.startsWith\s*\(/);
+    const mkdirBeforeCheck = mkdirIdx !== -1 && (checkIdx === -1 || mkdirIdx < checkIdx);
+    const hasNoSymlink = /\b(?:lstatSync|isSymbolicLink)\b/.test(fnBody);
+    if (mkdirBeforeCheck || !hasNoSymlink) {
+      findings.push({
+        ruleId: 'ts-scheme-bridge-writeback-precheck-mkdir-or-cwd-hijack',
+        mechanism: 'SM42-scheme-bridge-writeback-actor-aot-confinement',
+        language: 'ts',
+        line: lineOfIndex(clean, tsSchemeWriteMatch.index),
+        message: 'writeWorkspaceSchemeFile calls mkdirSync before verifying workspace confinement or omits symlink checks (ADV-L4, SM42).',
       });
     }
   }
