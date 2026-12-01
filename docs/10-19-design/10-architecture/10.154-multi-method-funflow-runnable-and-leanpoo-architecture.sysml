@@ -1653,6 +1653,72 @@ package MultiMethodFunFlowArchitecture {
                 attribute inputFiles : String = "packages/lean-models/lean-toolchain,packages/lean-models/lakefile.toml,packages/lean-models/DeterministicEngineering.lean,packages/lean-models/DeterministicEngineering/Core/Transport.lean,packages/lean-models/DeterministicEngineering/Engineering/ReleaseCertificateReplay.lean";
             }
         }
+
+        // Thirty-Ninth Zero-Glue Subject (Thirty-Fourth AI-Security Threat Subject — Identity Domain: OAuth Crash-Safe Revocation Recovery & AEAD Key Rotation/Crypto-Shredding)
+        part oauthRevocationRecovery {
+            attribute subjectKey : String = "oauth-revocation-recovery";
+            attribute identity : String = "threat.identity.oauth-revocation-recovery";
+            attribute tags : String = "threat,identity,ai-security,oauth-revocation,crypto-shredding,defense.mutability.immutable-proof,hazard.crash-drops-revocation-zombie-key";
+            attribute factors : String = "oauth-revocation-recovery,ai-delegates-authority,ai-mutates-host-or-governance";
+            attribute aiControls : String = "monotonic-attenuation,revocation-currentness,human-stepup-and-estop";
+            attribute aiRoleBindings : String = "human-approver:human-approver,ai-agent:ai-proposer";
+
+            part oauthRevQuintTarget {
+                attribute modelId : String = "threat.identity.oauth-revocation-recovery";
+                attribute quintFile : String = "packages/quint-models/threat/identity/oauth-revocation-recovery/OAuthRevocationRecovery.qnt";
+                attribute quintMain : String = "oauth_revocation_recovery";
+                attribute itfSubdir : String = "oauth-revocation-recovery";
+                attribute verifyMode : String = "apalache";
+                attribute nTraces : String = "10";
+                attribute maxSamples : String = "30";
+                attribute maxSteps : String = "12";
+                attribute countermodels : String = "durable-revoke-intent,par-request-binding";
+                attribute producesArtifact : String = "itf-trace";
+                attribute inputFiles : String = "packages/quint-models/threat/identity/oauth-revocation-recovery/OAuthRevocationRecovery.qnt,packages/quint-models/threat/identity/oauth-revocation-recovery/objects.ss,packages/quint-models/threat/identity/oauth-revocation-recovery/interface.ss";
+                port traceOut : ArtifactHandoffPort;
+            }
+
+            part keyRotLeanPooTarget {
+                attribute module : String = "DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding";
+                attribute refinesCore : String = "DeterministicEngineering.Core.Transport";
+                attribute transportContract : String = "ObjectContract.refine+Proof.reuse";
+                attribute theorems : String = "DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.retired_key_epoch_cannot_encrypt_new_writes,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.shredded_key_epoch_permanently_unreadable,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.shredded_key_cannot_encrypt_or_rewrap,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.rewrap_must_preserve_plaintext_digest,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.rewrap_must_strictly_advance_epoch,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.aad_tenant_or_epoch_mismatch_refused,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.crypto_shred_preserves_merkle_root_integrity,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.keyRotationContract_preserves_rejection,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.baselineKeyRotationCertified,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.rewrapBatchSizeTuning_preserves_certificate,DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding.disablingCryptoShredTombstone_invalidates_reuse";
+                attribute inputFiles : String = "packages/lean-models/lean-toolchain,packages/lean-models/lakefile.toml,packages/lean-models/DeterministicEngineering.lean,packages/lean-models/DeterministicEngineering/Core/Transport.lean,packages/lean-models/DeterministicEngineering/Engineering/KeyRotationAndCryptoShredding.lean";
+            }
+        }
+
+        // Fortieth Zero-Glue Subject (Thirty-Fifth AI-Security Threat Subject — Identity Domain: WebAuthn/FIDO2 Human Step-Up Ceremony & ZK Selective Disclosure)
+        part webauthnPasskeyCeremony {
+            attribute subjectKey : String = "webauthn-passkey-ceremony";
+            attribute identity : String = "threat.identity.webauthn-passkey-ceremony";
+            attribute tags : String = "threat,identity,ai-security,webauthn-fido2,zk-selective-disclosure,defense.mutability.immutable-proof,hazard.phishing-relay-overdisclosure";
+            attribute factors : String = "webauthn-passkey-ceremony,ai-delegates-authority,ai-mutates-host-or-governance";
+            attribute aiControls : String = "monotonic-attenuation,revocation-currentness,human-stepup-and-estop";
+            attribute aiRoleBindings : String = "human-approver:human-approver,ai-agent:ai-proposer";
+
+            part webauthnQuintTarget {
+                attribute modelId : String = "threat.identity.webauthn-passkey-ceremony";
+                attribute quintFile : String = "packages/quint-models/threat/identity/webauthn-passkey-ceremony/WebAuthnPasskeyCeremony.qnt";
+                attribute quintMain : String = "webauthn_passkey_ceremony";
+                attribute itfSubdir : String = "webauthn-passkey-ceremony";
+                attribute verifyMode : String = "apalache";
+                attribute nTraces : String = "10";
+                attribute maxSamples : String = "30";
+                attribute maxSteps : String = "12";
+                attribute countermodels : String = "rpid-origin-binding,challenge-single-use,signcount-monotonicity";
+                attribute producesArtifact : String = "itf-trace";
+                attribute inputFiles : String = "packages/quint-models/threat/identity/webauthn-passkey-ceremony/WebAuthnPasskeyCeremony.qnt,packages/quint-models/threat/identity/webauthn-passkey-ceremony/objects.ss,packages/quint-models/threat/identity/webauthn-passkey-ceremony/interface.ss";
+                port traceOut : ArtifactHandoffPort;
+            }
+
+            part zksdLeanPooTarget {
+                attribute module : String = "DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure";
+                attribute refinesCore : String = "DeterministicEngineering.Core.Transport";
+                attribute transportContract : String = "ObjectContract.refine+Proof.reuse";
+                attribute theorems : String = "DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.commitment_mismatch_always_refused,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.over_disclosure_of_secret_field_refused,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.sigma_proof_failure_blocks_zk_disclosure,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.replayed_nullifier_always_refused,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.stale_verifier_nonce_or_policy_refused,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.missing_required_predicate_field_refused,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.zk_selective_disclosure_sound_and_complete,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.zkDisclosureContract_preserves_rejection,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.baselineZkDisclosureCertified,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.proofBatchSizeTuning_preserves_certificate,DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure.disablingOverDisclosureFence_invalidates_reuse";
+                attribute inputFiles : String = "packages/lean-models/lean-toolchain,packages/lean-models/lakefile.toml,packages/lean-models/DeterministicEngineering.lean,packages/lean-models/DeterministicEngineering/Core/Transport.lean,packages/lean-models/DeterministicEngineering/Engineering/ZeroKnowledgeSelectiveDisclosure.lean";
+            }
+        }
     }
 
     // ── 12. Architectural, Cross-Method, and Requirement Dependencies ──
@@ -1814,6 +1880,14 @@ package MultiMethodFunFlowArchitecture {
     dependency 'dpop-quint-source' from system::dpopSenderConstrain::dpopQuintTarget to system::quintModels;
     dependency 'dpop-lean-source' from system::dpopSenderConstrain::dpopLeanPooTarget to system::leanModels;
     dependency 'dpop-lean-refines-transport' from system::dpopSenderConstrain::dpopLeanPooTarget to system::leanModels::core::transport;
+
+    dependency 'oauth-rev-quint-source' from system::oauthRevocationRecovery::oauthRevQuintTarget to system::quintModels;
+    dependency 'keyrot-lean-source' from system::oauthRevocationRecovery::keyRotLeanPooTarget to system::leanModels;
+    dependency 'keyrot-lean-refines-transport' from system::oauthRevocationRecovery::keyRotLeanPooTarget to system::leanModels::core::transport;
+
+    dependency 'webauthn-quint-source' from system::webauthnPasskeyCeremony::webauthnQuintTarget to system::quintModels;
+    dependency 'zksd-lean-source' from system::webauthnPasskeyCeremony::zksdLeanPooTarget to system::leanModels;
+    dependency 'zksd-lean-refines-transport' from system::webauthnPasskeyCeremony::zksdLeanPooTarget to system::leanModels::core::transport;
 
     // Cross-method edges enforced by MR03 & MR04 (zero model duplication)
     dependency 'pt-mbt-itf-edge' from system::processTreeReclamation::rustOracleTarget::traceIn to system::processTreeReclamation::quintTarget::traceOut;

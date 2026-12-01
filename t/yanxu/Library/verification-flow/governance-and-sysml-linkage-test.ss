@@ -281,4 +281,6 @@
       (check (and (member '("threat.protocol.macaroon-delegation-chain") admitted-subjs) #t) => #t)
       (check (and (member '("threat.identity.oidc-federation") admitted-subjs) #t) => #t)
       (check (and (member '("threat.protocol.dpop-sender-constrain") admitted-subjs) #t) => #t)
-      (check-equal? (length (.get projected subject-specs)) 38))))
+      (check (and (member '("threat.identity.oauth-revocation-recovery") admitted-subjs) #t) => #t)
+      (check (and (member '("threat.identity.webauthn-passkey-ceremony") admitted-subjs) #t) => #t)
+      (check-equal? (length (.get projected subject-specs)) 40))))

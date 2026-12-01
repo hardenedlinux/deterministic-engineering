@@ -40,13 +40,13 @@
 
 (.def (MultiSubjectCompileBudget @ yuanxu-testing-case-profile-prototype)
   max-idle-milliseconds: 180000
-  max-duration-milliseconds: 720000
+  max-duration-milliseconds: 840000
   sample-interval-milliseconds: 500
   collect-before-sample?: #t)
 
 (def verification-flow-sysml-compiler-and-lease-fencing-test
   (test-suite "Zero-glue SysML v2 -> Fun-Flow DAG compiler and 3rd subject lease-fencing-token"
-    (yuanxu-test-case/with MultiSubjectCompileBudget "live SysML v2 compiles all 38 subjects (79 engines) into valid Fun-Flow DAGs and manifests with zero Scheme glue"
+    (yuanxu-test-case/with MultiSubjectCompileBudget "live SysML v2 compiles all 40 subjects (83 engines) into valid Fun-Flow DAGs and manifests with zero Scheme glue"
       (def sysml-path
         (path-expand
           "docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml"
@@ -54,7 +54,7 @@
       (def json-text (run-process (list "sysml" "-convert" "api-json" sysml-path)))
       (def parsed (call-with-input-string json-text (cut read-json <> object-as-hash: #t)))
       (def projected (sysml-api-json->governance-facts parsed))
-      (check-equal? (length (.get projected subject-specs)) 38)
+      (check-equal? (length (.get projected subject-specs)) 40)
       (for-each
         (lambda (spec-expect)
           (def skey (car spec-expect))
@@ -110,8 +110,26 @@
           (workload-identity-rotation 2)
           (macaroon-delegation-chain 2)
           (oidc-federation 2)
-          (dpop-sender-constrain 2)))
+          (dpop-sender-constrain 2)
+          (oauth-revocation-recovery 2)
+          (webauthn-passkey-ceremony 2)))
       ;; Verify static change-impact slicing isolates AI-Security subjects cleanly!
+      (let* ((impact33
+              (changed-files->affected-frontier
+                projected
+                '("packages/quint-models/threat/identity/oauth-revocation-recovery/OAuthRevocationRecovery.qnt")))
+             (affected33 (filter (lambda (s) (pair? (.get s affected-steps))) impact33)))
+        (check-equal? (map (lambda (s) (.get s subject-key)) affected33)
+                      '(oauth-revocation-recovery))
+        (check-equal? (.get (car affected33) affected-steps) '("oauthRevQuintTarget")))
+      (let* ((impact34
+              (changed-files->affected-frontier
+                projected
+                '("packages/quint-models/threat/identity/webauthn-passkey-ceremony/WebAuthnPasskeyCeremony.qnt")))
+             (affected34 (filter (lambda (s) (pair? (.get s affected-steps))) impact34)))
+        (check-equal? (map (lambda (s) (.get s subject-key)) affected34)
+                      '(webauthn-passkey-ceremony))
+        (check-equal? (.get (car affected34) affected-steps) '("webauthnQuintTarget")))
       (let* ((impact31
               (changed-files->affected-frontier
                 projected
