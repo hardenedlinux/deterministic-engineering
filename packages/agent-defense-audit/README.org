@@ -2,20 +2,32 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #+TITLE: @deterministic-engineering/agent-defense-audit
 
-* Purpose
+* Architectural Positioning (Scheme-First SSOT)
 
-Standalone, zero-dependency, cross-language AI Coding Anti-Defensive-Programming
-auditor and closed-loop patch governance package.
+**Primary & Authoritative Engine — Native Gerbil Scheme (=lambda-aitia=)**:
+The single source of truth for G2 Anti-Defensive-Programming rules, subdomain
+rule packs, =:gerbil-ascent= Datalog reasoning, MR05 formal overlays, and
+isolated worktree repro-sandbox anti-cheating verification is **Gerbil Scheme
+POO + =:gerbil-ascent=** (=library/defensive-boundaries/=,
+=library/defensive-governance/=, =library/defense-profiles/=, and
+=tao3k/lambda-aitia/modules/gitops/diff-governance.ss=), compiled directly into
+the standalone zero-runtime-dependency native =aitia= binary
+(=aitia sidecar audit-diff= / =aitia serve-marlin-grpc= — zero TypeScript,
+zero Bun, zero Node.js, zero Python).
 
-While the authoritative semantic specifications live in language-neutral
-Gerbil Scheme POO/ASCENT (=library/defensive-boundaries/=,
-=library/defensive-governance/=, =library/defense-profiles/=), Quint
-(=packages/quint-models/engineering/defense/=), and Lean 4
-(=packages/lean-models/=), this package provides the portable multi-language
-execution engine usable by any Rust, Go, C, C++, Scheme, or TypeScript
-repository without requiring a local Gerbil or Lean build.
+**Role of This TypeScript Package (Secondary External Shim Only)**:
+=@deterministic-engineering/agent-defense-audit= is strictly an optional,
+lightweight external compatibility shim for:
+1. Third-party TypeScript/JavaScript repositories needing TS Compiler API AST
+   inspection (=ts-ast-auditor.ts=); and
+2. Bootstrap CI environments where the native Scheme-linked =aitia= binary is
+   not yet installed.
 
-* Supported Languages (G2 Static + Diff-Delta Gate)
+All core Marlin Agent Core, Aitia sidecar, and Coding Review platform paths
+MUST drive G2 auditing natively through Gerbil Scheme (=aitia=), never through
+this TypeScript shim.
+
+* Supported Languages (External Compatibility Shim)
 
 - TypeScript / JavaScript (=ts-ast-auditor.ts=)
 - C / C++ (=multi-lang-auditor.ts=)

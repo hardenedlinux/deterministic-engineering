@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: 10.219 Scheme-First G2 Architecture Correction & Isolated Git-Worktree Repro Sandbox (Stage A)
+#+PROPERTY: JD_ID 10.219
+
+* Overview
+
+This milestone establishes two foundational guarantees across our Formal
+Security Hunting and Coding Review platform:
+
+1. **Scheme-First G2 Architectural Correction (SSOT Clarification)**:
+   - Formally codified in [[file:../../../packages/agent-defense-audit/README.org][packages/agent-defense-audit/README.org]] that **Gerbil
+     Scheme POO + =:gerbil-ascent=**
+     (=tao3k/lambda-aitia/modules/gitops/diff-governance.ss=,
+     =sidecar-audit.ss=, =review-flow.ss=), compiled into the zero-dependency
+     native =aitia= binary, is the **primary and authoritative G2 + Formal
+     Governance execution engine** across Marlin + Aitia.
+   - Re-scoped =@deterministic-engineering/agent-defense-audit= (TypeScript)
+     strictly as an optional external compatibility shim for third-party JS/TS
+     consumers or bootstrap CI environments lacking the native =aitia= binary.
+   - Core runtime paths (including the new isolated worktree repro sandbox) MUST
+     invoke native Gerbil Scheme G2 in-process with **zero TypeScript / Bun /
+     Node.js dependency**.
+
+2. **Stage A — Isolated Git-Worktree Deterministic Repro Sandbox (=lambda-aitia@a718e49=)**:
+   - Added =rust/crates/aitia-runtime/src/commit/repro_sandbox.rs=
+     (=#![forbid(unsafe_code)]=), exported via =run_repro_witness_sandbox_json=,
+     gRPC =RunReproWitness= (=grpc_gateway.rs=), and =StepReview.reproWitnessSpecs=
+     (=defense_audit.rs=).
+   - Enforces strict allowlisted test-runner argv parsing (=cargo test=,
+     =go test=, =gxi <file.ss>=, =pytest=, =bun test=, =ctest=, =zig test=),
+     rejecting shells, metacharacters, eval flags, and =reproTestPath= traversal.
+   - Mechanically executes the identical reproduction test inside two RAII
+     isolated detached =git worktree= sandboxes strictly outside the target repo:
+     1. Clean =baseRef= worktree (requiring =baseReproFailed == true= to achieve
+        zero false positives);
+     2. Candidate patch worktree (=HEAD= + staged/unstaged diff, verifying
+        =patchReproPassed == true=);
+     3. In-process **native Gerbil Scheme G2 audit**
+        (=g2AuditorEngine: "scheme-native-aitia-g2"=) computing unforgeable
+        =patchG2Findings=;
+     4. Emits a cryptographically bound =machineExecuted: true= receipt
+        (=lambda-aitia.repro-witness-receipt.v1=, =witnessDigest: sha256:...=,
+        =actionAuthorized: false=) with optional archival into external
+        =vaultDir=.
+   - Hardened =verify_formal_evidence= (=formal_evidence.rs=) and
+     =:gerbil-ascent= (=modules/gitops/sidecar-audit.ss=,
+     =bindings/commit-transport.ss=) to reject/demote self-reported
+     =machineExecuted: false= witnesses fail-closed.
+
+* Verification Results (=lambda-aitia@a718e49=)
+
+- =rustfmt --edition 2024 --check= across all 7 Rust files: =RUSTFMT_ALL_OK=.
+- G2 audit across all 6 production files (=repro_sandbox.rs=,
+  =formal_evidence.rs=, =defense_audit.rs=, =grpc_gateway.rs=,
+  =sidecar-audit.ss=, =commit-transport.ss=): =Summary: audited=6 findings=0=.
+- Scheme test (=modules/gitops/tests/sidecar-audit-test.ss=): =HARNESS-OK= / =OK=.
+- =cargo test --locked -p aitia-runtime --features linked-program --lib=:
+  **23 passed; 0 failed; 2 ignored** (2.54s).
+- =cargo test --locked -p aitia-runtime --features linked-program --test repro_sandbox_live=:
+  **1 passed; 0 failed** (7.76s), proving live dual-worktree execution across
+  all 4 verdicts (=confirmed=, =g2-dirty-patch= caught natively by Gerbil Scheme
+  G2 on Rust =.unwrap_or_default()=, =failed-patch=, =unconfirmed=) with zero
+  target-repo pollution.
+- Rebuilt and installed standalone =~/.local/bin/aitia= (98M, zero
+  =GERBIL_LOADPATH=).
