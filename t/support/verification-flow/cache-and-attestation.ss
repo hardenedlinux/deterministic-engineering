@@ -145,9 +145,7 @@
   (def priv (path-expand "attestation-ed25519.pem" key-dir))
   (def pub (path-expand "attestation-ed25519.pub.pem" key-dir))
   (unless (and (file-exists? priv) (file-exists? pub))
-    (run-process (list "openssl" "genpkey" "-algorithm" "ED25519" "-out" priv))
-    (run-process (list "chmod" "600" priv))
-    (run-process (list "openssl" "pkey" "-in" priv "-pubout" "-out" pub)))
+    (generate-ed25519-pem-pair! priv pub))
   (def key-id (substring (sha256-of-file pub) 0 16))
   (.o bind-these: #f
       private-key: priv

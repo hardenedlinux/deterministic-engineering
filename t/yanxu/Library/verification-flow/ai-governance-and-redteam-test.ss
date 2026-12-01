@@ -14,7 +14,8 @@
 ;;;    - Attack 5 (AR04): Untrusted-context agent (SM34) missing context-integrity-or-ifc.
 ;;;    - Attack 6 (AR05): Host-mutating agent (SM30) missing human Step-Up/E-Stop, missing human-approver
 ;;;      binding, or attempting `ai-agent` self-approval for `human-approver` / `policy-admin`.
-;;; 3. Cryptographic Human-in-the-Loop Role Separation of Duties (SoD) via live Bun/TS verifier:
+;;; 3. Cryptographic Human-in-the-Loop Role Separation of Duties (SoD) via native Gerbil Scheme verifier
+;;;    (`t/support/offline-attestation-verifier.ss` + `:std/crypto/pkey`, ZERO Bun/TS or `openssl` CLI forks):
 ;;;    an `ai-agent`-signed DSSE v1 statement CANNOT satisfy `--require-role human-approver`,
 ;;;    while co-signing with `human-approver` satisfies `--min-signatures 2 --require-role ai-agent --require-role human-approver`.
 (import :std/test
@@ -39,10 +40,11 @@
 (def repo-root
   (resolve-repo-root))
 
-(def (run-ts-cli args-str)
-  (yuanxu-test-checkpoint 'before-ts-ai-sod-cli)
+(def (run-scheme-offline-cli args-str)
+  (yuanxu-test-checkpoint 'before-scheme-ai-sod-cli)
   (let* ((cmd (string-append
-                "cd \"" repo-root "\" && bun t/harness/offline-attestation-verifier.ts "
+                "cd \"" repo-root "\" && GERBIL_PATH=\"$PWD/.gerbil\" "
+                "gxi -:max-heap=2G,debug=q t/support/offline-attestation-verifier.ss "
                 args-str))
          (proc (open-process
                  (list path: "/bin/bash"
@@ -53,7 +55,7 @@
          (out (read-all-as-string proc))
          (st (process-status proc)))
     (close-port proc)
-    (yuanxu-test-checkpoint 'after-ts-ai-sod-cli)
+    (yuanxu-test-checkpoint 'after-scheme-ai-sod-cli)
     (values st out)))
 
 (def (run-ai-patch-cli args-str)
@@ -377,7 +379,7 @@
       ;; Build Trust Store pinning `ai-agent` and `human-approver` as distinct cryptographic roles.
       (def bundle-ts-path (path-expand "ai-sod-trust-bundle.json" work-dir))
       (let-values (((st _out)
-                    (run-ts-cli
+                    (run-scheme-offline-cli
                       (string-append
                         "--export-trust-bundle \"" bundle-ts-path "\" "
                         "--role \"" ai-kid "=ai-agent\" "
@@ -408,12 +410,7 @@
           "\"subjectId\":\"threat.execution.graph-witness-and-harness-confinement\","
           "\"keyId\":\"" ai-kid "\",\"evidenceCount\":2}]}}"))
       (call-with-output-file stmt-path (lambda (p) (display payload-str p)))
-      (def raw-b64 (run-process (list "openssl" "base64" "-A" "-in" stmt-path)))
-      (def payload-b64
-        (let loop ((n (string-length raw-b64)))
-          (if (and (> n 0) (char-whitespace? (string-ref raw-b64 (- n 1))))
-            (loop (- n 1))
-            (substring raw-b64 0 n))))
+      (def payload-b64 (base64-encode (string->utf8 payload-str)))
       (def payload-type "application/vnd.in-toto+json")
       (def pae (dsse-v1-pae payload-type payload-str))
       (def ai-sig (ed25519-sign-string (.get ai-kp private-key) pae))
@@ -428,7 +425,7 @@
 
       ;; Attack 7a: `ai-agent`-only DSSE statement MUST BE REJECTED when `--require-role human-approver` is enforced!
       (let-values (((st out)
-                    (run-ts-cli
+                    (run-scheme-offline-cli
                       (string-append
                         "--json --verify-dsse-statement "
                         "--require-role human-approver "
@@ -439,7 +436,7 @@
       ;; Attack 7b: After genuine `human-approver` offline co-sign, 2-of-2 SoD (`ai-agent` + `human-approver`) PASSES!
       (def cosigned-path (path-expand "ai-proposal-cosigned.intoto.dsse.json" work-dir))
       (let-values (((st _out)
-                    (run-ts-cli
+                    (run-scheme-offline-cli
                       (string-append
                         "--cosign-dsse-statement \"" dsse-path "\" "
                         "\"" (.get human-kp private-key) "\" "
@@ -448,7 +445,7 @@
                         "\"" cosigned-path "\""))))
         (check-equal? st 0))
       (let-values (((st out)
-                    (run-ts-cli
+                    (run-scheme-offline-cli
                       (string-append
                         "--json --verify-dsse-statement "
                         "--min-signatures 2 "

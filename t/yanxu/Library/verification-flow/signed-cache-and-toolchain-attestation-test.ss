@@ -13,7 +13,10 @@
 ;;;    + Offline report tamper detection (`verify-verification-report-attestation` returns #f on 1-byte edit).
 (import :std/test
         (only-in "../../../support/repo-paths.ss" resolve-repo-root)
-        (only-in :tao3k/yuanxu/testing yuanxu-test-case)
+        (only-in :tao3k/yuanxu/testing
+                 yuanxu-test-case
+                 yuanxu-test-case/with
+                 yuanxu-testing-case-profile-prototype)
         :std/encoding/json
         :std/misc/process
         :clan/poo/object
@@ -41,6 +44,13 @@
     (lambda (port)
       (write-json port doc)
       (newline port))))
+
+(def LiveVerificationCaseBudget
+  (.o (:: @ yuanxu-testing-case-profile-prototype)
+      max-idle-milliseconds: 300000
+      max-duration-milliseconds: 600000
+      sample-interval-milliseconds: 500
+      collect-before-sample?: #t))
 
 (def verification-flow-signed-cache-and-toolchain-attestation-test
   (test-suite "Toolchain fingerprint (IR05) and Ed25519 signed verifiable cache & report attestation (IR06)"
@@ -186,7 +196,7 @@
       (check (and (member '("leanPooTarget" "IR07-premise-supporter-invalidated")
                           (.get p-ir08-strict invalidations)) #t) => #t))
 
-    (yuanxu-test-case "live Ed25519 signed cache & report reject forged detail (IR06), toolchain drift (IR05), and tampered report.json"
+    (yuanxu-test-case/with LiveVerificationCaseBudget "live Ed25519 signed cache & report reject forged detail (IR06), toolchain drift (IR05), and tampered report.json"
       (def tmp-parent (path-expand ".data/test-runs" repo-root))
       (create-directory* tmp-parent)
       (def cache-dir (path-expand "m5-signed-cache-test" tmp-parent))
@@ -258,7 +268,7 @@
         (check (and (member '("lfLeanPooTarget" "IR05-toolchain-drift")
                             (.get (.get r4 cache-summary) invalidations)) #t) => #t)))
 
-    (yuanxu-test-case "live run-impacted-multi-method-fleet runs ONLY affected c-boundary-conservation for C file change and skips unrelated subjects"
+    (yuanxu-test-case/with LiveVerificationCaseBudget "live run-impacted-multi-method-fleet runs ONLY affected c-boundary-conservation for C file change and skips unrelated subjects"
       (def tmp-parent (path-expand ".data/test-runs" repo-root))
       (create-directory* tmp-parent)
       (def imp-out (path-expand "m5-impact-run-out" tmp-parent))

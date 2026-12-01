@@ -162,9 +162,10 @@
                                    "oauth-revocation-recovery"
                                    "webauthn-passkey-ceremony"))
             #t))
-        ;; Independent zero-dependency Bun/TS (<100ms) audit + in-toto v1 statement export:
+        ;; Standalone Gerbil Scheme offline CLI audit + in-toto v1 statement export (zero Bun/TS, zero openssl forks):
         (let* ((cmd (string-append
-                      "cd \"" repo-root "\" && bun t/harness/offline-attestation-verifier.ts "
+                      "cd \"" repo-root "\" && GERBIL_PATH=\"$PWD/.gerbil\" "
+                      "gxi -:max-heap=2G,debug=q t/support/offline-attestation-verifier.ss "
                       "--json --verify-fleet-bundle "
                       "--expected-sysml-sha256 \"" sysml-sha "\" "
                       "--expected-subject-count 40 "

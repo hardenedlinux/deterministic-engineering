@@ -237,17 +237,17 @@ verify-ai-diff output cache_dir="" *args:
 # Human-in-the-loop Step-Up approval for an AI-SE diff receipt: offline co-signs
 # `verification-summary.intoto.dsse.json` with `human-approver`'s Ed25519 key and
 # immediately verifies 2-of-2 (`ai-agent` + `human-approver`) Role-SoD (or a
-# `policy-admin`-signed anti-rollback policy) via the zero-dependency Bun/TS verifier.
+# `policy-admin`-signed anti-rollback policy) via the native Gerbil Scheme verifier.
 approve-ai-diff diff_dir human_priv human_pub trust_bundle signed_policy="" min_policy_version="1":
     #!/usr/bin/env bash
     set -euo pipefail
     IN_DSSE="{{diff_dir}}/verification-summary.intoto.dsse.json"
     OUT_DSSE="{{diff_dir}}/verification-summary.approved.intoto.dsse.json"
-    bun t/harness/offline-attestation-verifier.ts --json --cosign-dsse-statement "$IN_DSSE" "{{human_priv}}" "{{human_pub}}" "{{trust_bundle}}" "$OUT_DSSE"
+    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --cosign-dsse-statement "$IN_DSSE" "{{human_priv}}" "{{human_pub}}" "{{trust_bundle}}" "$OUT_DSSE"
     if [ -n "{{signed_policy}}" ]; then
-        bun t/harness/offline-attestation-verifier.ts --json --verify-dsse-statement --signed-policy "{{signed_policy}}" --require-policy-role policy-admin --min-policy-version "{{min_policy_version}}" "$OUT_DSSE" "{{trust_bundle}}"
+        t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-dsse-statement --signed-policy "{{signed_policy}}" --require-policy-role policy-admin --min-policy-version "{{min_policy_version}}" "$OUT_DSSE" "{{trust_bundle}}"
     else
-        bun t/harness/offline-attestation-verifier.ts --json --verify-dsse-statement --min-signatures 2 --require-role ai-agent --require-role human-approver "$OUT_DSSE" "{{trust_bundle}}"
+        t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-dsse-statement --min-signatures 2 --require-role ai-agent --require-role human-approver "$OUT_DSSE" "{{trust_bundle}}"
     fi
 
 verify-multi-method-report report trust_store:
@@ -272,45 +272,50 @@ verify-multi-method-fleet-bundle fleet_bundle trust_store *flags:
     t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-fleet-bundle "{{fleet_bundle}}" "{{trust_store}}"
 
 verify-multi-method-dsse dsse_env trust_store *flags:
-    bun t/harness/offline-attestation-verifier.ts {{flags}} --verify-dsse-statement "{{dsse_env}}" "{{trust_store}}"
+    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-dsse-statement "{{dsse_env}}" "{{trust_store}}"
 
 cosign-multi-method-dsse in_dsse priv_pem pub_pem trust_store out_dsse *flags:
-    bun t/harness/offline-attestation-verifier.ts {{flags}} --cosign-dsse-statement "{{in_dsse}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
+    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --cosign-dsse-statement "{{in_dsse}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
 
 sign-multi-method-policy in_policy priv_pem pub_pem trust_store out_dsse *flags:
-    bun t/harness/offline-attestation-verifier.ts {{flags}} --sign-policy "{{in_policy}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
+    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --sign-policy "{{in_policy}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
 
 # One-command 2-file air-gapped release bundle pipeline: execute Fleet, emit
 # `fleet-evidence-bundle.v1.json` + inline-PEM `trust-bundle.v1.json` + DSSE v1 signed
-# `verification-summary.intoto.dsse.json`, self-audit BOTH via Bun/TS (<100ms), and emit
-# verified `verification-summary.intoto.json`.
+# `verification-summary.intoto.dsse.json`, self-audit BOTH via native Gerbil Scheme
+# (`:std/crypto/pkey`, zero openssl forks), and emit verified `verification-summary.intoto.json`.
 release-multi-method-bundle output cache_dir="" subjects="":
     #!/usr/bin/env bash
     set -euo pipefail
     test ! -e "{{output}}"
     t/harness/run-gxtest.sh script 600s t/support/verification-flow-runner.ss --fleet-bundle "{{output}}" "{{cache_dir}}" "{{subjects}}"
     SYSML_SHA="$(shasum -a 256 docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml | cut -d' ' -f1)"
-    EXPECTED_COUNT="$(bun -e 'const d = JSON.parse(await Bun.file(process.argv[1]).text()); console.log(d.fleetReport.subjects.length);' "{{output}}/fleet-evidence-bundle.v1.json")"
-    bun t/harness/offline-attestation-verifier.ts --json --verify-fleet-bundle \
+    EXPECTED_COUNT="$(GERBIL_PATH="$PWD/.gerbil" gxi -:max-heap=2G,debug=q -e '(import :std/encoding/json) (let ((d (call-with-input-file "'"{{output}}/fleet-evidence-bundle.v1.json"'" (cut read-json <> object-as-hash: #t)))) (displayln (length (hash-get (hash-get d "fleetReport") "subjects"))))')"
+    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-fleet-bundle \
       --expected-sysml-sha256 "$SYSML_SHA" \
       --expected-subject-count "$EXPECTED_COUNT" \
       --emit-statement "{{output}}/verification-summary.intoto.json" \
       "{{output}}/fleet-evidence-bundle.v1.json" \
       "{{output}}/trust-bundle.v1.json"
-    bun t/harness/offline-attestation-verifier.ts --json --verify-dsse-statement \
+    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-dsse-statement \
       --expected-sysml-sha256 "$SYSML_SHA" \
       --expected-subject-count "$EXPECTED_COUNT" \
       "{{output}}/verification-summary.intoto.dsse.json" \
       "{{output}}/trust-bundle.v1.json"
 
-# Portable zero-dependency (<100ms, zero Gerbil, zero OpenSSL) Bun/TS offline attestation CLI & 76-control gate.
+# Native Gerbil Scheme offline attestation adversarial qualification gates (modularized <1,000 lines).
+check-offline-verifier-scheme:
+    t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/offline-verifier-adversarial-test.ss ".*" 180s
+    t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/offline-verifier-policy-and-dsse-test.ss ".*" 180s
+
+# Portable zero-dependency (<100ms) Bun/TS cross-implementation offline attestation audit CLI & 76-control gate.
 verify-multi-method-fast *args:
     bun t/harness/offline-attestation-verifier.ts {{args}}
 
 check-offline-verifier:
     bun test t/harness/offline-attestation-verifier.test.ts
 
-# Strict <1,000-line modularity gate across all Scheme control-plane/support files & TS offline verifier modules.
+# Strict <1,000-line modularity gate across ALL Scheme verification-flow library/support/tests & TS verifier modules.
 check-modularity:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -324,11 +329,11 @@ check-modularity:
         FAILED=1
       fi
     done < <(
-      find library/verification-flow t/support t/harness/offline-verifier \
+      find library/verification-flow t/support t/yanxu/Library/verification-flow t/harness/offline-verifier \
         -type f \( -name '*.ss' -o -name '*.ts' \) | sort
       echo "t/harness/offline-attestation-verifier.ts"
     )
     if [ "$FAILED" -ne 0 ]; then
       exit 1
     fi
-    echo "Modularity gate PASS: all Scheme control-plane/support & TS offline-verifier modules are < $MAX_LINES lines."
+    echo "Modularity gate PASS: all Scheme library/support/tests & TS offline-verifier modules are < $MAX_LINES lines."

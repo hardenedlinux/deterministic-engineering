@@ -1,16 +1,18 @@
 ;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 ;; SPDX-License-Identifier: LGPL-2.1-or-later
 
-;;; Offline Attestation Verifier — Crypto, POSIX lstat Containment & Trust Store (10.154).
-;;; Uses Gerbil stdlib `:std/io/tempfile` (`call-with-temporary-directory`, 128-bit CSPRNG)
-;;; to eliminate predictable `/tmp` CWE-377 symlink TOCTOU races.
+;;; Offline Attestation Verifier — Native `:std/crypto/pkey` Ed25519, POSIX lstat Containment & Trust Store (10.154).
+;;; Uses Gerbil 0.19 native stdlib `:std/crypto/pkey` (in-process libcrypto EVP_PKEY_ED25519)
+;;; with strict RFC 8410 SPKI/PKCS#8 DER validation — ZERO `openssl` CLI forks, ZERO temp files,
+;;; and automatic rejection of non-Ed25519 (RSA/EC/Ed448) key injection at DER parse time.
 (import
   :std/crypto/digest
+  :std/crypto/pkey
   :std/encoding/base64
   :std/encoding/hex
   :std/encoding/json
-  (only-in :std/io/tempfile call-with-temporary-directory)
   :std/misc/ports
+  :std/string/misc
   :deterministic-engineering/library/verification-flow/attestation)
 (export
   sha256-file
@@ -20,6 +22,9 @@
   hash->string-alist
   resolve-contained-child-report-path
   inline-pem-string?
+  ed25519-public-pem->pkey
+  ed25519-private-pem->pkey
+  generate-ed25519-pem-pair!
   ed25519-sign-raw
   ed25519-verify-raw
   resolve-trusted-pem-path
@@ -76,67 +81,101 @@
   (and (string? val)
        (string-prefix? "-----BEGIN PUBLIC KEY-----" val)))
 
-;; Uses Gerbil stdlib `:std/io/tempfile` (`call-with-temporary-directory`, 128-bit CSPRNG)
-;; instead of predictable `/tmp` filenames, eliminating CWE-377 symlink TOCTOU races.
-(def (ed25519-sign-raw priv-pem-path payload-str)
-  (call-with-temporary-directory "de-ed25519-sign-"
-    (lambda (tdir)
-      (let ((msg-path (path-expand "msg.bin" tdir))
-            (sig-path (path-expand "sig.bin" tdir)))
-        (write-bytes-file msg-path (string->utf8 payload-str))
-        (let* ((proc (open-process
-                       (list path: "openssl"
-                             arguments: (list "pkeyutl" "-sign" "-rawin"
-                                              "-inkey" priv-pem-path
-                                              "-in" msg-path
-                                              "-out" sig-path)
-                             stdin-redirection: #f
-                             stdout-redirection: #t
-                             stderr-redirection: #t)))
-               (_out (read-all-as-string proc))
-               (status (process-status proc)))
-          (close-port proc)
-          (unless (= status 0)
-            (error "Ed25519 signing failed" priv-pem-path))
-          (base64-encode (call-with-input-file sig-path read-all-as-u8vector)))))))
+(def +ed25519-spki-der-prefix+
+  (u8vector #x30 #x2a #x30 #x05 #x06 #x03 #x2b #x65 #x70 #x03 #x21 #x00))
 
+(def +ed25519-pkcs8-der-prefix+
+  (u8vector #x30 #x2e #x02 #x01 #x00 #x30 #x05 #x06 #x03 #x2b #x65 #x70 #x04 #x22 #x04 #x20))
+
+(def (u8vector-prefix=? vec pref)
+  (let ((n (u8vector-length pref)))
+    (and (>= (u8vector-length vec) n)
+         (let loop ((i 0))
+           (or (= i n)
+               (and (= (u8vector-ref vec i) (u8vector-ref pref i))
+                    (loop (+ i 1))))))))
+
+(def (pem-text->der pem-text header footer)
+  (and (string? pem-text)
+       (let* ((lines (filter (lambda (l) (> (string-length l) 0))
+                             (map string-trim (string-split pem-text #\newline)))))
+         (and (>= (length lines) 3)
+              (equal? (car lines) header)
+              (equal? (car (reverse lines)) footer)
+              (let* ((body-lines (reverse (cdr (reverse (cdr lines)))))
+                     (body (apply string-append body-lines)))
+                (and (not (ormap (lambda (l) (string-prefix? "-----" l)) body-lines))
+                     (with-catch (lambda (_) #f) (lambda () (base64-decode body)))))))))
+
+;; Strict RFC 8410 Ed25519 SPKI DER parser (exact 44 bytes: 12-byte OID 1.3.101.112 header + 32-byte key).
+;; Automatically rejects RSA, EC, Ed448, X25519, or malformed PEMs without spawning any subprocess.
+(def (ed25519-public-pem->pkey pub-pem)
+  (let ((text (cond
+               ((inline-pem-string? pub-pem) pub-pem)
+               ((regular-non-symlink-file? pub-pem)
+                (with-catch (lambda (_) #f)
+                  (lambda () (call-with-input-file pub-pem read-all-as-string))))
+               (else #f))))
+    (let ((der (and text (pem-text->der text "-----BEGIN PUBLIC KEY-----" "-----END PUBLIC KEY-----"))))
+      (and (u8vector? der)
+           (= (u8vector-length der) 44)
+           (u8vector-prefix=? der +ed25519-spki-der-prefix+)
+           (with-catch (lambda (_) #f)
+             (lambda () (bytes->ed25519-public-key (subu8vector der 12 44))))))))
+
+;; Strict RFC 8410 Ed25519 PKCS#8 DER parser (exact 48 bytes: 16-byte header + 32-byte seed).
+(def (ed25519-private-pem->pkey priv-pem-path)
+  (and (regular-non-symlink-file? priv-pem-path)
+       (let* ((text (with-catch (lambda (_) #f)
+                      (lambda () (call-with-input-file priv-pem-path read-all-as-string))))
+              (der (and text (pem-text->der text "-----BEGIN PRIVATE KEY-----" "-----END PRIVATE KEY-----"))))
+         (and (u8vector? der)
+              (= (u8vector-length der) 48)
+              (u8vector-prefix=? der +ed25519-pkcs8-der-prefix+)
+              (with-catch (lambda (_) #f)
+                (lambda () (bytes->ed25519-private-key (subu8vector der 16 48))))))))
+
+;; Pure in-process Ed25519 PEM keypair generation via Gerbil `:std/crypto/pkey` with atomic `0600` private key mode.
+(def (generate-ed25519-pem-pair! priv-path pub-path)
+  (let* ((priv-key (generate-ed25519-key))
+         (priv-raw (private-key->private-bytes priv-key))
+         (pub-raw (private-key->public-bytes priv-key))
+         (priv-der (u8vector-append +ed25519-pkcs8-der-prefix+ priv-raw))
+         (pub-der (u8vector-append +ed25519-spki-der-prefix+ pub-raw))
+         (priv-pem (string-append "-----BEGIN PRIVATE KEY-----\n"
+                                  (base64-encode priv-der)
+                                  "\n-----END PRIVATE KEY-----\n"))
+         (pub-pem (string-append "-----BEGIN PUBLIC KEY-----\n"
+                                 (base64-encode pub-der)
+                                 "\n-----END PUBLIC KEY-----\n")))
+    (call-with-output-file (list path: priv-path permissions: #o600 create: 'maybe truncate: #t)
+      (lambda (p) (display priv-pem p)))
+    (call-with-output-file (list path: pub-path permissions: #o644 create: 'maybe truncate: #t)
+      (lambda (p) (display pub-pem p)))
+    (list priv-path pub-path)))
+
+;; In-process Ed25519 signing via Gerbil `:std/crypto/pkey` (ZERO `openssl` forks, ZERO temp files).
+(def (ed25519-sign-raw priv-pem-path payload-str)
+  (let ((pkey (ed25519-private-pem->pkey priv-pem-path)))
+    (unless pkey
+      (error "Ed25519 signing failed: invalid or non-Ed25519 private key PEM" priv-pem-path))
+    (base64-encode (digest-sign! pkey (string->utf8 payload-str)))))
+
+;; In-process Ed25519 verification via Gerbil `:std/crypto/pkey` (ZERO `openssl` forks, ZERO temp files).
+;; Strictly enforces canonical Base64, exact 64-byte signature, and RFC 8410 Ed25519 SPKI key type.
 (def (ed25519-verify-raw pub-pem payload-str sig-b64)
-  (def is-inline? (inline-pem-string? pub-pem))
   (if (and (string? pub-pem)
-           (or is-inline? (regular-non-symlink-file? pub-pem))
            (string? sig-b64)
            (> (string-length sig-b64) 0)
            (= (modulo (string-length sig-b64) 4) 0))
-    (let ((sig-bytes (with-catch (lambda (_) #f) (lambda () (base64-decode sig-b64)))))
-      ;; Strictly enforce canonical Base64 and exact 64-byte raw Ed25519 signature length
-      ;; (rejects malformed/padded Base64 and non-Ed25519 algorithms like RSA/Ed448).
-      (if (and (u8vector? sig-bytes)
-               (= (u8vector-length sig-bytes) 64)
-               (equal? (base64-encode sig-bytes) sig-b64))
-        (call-with-temporary-directory "de-ed25519-verify-"
-          (lambda (tdir)
-            (let* ((msg-path (path-expand "msg.bin" tdir))
-                   (sig-path (path-expand "sig.bin" tdir))
-                   (tmp-pub-path (and is-inline? (path-expand "pub.pem" tdir)))
-                   (inkey-path (or tmp-pub-path pub-pem)))
-              (write-bytes-file msg-path (string->utf8 payload-str))
-              (write-bytes-file sig-path sig-bytes)
-              (when tmp-pub-path
-                (write-bytes-file tmp-pub-path (string->utf8 pub-pem)))
-              (let* ((proc (open-process
-                             (list path: "openssl"
-                                   arguments: (list "pkeyutl" "-verify" "-rawin" "-pubin"
-                                                    "-inkey" inkey-path
-                                                    "-sigfile" sig-path
-                                                    "-in" msg-path)
-                                   stdin-redirection: #f
-                                   stdout-redirection: #t
-                                   stderr-redirection: #t)))
-                     (_out (read-all-as-string proc))
-                     (status (process-status proc)))
-                (close-port proc)
-                (= status 0)))))
-        #f))
+    (let ((sig-bytes (with-catch (lambda (_) #f) (lambda () (base64-decode sig-b64))))
+          (pkey (ed25519-public-pem->pkey pub-pem)))
+      (and pkey
+           (u8vector? sig-bytes)
+           (= (u8vector-length sig-bytes) 64)
+           (equal? (base64-encode sig-bytes) sig-b64)
+           (with-catch (lambda (_) #f)
+             (lambda () (digest-verify! pkey (string->utf8 payload-str) sig-bytes)))))
     #f))
 
 (def (resolve-trusted-pem-path base-dir raw-path)
