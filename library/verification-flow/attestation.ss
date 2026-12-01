@@ -9,13 +9,19 @@
 (export
   sym->str
   sort-by
+  lex-string-list<?
   frame-canonical-kv
   canonical-witness-signing-payload
   canonical-report-signing-payload
   canonical-fleet-signing-payload
   dsse-v1-pae
   trust-store-alist-key-admitted?
+  +forbidden-sod-role-pairs+
+  forbidden-sod-role-collision?
+  can-assign-distinct-keys-to-roles?
   safe-relative-child-path?
+  safe-identifier-token?
+  posix-shell-quote
   witness-epoch-fresh?)
 
 (def (sym->str x)
@@ -29,6 +35,105 @@
      (else (cons (car sorted) (insert x (cdr sorted))))))
   (let loop ((xs lst) (acc '()))
     (if (null? xs) acc (loop (cdr xs) (insert (car xs) acc)))))
+
+;; Total lexicographic comparator over lists of strings (defeats tie-breaking divergence
+;; between Scheme & JS when two canonical rows share the same leading key).
+(def (lex-string-list<? a b)
+  (cond
+   ((null? a) (pair? b))
+   ((null? b) #f)
+   ((string<? (car a) (car b)) #t)
+   ((string<? (car b) (car a)) #f)
+   (else (lex-string-list<? (cdr a) (cdr b)))))
+
+;; Mutually exclusive AI/Human/Policy Role-SoD pairs (1-to-1 mirror of Core/AiGovernance.lean
+;; and `FORBIDDEN_SOD_ROLE_PAIRS` in `t/harness/offline-attestation-verifier.ts`).
+(def +forbidden-sod-role-pairs+
+  '(("ai-agent" . "human-approver")
+    ("ai-agent" . "policy-admin")
+    ("human-approver" . "policy-admin")))
+
+(def (forbidden-sod-role-collision? roles)
+  (and (list? roles)
+       (ormap (lambda (pair)
+                (and (member (car pair) roles)
+                     (member (cdr pair) roles)
+                     #t))
+              +forbidden-sod-role-pairs+)
+       #t))
+
+;; Injective bipartite Role-SoD matcher: verifies every distinct required role is backed
+;; by a DISTINCT verified cryptographic keyId (defeats single-key dual-role collusion).
+;; `key-roles-lookup` is a procedure `(kid -> list-of-role-strings)`.
+(def (can-assign-distinct-keys-to-roles? verified-kids key-roles-lookup required-roles)
+  (def unique-roles
+    (let loop ((xs required-roles) (acc '()))
+      (cond
+       ((null? xs) (reverse acc))
+       ((member (car xs) acc) (loop (cdr xs) acc))
+       (else (loop (cdr xs) (cons (car xs) acc))))))
+  (cond
+   ((null? unique-roles) #t)
+   ((< (length verified-kids) (length unique-roles)) #f)
+   (else
+    (let assign ((roles unique-roles) (used '()))
+      (if (null? roles)
+        #t
+        (let ((req (car roles)))
+          (let try-keys ((ks verified-kids))
+            (cond
+             ((null? ks) #f)
+             ((member (car ks) used) (try-keys (cdr ks)))
+             ((let ((kroles (key-roles-lookup (car ks))))
+                (and (list? kroles) (member req kroles)))
+              (if (assign (cdr roles) (cons (car ks) used))
+                #t
+                (try-keys (cdr ks))))
+             (else (try-keys (cdr ks)))))))))))
+
+;; Strict allowlist validator for module/identifier/theorem tokens passed to external tools:
+;; non-empty, ASCII `[A-Za-z0-9._-]`, no leading `-` (blocks option injection), no `..`.
+(def (safe-identifier-token? s)
+  (and (string? s)
+       (> (string-length s) 0)
+       (not (char=? (string-ref s 0) #\-))
+       (not (let ((len (string-length s)))
+              (let loop ((i 0))
+                (cond
+                 ((>= i len) #f)
+                 ((and (< (+ i 1) len)
+                       (char=? (string-ref s i) #\.)
+                       (char=? (string-ref s (+ i 1)) #\.))
+                  #t)
+                 (else (loop (+ i 1)))))))
+       (let ((len (string-length s)))
+         (let loop ((i 0))
+           (if (>= i len)
+             #t
+             (let ((c (string-ref s i)))
+               (and (or (and (char>=? c #\a) (char<=? c #\z))
+                        (and (char>=? c #\A) (char<=? c #\Z))
+                        (and (char>=? c #\0) (char<=? c #\9))
+                        (char=? c #\_)
+                        (char=? c #\.)
+                        (char=? c #\-))
+                    (loop (+ i 1)))))))))
+
+;; Canonical POSIX single-quote shell escaper: wraps `s` in `'...'`, replacing any
+;; embedded single quote with `'\''`, and fails closed on NUL bytes.
+(def (posix-shell-quote s)
+  (unless (string? s)
+    (error "posix-shell-quote expects a string" s))
+  (let ((len (string-length s)))
+    (let loop ((i 0) (parts (list "'")))
+      (if (>= i len)
+        (apply string-append (reverse (cons "'" parts)))
+        (let ((c (string-ref s i)))
+          (when (char=? c #\nul)
+            (error "Refusing to shell-quote string containing NUL byte"))
+          (if (char=? c #\')
+            (loop (+ i 1) (cons "'\\''" parts))
+            (loop (+ i 1) (cons (string c) parts))))))))
 
 (def (frame-canonical-kv k v)
   (def ks (sym->str k))
@@ -121,10 +226,12 @@
   (def sorted-admitted (sort-by (map sym->str admitted-subjects) string<?))
   (def sorted-ev
     (sort-by (map (lambda (r) (map sym->str r)) evidence-rows)
-             (lambda (a b) (string<? (car a) (car b)))))
+             lex-string-list<?))
   (def sorted-tc
     (sort-by (map (lambda (p) (cons (sym->str (car p)) (sym->str (cdr p)))) toolchain-pairs)
-             (lambda (a b) (string<? (car a) (car b)))))
+             (lambda (a b)
+               (or (string<? (car a) (car b))
+                   (and (equal? (car a) (car b)) (string<? (cdr a) (cdr b)))))))
   (apply string-append
     (append
       (list "de.verification-report.v2\n"

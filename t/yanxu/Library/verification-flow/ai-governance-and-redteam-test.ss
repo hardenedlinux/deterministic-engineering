@@ -24,6 +24,7 @@
                  yuanxu-test-case/with
                  yuanxu-test-checkpoint
                  yuanxu-testing-case-profile-prototype)
+        :std/encoding/base64
         :std/encoding/json
         :std/misc/ports
         :std/misc/process
@@ -640,10 +641,15 @@
 
       ;; 1. Zero-Hardcoding SysML-Native GovernanceCoreGuard Projection Check
       (check-equal? (length (.get guard exact-paths)) 9)
-      (check-equal? (.get guard path-prefixes) '("library/verification-flow/"))
+      (check-equal? (.get guard path-prefixes)
+                    '("library/verification-flow/"
+                      "t/support/offline-verifier/"
+                      "t/support/verification-flow/"))
       (check (and (member "t/support/verification-flow-runner.ss" (.get guard exact-paths)) #t) => #t)
       (check (and (member "Justfile" (.get guard exact-paths)) #t) => #t)
       (check (and (member "packages/lean-models/lakefile.lean" (.get guard exact-paths)) #t) => #t)
+      (check-equal? (governance-core-path? "t/support/offline-verifier/crypto.ss" guard) #t)
+      (check-equal? (governance-core-path? "docs/../t/support/verification-flow/engine-ops.ss" guard) #t)
       (check-equal? (length (.get guard authorized-role-bindings)) 3)
 
       ;; 2. Exploit A (Path-Canonicalization Bypass of Self-Modification Guard & Change-Impact Frontier)
@@ -777,4 +783,152 @@
                 dag-edges: '(("stepA" "stepB") ("stepB" "stepA"))
                 correspondence-bridges: '()
                 targets: (list (mk-ts "stepA") (mk-ts "stepB"))))
-          error?)))))
+          error?)))
+
+    (yuanxu-test-case "Red-Team Subprocess/Git Injection, Gerbil Dual-Role SoD Collusion, Symlink Defense & Canonical Tie-Break Parity (D61)"
+      (def marker-file "/tmp/de-d61-redteam-pwned-marker")
+      (when (file-exists? marker-file) (delete-file marker-file))
+
+      ;; 1. Shell & Path-Traversal Injection against all 4 engine drivers MUST fail closed BEFORE spawning bash!
+      (check-exception
+        (dispatch-verification-operation repo-root 'evilQuint 'run-quint-plan
+          (list (cons 'quint-file "$(touch /tmp/de-d61-redteam-pwned-marker)")
+                (cons 'quint-main "safe_main")
+                (cons 'itf-subdir "safe-sub")))
+        error?)
+      (check-exception
+        (dispatch-verification-operation repo-root 'evilQuintDir 'run-quint-plan
+          (list (cons 'quint-file "packages/quint-models/a.qnt")
+                (cons 'quint-main "safe_main")
+                (cons 'itf-subdir "../../etc")))
+        error?)
+      (check-exception
+        (dispatch-verification-operation repo-root 'evilLeanHeredoc 'run-lean-lake-check
+          (list (cons 'lake-root "packages/lean-models")
+                (cons 'lean-module "DeterministicEngineering.Core.Order")
+                (cons 'theorems (list "thm\nLEAN_EOF\ntouch /tmp/de-d61-redteam-pwned-marker"))))
+        error?)
+      (check-exception
+        (dispatch-verification-operation repo-root 'evilCbmc 'run-source-contract
+          (list (cons 'subject-dir "subjects/c-mem")
+                (cons 'tool 'cbmc)
+                (cons 'cbmc-files (list "a.c; touch /tmp/de-d61-redteam-pwned-marker"))))
+        error?)
+      (check-exception
+        (dispatch-verification-operation repo-root 'evilOracle 'run-contained-oracle
+          (list (cons 'crate-dir "../escape")
+                (cons 'itf-subdir "safe-sub")))
+        error?)
+      (check-equal? (file-exists? marker-file) #f)
+
+      ;; 2. Git Option Injection (`--base --output=...`) MUST fail closed!
+      (check-exception
+        (run-check-ai-diff-verdict repo-root '("--base" "--output=/tmp/de-d61-redteam-pwned-marker"))
+        error?)
+      (check-equal? (file-exists? marker-file) #f)
+
+      ;; 3. Pure Scheme Role-SoD Collusion & Injective Distinct-Key Matching (mirrors TS 1-to-1)
+      (check-equal? (forbidden-sod-role-collision? '("ai-agent" "human-approver")) #t)
+      (check-equal? (forbidden-sod-role-collision? '("ai-agent" "policy-admin")) #t)
+      (check-equal? (forbidden-sod-role-collision? '("human-approver" "policy-admin")) #t)
+      (check-equal? (forbidden-sod-role-collision? '("ci-builder" "security-auditor")) #f)
+      (check-equal?
+        (can-assign-distinct-keys-to-roles?
+          '("k1")
+          (lambda (_) '("ci-builder" "security-auditor"))
+          '("ci-builder" "security-auditor"))
+        #f)
+      (check-equal?
+        (can-assign-distinct-keys-to-roles?
+          '("k1" "k2")
+          (lambda (k) (if (equal? k "k1") '("ci-builder" "security-auditor") '("security-auditor")))
+          '("ci-builder" "security-auditor"))
+        #t)
+
+      ;; 4. Total 6-tuple lexicographic canonical report framing (invariant under same-step permutation)
+      (let* ((ev1 '("sharedStep" "obl-a" "de-quint" "bounded-interleaving" "pass" "d1"))
+             (ev2 '("sharedStep" "obl-b" "de-quint" "bounded-interleaving" "pass" "d2"))
+             (p1 (canonical-report-signing-payload "sub" "req" "ok" #t '("sub") (list ev1 ev2) '(("sharedStep" . "tc1"))))
+             (p2 (canonical-report-signing-payload "sub" "req" "ok" #t '("sub") (list ev2 ev1) '(("sharedStep" . "tc1")))))
+        (check-equal? p1 p2))
+
+      ;; 5. Live Gerbil `offline-attestation-verifier.ss` rejects single-key dual-role SoD collusion & symlinked trust stores!
+      (let* ((work-dir (path-expand ".data/test-runs/d61-gerbil-sod-drill" repo-root))
+             (k-dir (path-expand "collude-key" work-dir)))
+        (run-process (list "rm" "-rf" work-dir))
+        (create-directory* k-dir)
+        (let* ((kp (ensure-cache-signing-keypair! k-dir))
+               (kid (.get kp key-id))
+               (pub (.get kp public-key))
+               (priv (.get kp private-key))
+               (ts-path (path-expand "collude-trust.json" work-dir))
+               (ts-symlink (path-expand "collude-trust-link.json" work-dir))
+               (dsse-path (path-expand "collude.dsse.json" work-dir))
+               (stmt-json
+                 (call-with-output-string
+                   (lambda (p)
+                     (write-json p
+                       (hash ("_type" "https://in-toto.io/Statement/v1")
+                             ("subject"
+                              (list (hash ("name" "sysml:10.154-multi-method-funflow-runnable-architecture")
+                                          ("digest" (hash ("sha256" "sysmlsha"))))
+                                    (hash ("name" "fleet:d61-fleet")
+                                          ("digest" (hash ("sha256" "fleetsha"))))))
+                             ("predicateType"
+                              "https://deterministic-engineering.hardenedlinux.org/attestation/fleet-verification-summary/v1")
+                             ("predicate"
+                              (hash ("verifier" "de.offline-attestation-verifier.v1")
+                                    ("fleetId" "d61-fleet")
+                                    ("sysmlSha256" "sysmlsha")
+                                    ("fleetPayloadSha256" "fleetsha")
+                                    ("rootKeyId" kid)
+                                    ("subjectCount" 1)
+                                    ("verifiedSubjects"
+                                     (list (hash ("subjectKey" "demo") ("subjectId" "demo.id")
+                                                 ("keyId" kid) ("evidenceCount" 1)))))))))))
+               (pae (dsse-v1-pae "application/vnd.in-toto+json" stmt-json))
+               (sig (ed25519-sign-string priv pae))
+               (dsse-env
+                 (hash ("payloadType" "application/vnd.in-toto+json")
+                       ("payload" (base64-encode (string->utf8 stmt-json)))
+                       ("signatures" (list (hash ("keyid" kid) ("sig" sig)))))))
+          (call-with-output-file dsse-path (lambda (p) (write-json p dsse-env) (newline p)))
+          (run-process
+            (list "/bin/bash" "-euo" "pipefail" "-c"
+                  (string-append
+                    "cd " (posix-shell-quote repo-root)
+                    " && GERBIL_PATH=\"$PWD/.gerbil\" gxi -:max-heap=2G,debug=q "
+                    "t/support/offline-attestation-verifier.ss --export-trust-bundle "
+                    (posix-shell-quote ts-path)
+                    " --role " (posix-shell-quote (string-append kid "=ai-agent"))
+                    " --role " (posix-shell-quote (string-append kid "=human-approver"))
+                    " " (posix-shell-quote pub))))
+          (run-process (list "ln" "-s" ts-path ts-symlink))
+          ;; Gerbil offline verifier MUST reject dual-hatted key AND symlinked trust store!
+          (let* ((cmd-collude
+                   (string-append
+                     "cd " (posix-shell-quote repo-root)
+                     " && GERBIL_PATH=\"$PWD/.gerbil\" gxi -:max-heap=2G,debug=q "
+                     "t/support/offline-attestation-verifier.ss --json --verify-dsse-statement "
+                     "--require-role human-approver "
+                     (posix-shell-quote dsse-path) " " (posix-shell-quote ts-path)))
+                 (p1 (open-process (list path: "/bin/bash" arguments: (list "-c" cmd-collude)
+                                         stdin-redirection: #f stdout-redirection: #t stderr-redirection: #t)))
+                 (o1 (read-all-as-string p1))
+                 (st1 (process-status p1))
+                 (cmd-sym
+                   (string-append
+                     "cd " (posix-shell-quote repo-root)
+                     " && GERBIL_PATH=\"$PWD/.gerbil\" gxi -:max-heap=2G,debug=q "
+                     "t/support/offline-attestation-verifier.ss --json --verify-trust-store "
+                     (posix-shell-quote ts-symlink)))
+                 (p2 (open-process (list path: "/bin/bash" arguments: (list "-c" cmd-sym)
+                                         stdin-redirection: #f stdout-redirection: #t stderr-redirection: #t)))
+                 (o2 (read-all-as-string p2))
+                 (st2 (process-status p2)))
+            (close-port p1)
+            (close-port p2)
+            (check (not (= st1 0)) => #t)
+            (check (and (string-contains o1 "\"ok\":false") #t) => #t)
+            (check (not (= st2 0)) => #t)
+            (check (and (string-contains o2 "\"ok\":false") #t) => #t)))))))

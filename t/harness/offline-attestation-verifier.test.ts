@@ -2191,5 +2191,32 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
       .sort();
     expect([...GOVERNANCE_CORE_EXACT_PATHS].sort()).toEqual(sysmlExactPaths);
     expect([...GOVERNANCE_CORE_PREFIXES].sort()).toEqual(sysmlPrefixes);
+
+    // Controls 73-74 (Direction #61: Cross-Language Canonical Tie-Breaking, Submodule Guard & Symlink Parity):
+    //   73: Total 6-tuple lexicographic sort makes `canonicalReportSigningPayload` invariant under
+    //       permutation of same-step multi-row evidence lists (zero Scheme<->TS sort divergence).
+    //   74: Submodule GovernanceCoreGuard prefixes protect `t/support/offline-verifier/*` and
+    //       `t/support/verification-flow/*`, AND symlinked trust-store / DSSE envelopes fail closed!
+    const evA: [string, string, string, string, string, string] = [
+      'sharedStep', 'obl-a', 'de-quint', 'bounded-interleaving', 'pass', 'detail-1',
+    ];
+    const evB: [string, string, string, string, string, string] = [
+      'sharedStep', 'obl-b', 'de-quint', 'bounded-interleaving', 'pass', 'detail-2',
+    ];
+    const repPerm1 = canonicalReportSigningPayload('sub', 'req', 'ok', true, ['sub'], [evA, evB], [['sharedStep', 'tc1']]);
+    const repPerm2 = canonicalReportSigningPayload('sub', 'req', 'ok', true, ['sub'], [evB, evA], [['sharedStep', 'tc1']]);
+    expect(repPerm1).toBe(repPerm2);
+
+    // Control 74: Submodule self-modification guard & symlinked trust-store/DSSE fail-closed parity
+    expect(isGovernanceCorePath('t/support/offline-verifier/crypto.ss')).toBe(true);
+    expect(isGovernanceCorePath('t/support/verification-flow/engine-ops.ss')).toBe(true);
+    expect(isGovernanceCorePath('docs/../t/support/verification-flow/pipeline.ss')).toBe(true);
+
+    const dsseSymlink = join(WORK_DIR, 'dsse-symlink.json');
+    symlinkSync(dualDssePath, dsseSymlink);
+    expect(inspectDsseStatementVerified(dsseSymlink, tpDualBenign)).toBeNull();
+    const trustSymlink = join(WORK_DIR, 'trust-symlink.json');
+    symlinkSync(dualBenignTrustPath, trustSymlink);
+    expect(() => loadTrustStoreJsonLite(trustSymlink)).toThrow();
   });
 });

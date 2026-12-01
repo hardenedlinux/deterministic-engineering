@@ -167,8 +167,16 @@ export function canonicalReportSigningPayload(
   toolchainPairs: ReadonlyArray<readonly [string, string]>,
 ): string {
   const sortedAdmitted = [...admittedSubjects].sort(codePointCompare);
-  const sortedTc = [...toolchainPairs].sort((a, b) => codePointCompare(a[0], b[0]));
-  const sortedEv = [...evidenceRows].sort((a, b) => codePointCompare(a[0], b[0]));
+  const sortedTc = [...toolchainPairs].sort((a, b) =>
+    codePointCompare(a[0], b[0]) || codePointCompare(a[1], b[1]),
+  );
+  const sortedEv = [...evidenceRows].sort((a, b) => {
+    for (let i = 0; i < 6; i += 1) {
+      const cmp = codePointCompare(a[i], b[i]);
+      if (cmp !== 0) return cmp;
+    }
+    return 0;
+  });
   const parts: string[] = [
     'de.verification-report.v2\n',
     frameCanonicalKv('subject', subject),
@@ -313,8 +321,8 @@ function objectToStringPairs(obj: unknown): Array<[string, string]> {
 }
 
 export function loadTrustStoreJsonLite(storePath: string): TrustPair {
-  if (typeof storePath !== 'string' || !existsSync(storePath)) {
-    throw new Error(`Ed25519 trust store file not found: ${storePath}`);
+  if (typeof storePath !== 'string' || lstatKind(storePath) !== 'regular') {
+    throw new Error(`Ed25519 trust store must be an existing regular non-symlink file: ${storePath}`);
   }
   const baseDir = dirname(resolve(storePath));
   const doc = readJsonObject(storePath);
@@ -418,7 +426,7 @@ export function verifyReportDocOffline(doc: Record<string, unknown>, trustPair: 
 }
 
 export function verifyReportOffline(reportPath: string, trustPair: TrustPair): boolean {
-  if (!existsSync(reportPath)) return false;
+  if (lstatKind(reportPath) !== 'regular') return false;
   const doc = readJsonObject(reportPath);
   if (!doc) return false;
   return verifyReportDocOffline(doc, trustPair);
@@ -841,7 +849,7 @@ export function verifyFleetOffline(
   optsOrSha?: string | FleetVerifyOptions,
 ): boolean {
   const opts = normalizeFleetOpts(optsOrSha);
-  if (!existsSync(fleetReportPath)) return false;
+  if (lstatKind(fleetReportPath) !== 'regular') return false;
   const doc = readJsonObject(fleetReportPath);
   if (!doc) return false;
   if (opts.expectedSysmlSha256 !== undefined && doc.sysmlSha256 !== opts.expectedSysmlSha256) {
@@ -919,7 +927,7 @@ export function verifyCacheOffline(
   trustPair: TrustPair,
   freshness: CacheFreshnessOptions = {},
 ): number | null {
-  if (!existsSync(cachePath)) return null;
+  if (lstatKind(cachePath) !== 'regular') return null;
   const doc = readJsonObject(cachePath);
   if (!doc || !isPlainObject(doc.entries)) return null;
   const entries = Object.entries(doc.entries);
@@ -1121,7 +1129,7 @@ export function inspectFleetBundleVerified(
   optsOrSha?: string | FleetVerifyOptions,
 ): VerifiedFleetBundleSummary | null {
   const opts = normalizeFleetOpts(optsOrSha);
-  if (!existsSync(bundlePath)) return null;
+  if (lstatKind(bundlePath) !== 'regular') return null;
   const bundle = readJsonObject(bundlePath);
   if (!bundle || bundle.schema !== FLEET_BUNDLE_SCHEMA) return null;
   const fleetDoc = bundle.fleetReport;
@@ -1376,7 +1384,7 @@ export function inspectDsseStatementVerified(
   const opts = normalizeFleetOpts(optsOrSha);
   const minSignatures = opts.minSignatures ?? 1;
   if (!Number.isInteger(minSignatures) || minSignatures < 1) return null;
-  if (!existsSync(dssePath)) return null;
+  if (lstatKind(dssePath) !== 'regular') return null;
   const env = readJsonObject(dssePath);
   if (!env) return null;
   if (env.payloadType !== INTOTO_DSSE_PAYLOAD_TYPE) return null;
@@ -1680,7 +1688,11 @@ export const GOVERNANCE_CORE_EXACT_PATHS: ReadonlyArray<string> = [
   't/support/verification-flow-runner.ss',
 ];
 
-export const GOVERNANCE_CORE_PREFIXES: ReadonlyArray<string> = ['library/verification-flow/'];
+export const GOVERNANCE_CORE_PREFIXES: ReadonlyArray<string> = [
+  'library/verification-flow/',
+  't/support/offline-verifier/',
+  't/support/verification-flow/',
+];
 
 /**
  * Pure repo-relative POSIX path canonicalizer backed by Node/Bun stdlib `path.posix.normalize`.

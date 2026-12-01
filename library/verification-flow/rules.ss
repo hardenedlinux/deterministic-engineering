@@ -146,7 +146,9 @@
     "t/support/verification-flow-runner.ss"))
 
 (def +fallback-governance-core-path-prefixes+
-  '("library/verification-flow/"))
+  '("library/verification-flow/"
+    "t/support/offline-verifier/"
+    "t/support/verification-flow/"))
 
 ;; Pure AI Self-Modification Guard predicate:
 ;; Uses native Gerbil stdlib path canonicalization (`canonicalize-repo-relative-path` via

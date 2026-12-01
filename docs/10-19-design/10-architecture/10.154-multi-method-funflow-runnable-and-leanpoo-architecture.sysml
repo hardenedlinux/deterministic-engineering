@@ -201,7 +201,7 @@ package MultiMethodFunFlowArchitecture {
 
         part governanceCoreGuard : GovernanceCoreGuard {
             attribute redefines exactPaths = "docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml,packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean,packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean,packages/lean-models/lakefile.lean,.github/workflows/multi-method-verification.yml,Justfile,t/harness/offline-attestation-verifier.ts,t/support/offline-attestation-verifier.ss,t/support/verification-flow-runner.ss";
-            attribute redefines pathPrefixes = "library/verification-flow/";
+            attribute redefines pathPrefixes = "library/verification-flow/,t/support/offline-verifier/,t/support/verification-flow/";
             attribute redefines authorizedRoleBindings = "ai-agent:ai-proposer,human-approver:human-approver,policy-admin:policy-admin";
         }
 
