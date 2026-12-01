@@ -159,5 +159,9 @@
             monitoring-catalog: [Any]
             project-yuanxu-intent: [Any]
             project-monitoring: [Any]
+            formal-library-catalog: [Any]
+            lookup-formal-library: [Any]
+            project-formal-library: [Any]
+            evaluate-dynamic-dag: [Any]
             contracts: [Object])
     'identity 'verification-flow/scope))

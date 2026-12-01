@@ -22,7 +22,8 @@
   (only-in :std/error Error? Error-message)
   (only-in :gerbil/core string-contains string-join)
   (only-in :std/list/list append-map delete-duplicates/hash filter filter-map)
-  (only-in :tao3k/yuanxu/module-system/source/init module-init-intent))
+  (only-in :tao3k/yuanxu/module-system/source/init module-init-intent)
+  (only-in "dynamic-dag.ss" project-formal-library-catalog-for-modules))
 
 (export
   DeModuleMonitoringSpec.
@@ -104,6 +105,7 @@
   active-tags: '()
   required-asp-lenses: '()
   recommended-formal-models: '()
+  formal-library-entries: '()
   feature-rule-packs: '()
   adversarial-obligations: '()
   action-authorized?: #f)
@@ -609,6 +611,7 @@
         (active-tags := active-tags)
         (required-asp-lenses := lenses)
         (recommended-formal-models := models)
+        (formal-library-entries := (project-formal-library-catalog-for-modules active-mods))
         (feature-rule-packs := packs)
         (adversarial-obligations := obligations)
         (action-authorized? := #f))))

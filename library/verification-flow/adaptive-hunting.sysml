@@ -26,9 +26,44 @@ package AdaptiveFormalHuntingArchitecture {
         attribute ownsTagsAndProfiles : Boolean;
         attribute ownsUnifiedConfigSchema : Boolean;
         attribute ownsMonitoringProjection : Boolean;
+        attribute ownsFormalLibraryCatalog : Boolean;
+        attribute ownsAscentGovernancePrograms : Boolean;
         attribute zeroEvalDeclarations : Boolean;
         assert constraint deOwnsDomainTruth {
-            ownsTagsAndProfiles and ownsUnifiedConfigSchema and ownsMonitoringProjection and zeroEvalDeclarations
+            ownsTagsAndProfiles
+            and ownsUnifiedConfigSchema
+            and ownsMonitoringProjection
+            and ownsFormalLibraryCatalog
+            and ownsAscentGovernancePrograms
+            and zeroEvalDeclarations
+        }
+    }
+
+    part def DynamicVerificationDagIR {
+        attribute zeroArbitraryEval : Boolean;
+        attribute ascentMrAdmitted : Boolean;
+        attribute ascentArAdmitted : Boolean;
+        attribute funflowDagAcyclic : Boolean;
+        attribute triggersDeFormalLibrary : Boolean;
+        assert constraint dynamicDagSoundness {
+            zeroArbitraryEval
+            and ascentMrAdmitted
+            and ascentArAdmitted
+            and funflowDagAcyclic
+            and triggersDeFormalLibrary
+        }
+    }
+
+    part def BidirectionalTraceConformance {
+        attribute runsOnlyInIsolatedWorktree : Boolean;
+        attribute zeroTargetRepoMutation : Boolean;
+        attribute validatesRuntimeTraceAgainstOverlay : Boolean;
+        attribute rejectsJunkFormalization : Boolean;
+        assert constraint modelCodeConformance {
+            runsOnlyInIsolatedWorktree
+            and zeroTargetRepoMutation
+            and validatesRuntimeTraceAgainstOverlay
+            and rejectsJunkFormalization
         }
     }
 
@@ -37,9 +72,16 @@ package AdaptiveFormalHuntingArchitecture {
         attribute duplicatesDeCatalog : Boolean;
         attribute nativeSchemeG2Auditor : Boolean;
         attribute isolatedWorktreeSandbox : Boolean;
+        attribute mountsDeFormalLibraryReadOnly : Boolean;
         attribute actionAuthorized : Boolean;
+        part dynamicDag : DynamicVerificationDagIR;
+        part traceConformance : BidirectionalTraceConformance;
         assert constraint thinDeclarativeInterface {
-            importsDeViaInterface and (not duplicatesDeCatalog) and nativeSchemeG2Auditor and isolatedWorktreeSandbox
+            importsDeViaInterface
+            and (not duplicatesDeCatalog)
+            and nativeSchemeG2Auditor
+            and isolatedWorktreeSandbox
+            and mountsDeFormalLibraryReadOnly
         }
         assert constraint zeroAiExecutionAuthority {
             not actionAuthorized
@@ -58,14 +100,25 @@ package AdaptiveFormalHuntingArchitecture {
 
     part def ModelGatewayRoute {
         attribute configDrivenToml : Boolean;
+        attribute supportsOneLineActiveModelSwitch : Boolean;
+        attribute supportsOpenAiAndAnthropicBaseUrlEnv : Boolean;
         attribute hardcodedVendorOrLegacyModel : Boolean;
         attribute supportsDifferentiatedKeys : Boolean;
         assert constraint modelAgnosticRouting {
-            configDrivenToml and (not hardcodedVendorOrLegacyModel) and supportsDifferentiatedKeys
+            configDrivenToml
+            and supportsOneLineActiveModelSwitch
+            and supportsOpenAiAndAnthropicBaseUrlEnv
+            and (not hardcodedVendorOrLegacyModel)
+            and supportsDifferentiatedKeys
         }
     }
 
     part def MarlinAgentOrchestrator {
+        attribute drivenByGraphEngineLoop : Boolean;
+        attribute bridgesAgenticAiLabSchemeGraphEngine : Boolean;
+        attribute enforcesDetachedFencingEpochReconciliation : Boolean;
+        attribute supportsGitopsWorktreeAndNonoSandbox : Boolean;
+        attribute hardcodedFixedRoundLoop : Boolean;
         attribute cedarWriteAllowed : Boolean;
         attribute drivesAspGrpcComponent : Boolean;
         attribute drivesAitiaGrpcComponent : Boolean;
@@ -73,7 +126,14 @@ package AdaptiveFormalHuntingArchitecture {
         part aitia : AitiaDeclarativeInterface;
         part modelRoute : ModelGatewayRoute;
         assert constraint readOnlyDualComponentGovernance {
-            (not cedarWriteAllowed) and drivesAspGrpcComponent and drivesAitiaGrpcComponent
+            drivenByGraphEngineLoop
+            and bridgesAgenticAiLabSchemeGraphEngine
+            and enforcesDetachedFencingEpochReconciliation
+            and supportsGitopsWorktreeAndNonoSandbox
+            and (not hardcodedFixedRoundLoop)
+            and (not cedarWriteAllowed)
+            and drivesAspGrpcComponent
+            and drivesAitiaGrpcComponent
         }
     }
 

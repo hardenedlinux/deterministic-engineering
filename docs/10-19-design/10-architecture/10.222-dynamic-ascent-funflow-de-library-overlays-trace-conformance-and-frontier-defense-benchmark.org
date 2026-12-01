@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: 10.222 Dynamic AI-Authored ASCENT+FunFlow DAGs, DE Formal Library Overlay Composition, Bidirectional Trace Conformance, and Frontier AI Defensive Engineering Benchmark
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:1 num:nil
+
+* Architectural Motivation & Multi-Dimensional Comparison vs. Specula
+:PROPERTIES:
+:CUSTOM_ID: dynamic-ascent-funflow-de-library-trace-conformance
+:SYSML_MODEL: ../../../library/verification-flow/adaptive-hunting.sysml
+:ASCENT_KERNEL: ../../../library/verification-flow/ascent-rules.ss
+:FUNFLOW_KERNEL: ../../../library/verification-flow/func.ss
+:END:
+
+Community agentic formal verification systems such as MSRA's *Specula / Specular* (=specula-org/Specula= -> =specular-org/Specular=) demonstrate the power of connecting LLM coding agents to TLA+/TLC and automated NDJSON runtime trace validation. However, our *DE + Aitia + Marlin* architecture operates across fundamentally higher engineering dimensions:
+
+1. *Compositional Formal Library vs. From-Scratch Synthesis*:
+   - Specula synthesizes a brand-new =base.tla= from scratch per target repo after writing =modeling-brief.md=.
+   - Deterministic Engineering (=deterministic-engineering-qnt=) maintains *121* native Quint formal models (=packages/quint-models=, including 33 =engineering/defense/*= models) and *66* precompiled Lean 4 theorem modules (=packages/lean-models=, 216+ theorems), organized by Yuanxu profiles/tags.
+   - Instead of re-inventing concurrency/defense specifications from zero, the AI writes *1-2 thin project-specific overlays* that directly =import= DE's Quint or Lean 4 library modules and bind them to the target codebase's concrete structs and transitions.
+
+2. *Dynamic Declarative ASCENT + FunFlow Verification DAG vs. Fixed Prompt-Skill Loops*:
+   - Specula runs a fixed sequential skill chain (code analysis -> TLA+ -> TLC -> trace validation).
+   - Aitia accepts a *typed, zero-eval declarative Verification DAG IR* (=VerificationDagIR=) authored dynamically by the AI for the target repository.
+   - Every AI-authored DAG is evaluated through DE's stratified *ASCENT Datalog governance kernel* (=MultiMethodGovernanceProgram= =MR01-MR08= and =AiSecurityGovernanceProgram= =AR01-AR05=) and compiled into conflict-free *FunFlow parallel frontier waves* (=partition-parallel-frontier-waves=). DAGs with circular premises (=MR07=), cyclic edges (=MR08=), missing Band-5 countermodels (=MR05=), or LLM-as-a-Judge self-certification (=AR01=) are mechanically rejected before execution.
+
+3. *Frontier AI Defensive Engineering Science (2025-2026 Literature Alignment)*:
+   - Grounded in recent literature (*The Iceberg of Pitfalls in LLM-Based Secure Code Generation*, *Countdown-Code* EMNLP RLVR reward hacking, *A Guard-Aware Junk-Value Linter for Lean 4* NeurIPS Workshop 2026, *VeriBench* ICML, *Clever*, *APOLLO*, *Specula/Specular*, *SysMoBench*):
+     - =P1-masking=: Over-defensive coding & silent fallbacks (swallowed errors, mock defaults masking failure).
+     - =P2-misplaced=: Request-time TOCTOU, premature permit release, abandoned queued capacity, blind retry under unknown effect.
+     - =P3-over-blocking=: Epistemic collapse (=PendingScope= collapsed into =Refuted=, global cache purge).
+     - =P4-bloat / Junk Formalization / Reward Hacking=: Hardcoded =string-append= toy templates, Lean 4 vacuous-guard / junk-value theorems (=False -> ...=, =0 = 0=, =sorry=, =axiom=, =native_decide=), Quint vacuous/zero-transition overlays, and test-assertion floor weakening.
+
+4. *Absorbing and Surpassing Specula's Trace Validation*:
+   - Specula's strongest mechanism is *bidirectional model-code conformance* via runtime trace validation.
+   - We absorb trace conformance directly into Aitia's *isolated detached Git worktree sandbox* (=repro_sandbox.rs=): ephemeral trace probes run strictly inside =base_wt= (zero pollution of the target repository, Cedar =write_allowed == false=, native Scheme G2 audited), emitting NDJSON/ITF state traces validated against the AI's Quint project overlay. This closes BOTH forward countermodel replay (Quint ITF -> Base-Fail + Patch-Pass) AND backward runtime trace conformance (Real Code Trace -> Quint Overlay Admission).
+
+* Phased Delivery Specification
+
+** Phase 1: Dynamic AI-Authored Declarative =ASCENT + FunFlow= Verification DAG Engine (=DE + lambda-aitia=)
+- *DE SSOT* (=library/verification-flow/dynamic-dag.ss=, exported via =VerificationFlow=):
+  - Pure, zero-=eval= compiler & adjudicator =evaluate-dynamic-verification-dag= taking a typed declarative DAG datum (obligations, subject factors, nodes/steps, edges, countermodel refs, DE library refs, AI controls, role bindings).
+  - Feeds facts directly into DE's =MultiMethodGovernanceProgram= (=MR01-MR08=) and =AiSecurityGovernanceProgram= (=AR01-AR05=).
+  - When admitted, computes deterministic *FunFlow parallel frontier waves* via =partition-parallel-frontier-waves= and emits a structured DAG receipt (=deterministic-engineering.dynamic-verification-dag.v1=) with =actionAuthorized: false=.
+- *Aitia Declarative Interface* (=lambda-aitia/interface.ss=, =modules/gitops/review-flow.ss=, =bindings/commit-transport.ss=):
+  - Exposes =verificationDag= input field on =aitia_review_step= (and schema documentation in =GetToolSchema=).
+  - Evaluates the AI-authored DAG declaratively through DE's ASCENT+FunFlow engine and includes =dynamicDagEvaluation= (ASCENT findings, admitted flag, FunFlow waves, DE library triggers) in the response.
+
+** Phase 2: True DE Formal Library Composition (=Quint 121 + Lean 4 66= Direct =import=)
+- *DE Formal Library Catalog* (=library/verification-flow/monitoring-projection.ss=):
+  - Projects concrete =quintLibraryCatalog= (model id, module name, relative =.qnt= import path under =./de-library/...=, exported invariants/actions) and =leanLibraryCatalog= (Lean module name under =DeterministicEngineering.*=) onto =deMonitoringProjection=.
+- *Aitia Formal Sandbox* (=rust/crates/aitia-runtime/src/commit/formal_evidence.rs=):
+  - Resolves =DE_QUINT_MODELS_ROOT= (auto-discovered or env-configured) and mounts it read-only as =vault_dir/de-library= inside each ephemeral Quint vault so overlays can directly write =import <mod>.* from "./de-library/<path>"=.
+  - Resolves =DE_LEAN_MODELS_ROOT= and configures =LEAN_PATH= to include =.lake/build/lib/lean= so ephemeral Lean 4 overlays can directly =import DeterministicEngineering.*= against precompiled =.olean= artifacts in sub-second time.
+  - Records =importedDeLibraryModules= and =deLibraryMounted= in execution receipts.
+
+** Phase 3: Bidirectional Trace Conformance + Anti-Junk-Formalization Gate
+- *Anti-Junk-Formalization Gate* (=formal_evidence.rs= + DE =P4-bloat= + Scheme G2):
+  - Lean 4: in addition to forbidding =sorry=/=admit=/=axiom=/=unsafe=/=native_decide=/=implemented_by=, rejects vacuous tautologies / junk-value theorems (e.g. =: True=, =: 0 = 0=, =False ->=, =trivial= body without nontrivial domain binding, or zero non-trivial theorem statements).
+  - Quint: rejects vacuous overlays with zero state variables (=var =) or zero transition actions (=action =) or degenerate =val ... = true= invariants, and tracks imported DE library coverage.
+- *Ephemeral Worktree Trace Conformance* (=repro_sandbox.rs= + =commit-transport.ss=):
+  - Supports =traceConformanceSpecs= (=traceId=, =modelId=, =targetLang=, =traceCommand=, =traceProbePath=, =traceProbeSource=, =requiredStateKeys=, =minTraceSteps=).
+  - Executes the trace probe strictly inside an isolated detached Git worktree (never mutating the target repo), parses emitted NDJSON runtime state events (=@TRACE {...}= lines), validates schema/state-variable conformance against the Quint overlay's declared state variables & ITF trace variables, and verifies trace replay acceptance through Quint!
+
+** Phase 4: Marlin Graph Engine / Graph Loop Core Orchestrator, Zero-Comment TOML Multi-Model Switching & Real-Repo Combat Verification
+- *Graph Engine / Graph Loop Core* (=marlin-agent-harness/src/live_weaver/aitia_grpc.rs=):
+  - Replaced hardcoded fixed-round loops with Marlin's real =TokioGraphLoopKernel= + =TokioGraphLoopController= + =AdaptiveFormalHuntingGraphPlanner= (=GraphLoopContinuationPlanner=) executed via =AgentHarnessRuntime::execute_graph_loop=.
+  - Each iteration dynamically rewrites the execution =LoopGraph= (=GraphLoopContinuationAction::Rewrite=) with governed tool nodes (=asp-grpc-component=, =aitia-grpc-component=, =cedar-governance-deny=) wired to the next =weaver-model= reasoning node, emitting live =RuntimeEvent=s and =AgentHarnessEvidenceGraph= nodes/edges until the model naturally converges (=GraphLoopContinuationAction::Accept=).
+- *Zero-Comment TOML Multi-Model Switching* (=marlin-agent-tui/example.toml=, =marlin-agent-tui/src/runtime_host/config.rs=, =marlin-agent-harness/src/live_weaver/config.rs=):
+  - Added top-level =active_model= selector (overridable via =MARLIN_MODEL= / =MARLIN_LIVE_EVAL_MODEL=) and full =OPENAI_BASE_URL= + =OPENAI_MODEL= resolution for =open-ai= and =open-ai-responses= alongside Anthropic profiles so users switch models without commenting out TOML blocks.
+- Execute live Graph-Loop combat hunts over OpenAI-compatible Weaver routes across our 3 real production repositories:
+  1. =marlin-mygo= (Go async/pluginhost/transport runtime)
+  2. =marlin-agent-core= (Rust gRPC/ASP/Cedar/Scheme orchestrator)
+  3. =lambda-aitia= (Scheme/Rust governance & sandbox self-hosting audit)
+
+* Phase 5: =agentic-ai-lab= Scheme =GraphEngine= Core Loop & Zero-Comment Model Routing
+- **Library Ownership**: =agentic-ai-lab= owns the pure =GraphEngine= library (=:tao3k/agentic-ai-lab/modules/graph-engine/interface=).
+- **Marlin Scheme Composition**: =marlin-agent-core/scheme/graph-engine/= composes =LabGraphEngine= and projects rooted C-ABI vectors on =:marlin-agent-core/c-abi/graph-engine= (=marlin-graph-engine-dispatch-vector=, =marlin-graph-engine-reconcile-receipt-vector-abi=).
+- **Zero Hardcoded Loops**: =marlin-agent-harness= (=AdaptiveFormalHuntingGraphPlanner= + =TokioGraphLoopController=) bridges every iteration's =ExecuteFrontier= / =ConvergeApex= dispatch and anti-split-brain monotonic =fencing_epoch= receipt reconciliation through =HarnessSchemeBridge= under =TaskActorScopeMode::Detached= (fail-closed rejection of =CommitSettlement= or stale epochs).
+- **Zero-Comment Multi-Model TOML Switching**: Both =marlin-agent-tui= and =marlin-agent-harness= support top-level =active_model = "<alias>"= (overridable via =MARLIN_MODEL=), =base_url_env = "OPENAI_BASE_URL"=, and =model_env = "OPENAI_MODEL"= so multiple =[models.*]= entries coexist side-by-side without commenting out TOML blocks.
+- **Dual-Layer Isolation (GitOps Worktree + =nono= Kernel Sandbox)**: Marlin adapts BOTH =agentic-ai-lab= Scheme modules (=modules/gitops= for lightweight zero-pollution Git/JJ worktree snapshots AND =modules/nono-sandbox= for OS kernel-enforced least-privilege execution), reinforced by defense-in-depth runner hardening in =lambda-aitia= (=repro_sandbox.rs=: bare canonical allowlist, concurrent bounded pipe draining, and =process_group(0)= / =kill_process_group= tree reaping).

@@ -12,6 +12,7 @@
         "rules.ss"
         "methods.ss"
         "syntax.ss"
+        "dynamic-dag.ss"
         "monitoring-projection.ss")
 (export VerificationFlow)
 
@@ -60,6 +61,10 @@
         monitoring-catalog: DeModuleMonitoringCatalog
         project-yuanxu-intent: project-yuanxu-init-intent
         project-monitoring: project-de-monitoring-from-yuanxu-intent
+        formal-library-catalog: DeFormalLibraryCatalog
+        lookup-formal-library: lookup-de-formal-library-entry
+        project-formal-library: project-formal-library-catalog-for-modules
+        evaluate-dynamic-dag: evaluate-dynamic-verification-dag
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId
                        method-family: VerificationMethodFamilyType

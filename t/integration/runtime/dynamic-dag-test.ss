@@ -1,0 +1,117 @@
+;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+;; SPDX-License-Identifier: LGPL-2.1-or-later
+
+(import :std/test
+        :clan/poo/object
+        :deterministic-engineering/library/verification-flow/dynamic-dag
+        :deterministic-engineering/library/verification-flow/monitoring-projection)
+
+(export dynamic-dag-test)
+
+(def dynamic-dag-test
+  (test-suite "DE-owned dynamic declarative ASCENT+FunFlow verification DAG engine"
+    (test-case "Valid multi-method AI DAG passes MR01-MR08 + AR01-AR05 and compiles FunFlow waves"
+      (let* ((dag
+              `((subject . "marlin-mygo/runtime-async")
+                (deModules . ("fenced-coalescing-mailbox" "bounded-capacity"))
+                (factors . ("ai-executes-tools"))
+                (aiControls . ("tool-confinement"))
+                (nodes . (((step . "quint-mailbox")
+                           (obligation . "ob-epoch-fence")
+                           (method . "de-quint")
+                           (claimKind . "bounded-interleaving")
+                           (deLibraryRef . "engineering.concurrency.fenced-coalescing-mailbox")
+                           (produces . ("itf-mailbox-trace"))
+                           (countermodels . ("stale-epoch-overwrite")))
+                          ((step . "lean-budget")
+                           (obligation . "ob-permit-conservation")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant")
+                           (deLibraryRef . "DeterministicEngineering.Core.Budget"))
+                          ((step . "go-race-repro")
+                           (obligation . "ob-epoch-fence-replay")
+                           (method . "de-native-oracle")
+                           (claimKind . "empirical-mbt-replay")
+                           (consumes . ("itf-mailbox-trace")))))
+                (edges . (("quint-mailbox" "go-race-repro")))))
+             (res (evaluate-dynamic-verification-dag dag)))
+        (check-equal? (.get res admitted?) #t)
+        (check-equal? (.get res mr-admitted?) #t)
+        (check-equal? (.get res ar-admitted?) #t)
+        (check-equal? (.get res action-authorized?) #f)
+        (check-equal? (.get res mr-findings) '())
+        (check-equal? (.get res ar-findings) '())
+        ;; Wave 1 runs quint-mailbox & lean-budget in parallel; Wave 2 runs go-race-repro after quint-mailbox.
+        (check-equal? (length (.get res funflow-waves)) 2)
+        (check (and (member "go-race-repro" (cadr (.get res funflow-waves))) #t) => #t)
+        (check (> (length (.get res resolved-library-entries)) 0) => #t)))
+
+    (test-case "AR01 + MR01 mechanically reject non-deterministic llm-judge verifier"
+      (let* ((dag
+              `((subject . "bad-ai-dag")
+                (nodes . (((step . "fake-judge")
+                           (obligation . "ob-safety")
+                           (method . "llm-judge")
+                           (claimKind . "bounded-interleaving"))))))
+             (res (evaluate-dynamic-verification-dag dag)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res ar-admitted?) #f)
+        (check-equal? (.get res funflow-waves) '())
+        (check (and (ormap (lambda (row) (equal? (car row) "AR01")) (.get res ar-findings)) #t) => #t)))
+
+    (test-case "MR05 rejects stateful Quint node missing mandatory countermodel"
+      (let* ((dag
+              `((subject . "vacuous-quint")
+                (nodes . (((step . "quint-no-cm")
+                           (obligation . "ob-safety")
+                           (method . "de-quint")
+                           (claimKind . "bounded-interleaving")
+                           (countermodels . ()))))))
+             (res (evaluate-dynamic-verification-dag dag)))
+        (check-equal? (.get res admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "MR05")) (.get res mr-findings)) #t) => #t)))
+
+    (test-case "MR08 rejects cyclic Fun-Flow DAG edges"
+      (let* ((dag
+              `((subject . "cyclic-dag")
+                (nodes . (((step . "s1")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))
+                          ((step . "s2")
+                           (obligation . "o2")
+                           (method . "de-lean-poo")
+                           (claimKind . "algebraic-bound"))))
+                (edges . (("s1" "s2") ("s2" "s1")))))
+             (res (evaluate-dynamic-verification-dag dag)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res funflow-waves) '())
+        (check (and (ormap (lambda (row) (equal? (car row) "MR08")) (.get res mr-findings)) #t) => #t)))
+
+    (test-case "AR05 rejects AI attempting self-approval as human-approver"
+      (let* ((dag
+              `((subject . "sod-violation")
+                (factors . ("ai-mutates-host-or-governance"))
+                (aiControls . ("human-stepup-and-estop"))
+                (roleBindings . (("ai-agent" "human-approver")))
+                (nodes . (((step . "lean-ok")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))))
+             (res (evaluate-dynamic-verification-dag dag)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res ar-admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "AR05")) (.get res ar-findings)) #t) => #t)))
+
+    (test-case "Monitoring projection surfaces verified DE formal library entries"
+      (let* ((proj (project-de-monitoring-from-yuanxu-intent
+                     yuanxu-init-sexp: #f
+                     open-edb-signals: '("unbounded-channel")
+                     changed-paths: '("runtime/async/fenced_lane.go")))
+             (entries (.get proj formal-library-entries)))
+        (check (> (length entries) 0) => #t)
+        (check (and (ormap (lambda (e) (equal? (.get e quint-import-path)
+                                               "./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice"))
+                           entries)
+                    #t)
+               => #t)))))
