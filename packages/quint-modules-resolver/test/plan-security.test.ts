@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 import {afterAll, describe, expect, test} from 'bun:test';
-import {mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {expandExtendedQntFile} from '../src/compose.ts';
+import {probeGuardNecessity} from '../src/guard-probe.ts';
+import {auditMbtCoverage} from '../src/mbt.ts';
 import {executePlan, parseQntHeaderDirectives} from '../src/plan.ts';
 
 const WORK_DIR = mkdtempSync(join(tmpdir(), 'qmr-plan-security-'));
@@ -162,5 +165,83 @@ describe('Quint plan.ts Red-Team security hardening (BUG-R11)', () => {
     } finally {
       rmSync(outsideQnt, {force: true});
     }
+  });
+
+  test('BUG-R15: compose.ts rejects @quint-const multi-declaration AST injection', () => {
+    const baseQnt = join(WORK_DIR, 'BaseConst.qnt');
+    const childQnt = join(WORK_DIR, 'EvilConst.qnt');
+    writeFileSync(baseQnt, 'module BaseConst {\n  const MaxSends: int\n  val x = MaxSends\n}\n', 'utf8');
+    writeFileSync(
+      childQnt,
+      [
+        '// @quint-extends "./BaseConst.qnt"',
+        '// @quint-const MaxSends = 1  val pwned = 2',
+        'module EvilConst {}',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    expect(() => expandExtendedQntFile(childQnt)).toThrow(/declaration injection/);
+  });
+
+  test('BUG-R16: guard-probe.ts & mbt.ts reject AST breakout fallbackExpr, bad flags & symlink outDir', () => {
+    const smQnt = join(WORK_DIR, 'TinySm.qnt');
+    writeFileSync(
+      smQnt,
+      [
+        'module TinySm {',
+        '  var x: int',
+        '  action init = { x\' = 0 }',
+        '  action inc = all { x < 3, x\' = x + 1 }',
+        '  action step = inc',
+        '  val safety = x <= 3',
+        '}',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+
+    // guard-probe AST breakout via fallbackExpr
+    expect(() =>
+      probeGuardNecessity(smQnt, {
+        action: 'inc',
+        guardExpr: 'x < 3',
+        fallbackExpr: 'true }\n  action injected = { x\' = 99 }\n  action dummy = all { true',
+      }),
+    ).toThrow(/AST structural breakout/);
+
+    // guard-probe invalid invariant & maxSteps
+    expect(() =>
+      probeGuardNecessity(smQnt, {
+        action: 'inc',
+        guardExpr: 'x < 3',
+        invariant: 'safety;evil',
+      }),
+    ).toThrow(/Invalid guard-probe invariant/);
+
+    expect(() =>
+      probeGuardNecessity(smQnt, {
+        action: 'inc',
+        guardExpr: 'x < 3',
+        maxSteps: 0,
+      }),
+    ).toThrow(/Invalid guard-probe maxSteps/);
+
+    // mbt.ts symlink outDir refusal & flag validation
+    const victimDir = join(WORK_DIR, 'victim-dir');
+    mkdirSync(victimDir, {recursive: true});
+    const outLink = join(WORK_DIR, 'evil-out-link');
+    symlinkSync(victimDir, outLink);
+    expect(() =>
+      auditMbtCoverage(smQnt, {outDir: outLink}),
+    ).toThrow(/symlink outDir/);
+
+    expect(() =>
+      auditMbtCoverage(smQnt, {invariant: 'safety --evil'}),
+    ).toThrow(/Invalid MBT invariant/);
+
+    expect(() =>
+      auditMbtCoverage(smQnt, {seed: '7; rm -rf /'}),
+    ).toThrow(/Invalid MBT seed/);
   });
 });

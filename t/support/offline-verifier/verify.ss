@@ -406,7 +406,9 @@
               (list? sigs)
               (pair? sigs)
               (let* ((payload-bytes (with-catch (lambda (_) #f) (lambda () (base64-decode payload-b64))))
-                     (payload-str (and (u8vector? payload-bytes)
+                     (canonical-b64? (and (u8vector? payload-bytes)
+                                          (equal? (base64-encode payload-bytes) payload-b64)))
+                     (payload-str (and canonical-b64?
                                        (with-catch (lambda (_) #f) (lambda () (utf8->string payload-bytes)))))
                      (pae (and (string? payload-str) (dsse-v1-pae ptype payload-str))))
                 (and (string? pae)
@@ -518,6 +520,9 @@
     (trust-store-alist-key-admitted? (trust-pair-trusted trust-pair) (trust-pair-revoked trust-pair) cosigner-kid))
   (unless admitted-pub
     (error "Refusing to cosign with untrusted or revoked keyId" cosigner-kid))
+  (let ((cosigner-roles (or (hash-get (trust-pair-key-roles trust-pair) cosigner-kid) '())))
+    (when (forbidden-sod-role-collision? cosigner-roles)
+      (error "Refusing to cosign with Role-SoD colluding keyId" cosigner-kid cosigner-roles)))
   (def env (call-with-input-file in-dsse-path (cut read-json <> object-as-hash: #t)))
   (def ptype (hash-get env "payloadType"))
   (def payload-b64 (hash-get env "payload"))

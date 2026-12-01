@@ -88,16 +88,32 @@ export function probeGuardNecessity(qntPath: string, options: GuardProbeOptions)
     actionSlice.slice(guardPos + options.guardExpr.length);
   const prunedSource = expanded.slice(0, startIdx) + prunedAction + expanded.slice(endIdx);
 
-  // Sanity-parse pruned source before invoking Apalache
+  // Sanity-parse pruned source before invoking Apalache (also blocks fallbackExpr AST breakout)
   const reParsed = parsePhase1fromText(newIdGenerator(), prunedSource, fullPath);
   if (reParsed.errors.length > 0) {
     throw new Error(
       `Pruned module failed Phase-1 parse after replacing ${JSON.stringify(options.guardExpr)} with ${JSON.stringify(fallbackExpr)}`,
     );
   }
+  const reParsedMod = reParsed.modules.find(m => m.name === mod.name);
+  if (
+    reParsed.modules.length !== parsed.modules.length ||
+    !reParsedMod ||
+    reParsedMod.declarations.length !== mod.declarations.length
+  ) {
+    throw new Error(
+      `guard-probe fallbackExpr caused AST structural breakout in module '${mod.name}'`,
+    );
+  }
 
   const invariant = options.invariant ?? directives.verify?.invariant ?? 'safety';
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(invariant)) {
+    throw new Error(`Invalid guard-probe invariant identifier: ${JSON.stringify(invariant)}`);
+  }
   const maxSteps = options.maxSteps ?? directives.verify?.maxSteps ?? 6;
+  if (!Number.isInteger(maxSteps) || maxSteps < 1) {
+    throw new Error(`Invalid guard-probe maxSteps: ${JSON.stringify(maxSteps)}`);
+  }
   const cliPath = options.cliPath ?? resolve(dirname(new URL(import.meta.url).pathname), 'cli.ts');
   const timeoutMs = options.timeoutMs ?? 120_000;
 

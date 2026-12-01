@@ -500,6 +500,58 @@
                                           ("sig" (base64-encode (make-u8vector 64 #x42))))))))
         (check-equal? (inspect-dsse-statement-verified non-ed-dsse (load-trust-store-json-lite non-ed-ts)) #f))
 
+      ;; BUG-R13 (D64): JSON `false` type-confusion on policy numeric/string fields MUST throw fail-closed!
+      (for-each
+        (lambda (field)
+          (let ((bad-f (path-expand (string-append "pol-false-" field ".json") work))
+                (ht (make-hash-table)))
+            (hash-put! ht "schema" "de.attestation.policy.v1")
+            (hash-put! ht field #f)
+            (write-json-file bad-f ht)
+            (check-equal? (throws? (lambda () (load-audit-policy-json bad-f))) #t)))
+        '("minSignatures" "expectedSysmlSha256" "expectedSubjectCount"))
+
+      ;; BUG-R14a (D64): Non-canonical Base64 (trailing newline/space) in DSSE payload MUST fail closed!
+      (let* ((malleated-dsse (path-expand "malleated-b64.dsse.json" work))
+             (malleated-pol-dsse (path-expand "malleated-pol.dsse.json" work))
+             (pol-json "{\"schema\":\"de.attestation.policy.v1\",\"minSignatures\":1}")
+             (pol-sig (ed25519-sign-raw (cadr k-dual)
+                        (dsse-v1-pae "application/vnd.de.attestation-policy+json" pol-json))))
+        (write-json-file malleated-dsse
+          (hash ("payloadType" ptype)
+                ("payload" (string-append (base64-encode (string->utf8 stmt-json)) "\n"))
+                ("signatures" (list (hash ("keyid" kid-dual) ("sig" sig-dual))))))
+        (check-equal? (inspect-dsse-statement-verified malleated-dsse tp-dual) #f)
+        (write-json-file malleated-pol-dsse
+          (hash ("payloadType" "application/vnd.de.attestation-policy+json")
+                ("payload" (string-append (base64-encode (string->utf8 pol-json)) " "))
+                ("signatures" (list (hash ("keyid" kid-dual) ("sig" pol-sig))))))
+        (check-equal? (throws? (lambda () (load-signed-audit-policy-json malleated-pol-dsse tp-dual))) #t))
+
+      ;; BUG-R14b (D64): Colluding dual-hatted signer (`ai-agent`+`policy-admin`) MUST throw BEFORE creating output!
+      (let* ((k-coll (gen-ed25519-pair-native keys-dir "collude-d64"))
+             (kid-coll (car k-coll))
+             (ts-coll (path-expand "collude-d64-trust.json" work))
+             (pol-in (path-expand "pol-in-d64.json" work))
+             (out-pol-never (path-expand "collude-pol-never.dsse.json" work))
+             (out-cosign-never (path-expand "collude-cosign-never.dsse.json" work)))
+        (export-trust-bundle-offline ts-coll (list (caddr k-dual) (caddr k-coll)) '()
+          (list (cons kid-dual "ci-builder")
+                (cons kid-coll "ai-agent")
+                (cons kid-coll "policy-admin")))
+        (write-json-file pol-in (hash ("schema" "de.attestation.policy.v1") ("minSignatures" 1)))
+        (let ((tp-coll (load-trust-store-json-lite ts-coll)))
+          (check-equal?
+            (throws? (lambda ()
+                       (sign-audit-policy-offline pol-in (cadr k-coll) (caddr k-coll) tp-coll out-pol-never)))
+            #t)
+          (check-equal? (file-exists? out-pol-never) #f)
+          (check-equal?
+            (throws? (lambda ()
+                       (cosign-dsse-statement-offline dual-dsse-path (cadr k-coll) (caddr k-coll) tp-coll out-cosign-never)))
+            #t)
+          (check-equal? (file-exists? out-cosign-never) #f)))
+
       ;; Control 76: Strict <1,000-line modularity invariant across ALL Scheme verification-flow library, support & test files!
       (let ((scheme-files
               (append

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve} from 'node:path';
@@ -241,12 +241,27 @@ export function auditMbtCoverage(qntPath: string, options: MbtAuditOptions = {})
   const maxSteps = options.maxSteps ?? directives.verify?.maxSteps ?? 12;
   const seed = options.seed ?? '7';
   const invariant = options.invariant ?? directives.verify?.invariant ?? 'safety';
+  if (!Number.isInteger(nTraces) || nTraces < 1) {
+    throw new Error(`Invalid MBT nTraces: ${JSON.stringify(nTraces)}`);
+  }
+  if (!Number.isInteger(maxSteps) || maxSteps < 1) {
+    throw new Error(`Invalid MBT maxSteps: ${JSON.stringify(maxSteps)}`);
+  }
+  if (typeof seed !== 'string' || !/^(0x[0-9a-fA-F]+|[0-9]+)$/.test(seed)) {
+    throw new Error(`Invalid MBT seed: ${JSON.stringify(seed)}`);
+  }
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(invariant)) {
+    throw new Error(`Invalid MBT invariant identifier: ${JSON.stringify(invariant)}`);
+  }
   const minCoverage = options.minCoverage ?? 0.5;
   const cliPath = options.cliPath ?? resolve(dirname(new URL(import.meta.url).pathname), 'cli.ts');
   const timeoutMs = options.timeoutMs ?? 120_000;
 
   const tempDir = mkdtempSync(join(tmpdir(), 'qmr-mbt-audit-'));
   const absOutDir = options.outDir ? resolve(process.cwd(), options.outDir) : undefined;
+  if (absOutDir && existsSync(absOutDir) && lstatSync(absOutDir).isSymbolicLink()) {
+    throw new Error(`Refusing to write MBT corpus into symlink outDir: ${absOutDir}`);
+  }
   const traceDir = absOutDir ?? tempDir;
 
   try {

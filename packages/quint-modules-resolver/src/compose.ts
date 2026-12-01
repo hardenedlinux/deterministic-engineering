@@ -140,9 +140,17 @@ function parseSingleModule(filePath: string): QuintModule {
 }
 
 function parseQuintExpr(exprText: string, label: string): QuintEx {
+  if (/[\r\n\0]/.test(exprText)) {
+    throw new Error(`Invalid multi-line or NUL Quint expression for ${label}`);
+  }
   const mod = parseSingleModuleText(`module __const_expr__ {\n  val __v__ = ${exprText}\n}\n`, `<${label}>`);
+  if (mod.declarations.length !== 1) {
+    throw new Error(
+      `Rejected @quint-const declaration injection for ${label}: expected 1 declaration, got ${mod.declarations.length}`,
+    );
+  }
   const decl = mod.declarations[0];
-  if (!decl || decl.kind !== 'def') {
+  if (!decl || decl.kind !== 'def' || decl.name !== '__v__') {
     throw new Error(`Failed to parse Quint expression for ${label}: ${exprText}`);
   }
   return decl.expr;
