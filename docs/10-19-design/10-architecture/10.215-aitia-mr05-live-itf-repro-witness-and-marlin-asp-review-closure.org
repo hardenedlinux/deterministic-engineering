@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: 10.215 Native Aitia MR05 Live Quint ITF Counterexamples, ASCENT Repro Witnesses & Marlin ASP Open EDB Review Closure
+#+PROPERTY: JD_ID 10.215
+
+* Overview
+
+To close the external formal vulnerability hunting and concrete reproduction
+verification loop for our Coding Review platform without introducing any foreign
+standalone wrapper, we extended our native **Aitia Sidecar / Review Oracle**
+(=tao3k/lambda-aitia=) and **Marlin Agent Core** (=tao3k/marlin-agent-core=)
+gRPC review transport directly:
+
+1. **Live Quint ITF Counterexample Trace Capture (=lambda-aitia@67b8c4f=)**:
+   - Extended =run_ephemeral_quint_overlay= in
+     =rust/crates/aitia-runtime/src/commit/formal_evidence.rs= with
+     =extract_countermodel_itf_spec= and =capture_quint_countermodel_itf=.
+   - Whenever an MR05 =@countermodel= overlay specifies =step=<action>= and
+     =max-steps=<n>= with an invariant (=val safe= / =val safety=), Aitia runs
+     live =quint run --invariant=... --step=... --max-steps=... --out-itf=...=
+     inside its isolated =EphemeralVaultDir=, captures the structured ITF JSON
+     counterexample trace, computes a SHA-256 =itfTraceDigest=, extracts
+     =itfStepCount= and =itfVars=, and archives =<model_id>.itf.json= alongside
+     the overlay in the external sidecar vault.
+2. **Fail-Closed Concrete Repro Witness Verification (=lambda-aitia@67b8c4f=)**:
+   - Extended =verify_formal_evidence= (Rust) and =formal-oracle-frag=
+     (=:gerbil-ascent= Datalog in =modules/gitops/sidecar-audit.ss=) to verify
+     concrete reproduction witnesses (=reproWitnesses[]=) bound to an admitted
+     formal model, exact =contextDigest=, and 64-hex =sha256:= =itfTraceDigest=.
+   - Enforces the full bug-hunting invariant:
+     - =baseReproFailed == true= (prevents unconfirmed / hallucinated reports
+       from ever entering =confirmedReproWitnesses=, routing them to
+       =unconfirmedReproWitnesses=).
+     - =patchReproPassed == true= (failures trigger blocker
+       ='de-failed-repro-patch= + =SWE-083=).
+     - =patchG2Findings == 0= (defensive-cheating patches trigger blocker
+       ='de-g2-dirty-repro-patch= + =SWE-083=).
+3. **ASP Open EDB Concurrency Signal -> DE Formal Model Recommender (=lambda-aitia@67b8c4f=)**:
+   - Extended =recommend-de-formal-models= in =modules/gitops/review-flow.ss=
+     and =bindings/commit-transport.ss= to consume structured
+     =openEdbSummary= signals (=toctou-check-mutate=,
+     =holds-lock-across-await=, =unsync-shared-mutation=, =state-reentry=,
+     =concurrent-entry=) and recommend targeted Deterministic Engineering formal
+     models (=mvcc-ssi-write-skew=, =federated-arbitration-liveness=,
+     =lease-fencing=, =capability-delegation=, plus =B13..B21= overlays).
+4. **Marlin Review Tool gRPC Forwarding & Magit Snapshot Projection (=marlin-agent-core@2bd5d7ed=)**:
+   - Extended =crates/marlin-agent-tooling/src/aitia_review_tool.rs= to accept
+     and forward =open_edb_summary= (=openEdbSummary=) and =repro_witnesses=
+     (=reproWitnesses=) in =StepReview=, and projected ITF counterexample fields
+     (=itf_counterexample_captured=, =itf_step_count=, =itf_trace_digest=) plus
+     ASCENT repro witness buckets (=confirmed_repro_witnesses=,
+     =unconfirmed_repro_witnesses=, =failed_repro_patches=,
+     =g2_dirty_repro_patches=) into =AitiaMagitReviewSnapshot= while keeping
+     =action_authorized == false= fail-closed.
+
+* Verification Results
+
+- =lambda-aitia= (=67b8c4f=, pushed to =origin/agent/software-engineering-mainline=):
+  - Scheme test (=modules/gitops/tests/sidecar-audit-test.ss=): =HARNESS-OK= / =OK=.
+  - Linked-AOT Rust tests (=cargo test --locked -p aitia-runtime --features linked-program --lib=):
+    **22 passed, 0 failed, 2 ignored** (6.35s), including live
+    =run_ephemeral_quint_overlay_captures_live_itf_trace_when_quint_installed=.
+- =marlin-agent-core= (=2bd5d7ed=, pushed to =origin/sync/agentic-ai-lab-rust=):
+  - =cargo test -p marlin-agent-tooling --test aitia_review_tool_test=:
+    **5 passed, 0 failed** (0.01s).
+- Formatting & G2 Audit:
+  - =rustfmt --edition 2024 --check= on all modified Rust files in both repos:
+    =RUSTFMT_BOTH_REPOS_OK=.
+  - =@deterministic-engineering/agent-defense-audit= across all 5 modified
+    production files (=formal_evidence.rs=, =sidecar-audit.ss=,
+    =review-flow.ss=, =commit-transport.ss=, =aitia_review_tool.rs=):
+    =Summary: audited=5 findings=0=.
