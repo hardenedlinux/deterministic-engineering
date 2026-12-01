@@ -27,13 +27,18 @@ import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {
   assertPolicyFreshnessAndVersion,
+  canAssignDistinctKeysToRoles,
   canonicalFleetSigningPayload,
+  canonicalizeRepoRelativePath,
   canonicalReportSigningPayload,
   canonicalWitnessSigningPayload,
   cosignDsseStatementOffline,
   dsseV1Pae,
   evaluateGovernanceCoreDiff,
   exportTrustBundleOffline,
+  GOVERNANCE_CORE_EXACT_PATHS,
+  GOVERNANCE_CORE_PREFIXES,
+  hasForbiddenSodRoleCollision,
   inspectDsseStatementVerified,
   inspectFleetBundleVerified,
   isGovernanceCorePath,
@@ -1989,5 +1994,202 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
     expect(docGovBlock.requiresHumanStepUp).toBe(true);
     expect(docGovBlock.nextAction).toBe('human-approver-cosign-required');
     expect(docGovBlock.touchedPaths).toEqual(['.github/workflows/multi-method-verification.yml']);
+
+    // Controls 67-72 (Red-Team vs Blue-Team Design-Bug Exploits — Direction #60):
+    //   67: Path-canonicalization bypasses (`docs/../library/verification-flow/...`, `././...`,
+    //       `library//./...`, `docs\..\Justfile`, `t/support/verification-flow-runner.ss`, `lakefile.lean`)
+    //       are ALL caught via Node/Bun stdlib `path.posix.normalize`!
+    //   68: Hostile/escaping/absolute/NUL paths (`../outside/evil.ss`, `/etc/passwd`, `a/../../evil`, `\0`)
+    //       fail closed (`hostilePaths` non-empty, `requiresHumanStepUp: true`, non-zero exit)!
+    //   69: Single-key dual-role AI/Human/Policy SoD collusion (`ai-agent`+`human-approver` or
+    //       `human-approver`+`policy-admin` on ONE key) is UNCONDITIONALLY rejected on BOTH DSSE & signed policy!
+    //   70: Injective distinct-key Role-SoD matcher defeats 1 key holding 2 required roles
+    //       (`ci-builder` + `security-auditor`) when `--require-role` demands both without `--min-signatures 2`!
+    //   71: Non-Ed25519 (RSA-2048) public key injected into DSSE trust store is rejected fail-closed!
+    //   72: Zero-drift SysML-to-TS Single Source of Truth lockstep check against live `10.154-*.sysml`!
+
+    // Control 67: Path-canonicalization bypasses & newly guarded runner/Justfile/lakefile surfaces
+    expect(isGovernanceCorePath('docs/../library/verification-flow/ascent-rules.ss')).toBe(true);
+    expect(isGovernanceCorePath('././library/verification-flow/rules.ss')).toBe(true);
+    expect(isGovernanceCorePath('library//./verification-flow/rules.ss')).toBe(true);
+    expect(isGovernanceCorePath('docs\\..\\Justfile')).toBe(true);
+    expect(isGovernanceCorePath('t/support/verification-flow-runner.ss')).toBe(true);
+    expect(isGovernanceCorePath('packages/lean-models/lakefile.lean')).toBe(true);
+
+    const resTravBlock = runTsCli([
+      '--json',
+      '--fail-on-stepup-required',
+      '--check-governance-core-diff',
+      '--file',
+      'docs/../library/verification-flow/ascent-rules.ss',
+      '--file',
+      'docs\\..\\Justfile',
+    ]);
+    expect(resTravBlock.exitCode).not.toBe(0);
+    const docTravBlock = JSON.parse(resTravBlock.stdout.trim());
+    expect(docTravBlock.ok).toBe(false);
+    expect(docTravBlock.touchedGovernanceCore).toBe(true);
+    expect(docTravBlock.touchedPaths).toEqual([
+      'Justfile',
+      'library/verification-flow/ascent-rules.ss',
+    ]);
+
+    // Control 68: Hostile escaping / absolute / NUL paths fail closed!
+    expect(canonicalizeRepoRelativePath('../outside/evil.ss')).toBeNull();
+    expect(canonicalizeRepoRelativePath('a/../../etc/shadow')).toBeNull();
+    expect(canonicalizeRepoRelativePath('/etc/passwd')).toBeNull();
+    expect(canonicalizeRepoRelativePath('library/verification-flow/rules.ss\0.txt')).toBeNull();
+    const resHostileBlock = runTsCli([
+      '--json',
+      '--fail-on-stepup-required',
+      '--check-governance-core-diff',
+      '--file',
+      '../outside-repo/evil.ss',
+      '--file',
+      '/etc/passwd',
+    ]);
+    expect(resHostileBlock.exitCode).not.toBe(0);
+    const docHostileBlock = JSON.parse(resHostileBlock.stdout.trim());
+    expect(docHostileBlock.ok).toBe(false);
+    expect(docHostileBlock.requiresHumanStepUp).toBe(true);
+    expect(docHostileBlock.hostilePaths).toEqual(['../outside-repo/evil.ss', '/etc/passwd']);
+
+    // Control 69: Single-key dual-role AI/Human/Policy SoD collusion rejected fail-closed!
+    expect(hasForbiddenSodRoleCollision(['ai-agent', 'human-approver'])).toBe(true);
+    expect(hasForbiddenSodRoleCollision(['ai-agent', 'policy-admin'])).toBe(true);
+    expect(hasForbiddenSodRoleCollision(['human-approver', 'policy-admin'])).toBe(true);
+    expect(hasForbiddenSodRoleCollision(['ci-builder', 'security-auditor'])).toBe(false);
+
+    const kColludeAiHuman = genKeyPair(WORK_DIR, 'collude-ai-human');
+    const colludeTrustPath = join(WORK_DIR, 'collude-ai-human-trust.json');
+    exportTrustBundleOffline(
+      colludeTrustPath,
+      [kColludeAiHuman.pubPath],
+      [],
+      [
+        [kColludeAiHuman.kid, 'ai-agent'],
+        [kColludeAiHuman.kid, 'human-approver'],
+      ],
+    );
+    const tpCollude = loadTrustStoreJsonLite(colludeTrustPath);
+    const colludeStmtJson = JSON.stringify({
+      _type: 'https://in-toto.io/Statement/v1',
+      subject: [
+        {name: 'sysml:10.154-multi-method-funflow-runnable-architecture', digest: {sha256: 'sysmlsha'}},
+        {name: 'fleet:collude-fleet', digest: {sha256: 'fleetsha'}},
+      ],
+      predicateType: 'https://deterministic-engineering.hardenedlinux.org/attestation/fleet-verification-summary/v1',
+      predicate: {
+        verifier: 'de.offline-attestation-verifier.v1',
+        fleetId: 'collude-fleet',
+        sysmlSha256: 'sysmlsha',
+        fleetPayloadSha256: 'fleetsha',
+        rootKeyId: kColludeAiHuman.kid,
+        subjectCount: 1,
+        verifiedSubjects: [{subjectKey: 'demo', subjectId: 'demo.id', keyId: kColludeAiHuman.kid, evidenceCount: 1}],
+      },
+    });
+    const colludePayloadBuf = Buffer.from(colludeStmtJson, 'utf8');
+    const colludeSig = cryptoSign(
+      null,
+      dsseV1Pae('application/vnd.in-toto+json', colludePayloadBuf),
+      kColludeAiHuman.privPem,
+    ).toString('base64');
+    const colludeDssePath = writeJson(join(WORK_DIR, 'collude-ai-human.dsse.json'), {
+      payloadType: 'application/vnd.in-toto+json',
+      payload: colludePayloadBuf.toString('base64'),
+      signatures: [{keyid: kColludeAiHuman.kid, sig: colludeSig}],
+    });
+    // Even asking for just `human-approver` or `ai-agent` MUST reject a dual-hatted key!
+    expect(inspectDsseStatementVerified(colludeDssePath, tpCollude, {requiredRoles: ['human-approver']})).toBeNull();
+    expect(inspectDsseStatementVerified(colludeDssePath, tpCollude, {requiredRoles: ['ai-agent', 'human-approver']})).toBeNull();
+
+    // Control 70: Injective distinct-key Role-SoD matcher defeats single non-AI key holding 2 required roles!
+    expect(
+      canAssignDistinctKeysToRoles(
+        ['k1'],
+        {k1: ['ci-builder', 'security-auditor']},
+        ['ci-builder', 'security-auditor'],
+      ),
+    ).toBe(false);
+    expect(
+      canAssignDistinctKeysToRoles(
+        ['k1', 'k2'],
+        {k1: ['ci-builder', 'security-auditor'], k2: ['security-auditor']},
+        ['ci-builder', 'security-auditor'],
+      ),
+    ).toBe(true);
+
+    const kDualBenign = genKeyPair(WORK_DIR, 'dual-benign-roles');
+    const dualBenignTrustPath = join(WORK_DIR, 'dual-benign-trust.json');
+    exportTrustBundleOffline(
+      dualBenignTrustPath,
+      [kDualBenign.pubPath],
+      [],
+      [
+        [kDualBenign.kid, 'ci-builder'],
+        [kDualBenign.kid, 'security-auditor'],
+      ],
+    );
+    const tpDualBenign = loadTrustStoreJsonLite(dualBenignTrustPath);
+    const dualSig = cryptoSign(
+      null,
+      dsseV1Pae('application/vnd.in-toto+json', colludePayloadBuf),
+      kDualBenign.privPem,
+    ).toString('base64');
+    const dualDssePath = writeJson(join(WORK_DIR, 'dual-benign.dsse.json'), {
+      payloadType: 'application/vnd.in-toto+json',
+      payload: colludePayloadBuf.toString('base64'),
+      signatures: [{keyid: kDualBenign.kid, sig: dualSig}],
+    });
+    // Single required role passes, but 2 distinct required roles MUST fail without 2 distinct signers!
+    expect(inspectDsseStatementVerified(dualDssePath, tpDualBenign, {requiredRoles: ['ci-builder']})).not.toBeNull();
+    expect(
+      inspectDsseStatementVerified(dualDssePath, tpDualBenign, {
+        requiredRoles: ['ci-builder', 'security-auditor'],
+      }),
+    ).toBeNull();
+
+    // Control 71: Non-Ed25519 (RSA-2048) public key injected into DSSE trust store is rejected!
+    const rsaKp = generateKeyPairSync('rsa', {modulusLength: 2048});
+    const rsaPubPem = rsaKp.publicKey.export({type: 'spki', format: 'pem'}).toString();
+    const rsaKid = sha256Str(rsaPubPem).slice(0, 16);
+    const rsaTrustPath = writeJson(join(WORK_DIR, 'rsa-trust.json'), {
+      schema: 'de.attestation.ed25519-trust-store.v1',
+      trustedKeys: {[rsaKid]: rsaPubPem},
+      revokedKeyIds: [],
+    });
+    const tpRsa = loadTrustStoreJsonLite(rsaTrustPath);
+    const rsaDssePath = writeJson(join(WORK_DIR, 'rsa-forged.dsse.json'), {
+      payloadType: 'application/vnd.in-toto+json',
+      payload: colludePayloadBuf.toString('base64'),
+      signatures: [{keyid: rsaKid, sig: Buffer.alloc(64, 0x42).toString('base64')}],
+    });
+    expect(inspectDsseStatementVerified(rsaDssePath, tpRsa)).toBeNull();
+
+    // Control 72: Zero-drift SysML-to-TS Single Source of Truth Lockstep Check
+    const sysmlSource = readFileSync(
+      join(
+        REPO_ROOT,
+        'docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml',
+      ),
+      'utf8',
+    );
+    const exactMatch = sysmlSource.match(/attribute redefines exactPaths = "([^"]+)"/);
+    const prefixMatch = sysmlSource.match(/attribute redefines pathPrefixes = "([^"]+)"/);
+    expect(exactMatch).not.toBeNull();
+    expect(prefixMatch).not.toBeNull();
+    const sysmlExactPaths = exactMatch![1]
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+      .sort();
+    const sysmlPrefixes = prefixMatch![1]
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+      .sort();
+    expect([...GOVERNANCE_CORE_EXACT_PATHS].sort()).toEqual(sysmlExactPaths);
+    expect([...GOVERNANCE_CORE_PREFIXES].sort()).toEqual(sysmlPrefixes);
   });
 });

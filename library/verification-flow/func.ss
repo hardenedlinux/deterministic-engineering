@@ -9,6 +9,8 @@
 (import
   :clan/poo/object
   (only-in :clan/poo/type validate element?)
+  (only-in :std/string/misc string-trim string-subst string-any)
+  (only-in :std/string/path path-simplify)
   :gerbil-ascent/program/session
   (only-in :gerbil-ascent/rules/declaration rule-module-bindings)
   (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
@@ -33,6 +35,7 @@
   copy-fact
   alist-ref
   alist-replace
+  canonicalize-repo-relative-path
   filter-governance-sources-for-subject
   filter-ai-governance-sources-for-subject
   canonical-witness-signing-payload
@@ -66,6 +69,25 @@
 (def (alist-replace alist key new-val)
   (map (lambda (entry) (if (equal? (car entry) key) (cons key new-val) entry))
        alist))
+
+;; Pure canonical repo-relative POSIX path normalizer using native Gerbil 0.19 stdlib
+;; (`:std/string/misc` + `:std/string/path`).
+;; Resolves `.`, `..`, redundant `//`, and `\` separators; rejects (returns #f) any
+;; non-string, empty, NUL-byte, absolute `/...`, or parent-escaping `..` / `../...` path.
+(def (canonicalize-repo-relative-path raw-path)
+  (and (string? raw-path)
+       (let ((trimmed (string-trim raw-path)))
+         (and (> (string-length trimmed) 0)
+              (not (string-any (lambda (ch) (char=? ch #\nul)) trimmed))
+              (let ((slash-norm (string-subst trimmed "\\" "/")))
+                (and (not (string-prefix? "/" slash-norm))
+                     (let ((simp (path-simplify slash-norm)))
+                       (and (> (string-length simp) 0)
+                            (not (equal? simp "."))
+                            (not (equal? simp ".."))
+                            (not (string-prefix? "../" simp))
+                            (not (string-prefix? "/" simp))
+                            simp))))))))
 
 ;; Pure multi-subject slicer: restricts a repository-wide SysML v2 governance
 ;; source alist to a single subject's obligations, steps, DAG edges, and premises.
@@ -109,6 +131,8 @@
   (list
     (cons 'subject_factor
           (filter (lambda (r) (equal? (car r) sid)) (alist-ref ai-sources 'subject_factor '())))
+    (cons 'method_allows_claim (alist-ref ai-sources 'method_allows_claim '()))
+    (cons 'authorized_role_binding (alist-ref ai-sources 'authorized_role_binding '()))
     (cons 'flow_step steps)
     (cons 'step_countermodel
           (filter (lambda (r) (in-steps? (car r))) (alist-ref ai-sources 'step_countermodel '())))
@@ -199,13 +223,12 @@
 ;; Computes both direct dirty steps (whose `input-files` intersect `changed-paths`) AND
 ;; transitive downstream steps along `dag-edges` (matching IR03 closure) with ZERO I/O.
 (def (changed-files->affected-frontier projected changed-paths)
-  (def norm-changed
-    (map (lambda (p) (if (and (>= (string-length p) 2) (equal? (substring p 0 2) "./"))
-                       (substring p 2 (string-length p))
-                       p))
-         changed-paths))
+  (def norm-changed (filter-map canonicalize-repo-relative-path changed-paths))
   (def (touches-any? files)
-    (ormap (lambda (f) (and (member f norm-changed) #t)) files))
+    (ormap (lambda (f)
+             (let ((nf (canonicalize-repo-relative-path f)))
+               (and nf (member nf norm-changed) #t)))
+           files))
   (map
     (lambda (spec)
       (def skey (string->symbol (.get spec subject-key)))

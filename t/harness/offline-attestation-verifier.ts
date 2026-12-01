@@ -20,7 +20,7 @@
 
 import {createHash, createPublicKey, sign as cryptoSign, verify as cryptoVerify} from 'node:crypto';
 import {existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {dirname, join, resolve} from 'node:path';
+import {dirname, join, posix, resolve} from 'node:path';
 
 export interface TrustPair {
   trusted: Array<[string, string]>;
@@ -287,29 +287,7 @@ export function resolveTrustedPemPath(baseDir: string, rawPath: unknown): string
 }
 
 export function ed25519VerifyRaw(pubPemOrPath: string, payloadStr: string, sigB64: unknown): boolean {
-  if (typeof pubPemOrPath !== 'string' || typeof sigB64 !== 'string' || sigB64.length === 0) {
-    return false;
-  }
-  if (sigB64.length % 4 !== 0 || !STRICT_BASE64_RE.test(sigB64)) {
-    return false;
-  }
-  const sigBytes = Buffer.from(sigB64, 'base64');
-  if (sigBytes.length !== 64) {
-    return false;
-  }
-  try {
-    const pemStr = isInlinePemString(pubPemOrPath)
-      ? pubPemOrPath
-      : existsSync(pubPemOrPath)
-        ? readFileSync(pubPemOrPath, 'utf8')
-        : null;
-    if (!pemStr) return false;
-    const keyObj = createPublicKey(pemStr);
-    if (keyObj.asymmetricKeyType !== 'ed25519') return false;
-    return cryptoVerify(null, Buffer.from(payloadStr, 'utf8'), keyObj, sigBytes);
-  } catch {
-    return false;
-  }
+  return ed25519VerifyBytes(pubPemOrPath, Buffer.from(payloadStr, 'utf8'), sigB64);
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -678,6 +656,11 @@ export function loadSignedAuditPolicyJson(
   for (const kid of verifiedKeyIds) {
     const roles = keyRoles[kid];
     if (Array.isArray(roles)) {
+      if (hasForbiddenSodRoleCollision(roles)) {
+        throw new Error(
+          `Signed audit policy signer keyId=${kid} violates AI/Human/Policy Role-SoD (dual-role collusion): ${JSON.stringify(roles)}`,
+        );
+      }
       for (const r of roles) {
         if (typeof r === 'string' && r.length > 0) roleSet.add(r);
       }
@@ -690,6 +673,14 @@ export function loadSignedAuditPolicyJson(
         `Signed audit policy missing required policy-authority role: ${reqRole} (have: ${JSON.stringify(verifiedRoles)})`,
       );
     }
+  }
+  if (
+    requiredPolicyRoles.length > 1 &&
+    !canAssignDistinctKeysToRoles(verifiedKeyIds, keyRoles, requiredPolicyRoles)
+  ) {
+    throw new Error(
+      `Signed audit policy fails injective distinct-key Role-SoD assignment for requiredPolicyRoles=${JSON.stringify(requiredPolicyRoles)}`,
+    );
   }
   let parsed: unknown;
   try {
@@ -1291,16 +1282,69 @@ export interface VerifiedDsseStatementSummary extends VerifiedFleetBundleSummary
   verifiedRoles: string[];
 }
 
+/**
+ * Mutually exclusive Role-Based Separation of Duties (SoD) pairs aligned with
+ * `Core/AiGovernance.lean` (`roleAllowedForAuthority` & Theorems 19–21).
+ * A single cryptographic key holding any forbidden pair is unconditionally rejected.
+ */
+export const FORBIDDEN_SOD_ROLE_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['ai-agent', 'human-approver'],
+  ['ai-agent', 'policy-admin'],
+  ['human-approver', 'policy-admin'],
+];
+
+export function hasForbiddenSodRoleCollision(roles: ReadonlyArray<string>): boolean {
+  const s = new Set(roles);
+  return FORBIDDEN_SOD_ROLE_PAIRS.some(([a, b]) => s.has(a) && s.has(b));
+}
+
+/**
+ * Injective bipartite Role-SoD matcher: verifies that every distinct required role
+ * can be discharged by a DISTINCT verified cryptographic signing key (defeating
+ * single-key dual-role collusion when `requiredRoles.length >= 2`).
+ */
+export function canAssignDistinctKeysToRoles(
+  verifiedKeyIds: ReadonlyArray<string>,
+  keyRoles: Record<string, string[]>,
+  requiredRoles: ReadonlyArray<string>,
+): boolean {
+  const uniqueRoles = [...new Set(requiredRoles)];
+  if (uniqueRoles.length === 0) return true;
+  if (verifiedKeyIds.length < uniqueRoles.length) return false;
+  const usedKeys = new Set<string>();
+  const assign = (idx: number): boolean => {
+    if (idx === uniqueRoles.length) return true;
+    const role = uniqueRoles[idx];
+    for (const kid of verifiedKeyIds) {
+      if (usedKeys.has(kid)) continue;
+      const roles = keyRoles[kid];
+      if (Array.isArray(roles) && roles.includes(role)) {
+        usedKeys.add(kid);
+        if (assign(idx + 1)) return true;
+        usedKeys.delete(kid);
+      }
+    }
+    return false;
+  };
+  return assign(0);
+}
+
 function ed25519VerifyBytes(pubPemOrPath: string, payloadBuf: Buffer, sigB64: unknown): boolean {
-  if (typeof sigB64 !== 'string' || sigB64.length === 0) return false;
+  if (typeof pubPemOrPath !== 'string' || typeof sigB64 !== 'string' || sigB64.length === 0) {
+    return false;
+  }
   if (sigB64.length % 4 !== 0 || !STRICT_BASE64_RE.test(sigB64)) return false;
+  const sigBuf = Buffer.from(sigB64, 'base64');
+  if (sigBuf.length !== 64) return false;
   try {
     const pemStr = isInlinePemString(pubPemOrPath)
       ? pubPemOrPath
-      : readFileSync(pubPemOrPath, 'utf8');
+      : existsSync(pubPemOrPath)
+        ? readFileSync(pubPemOrPath, 'utf8')
+        : null;
+    if (!pemStr) return false;
     const pubKey = createPublicKey(pemStr);
-    const sigBuf = Buffer.from(sigB64, 'base64');
-    if (sigBuf.length !== 64) return false;
+    if (pubKey.asymmetricKeyType !== 'ed25519') return false;
     return cryptoVerify(null, payloadBuf, pubKey, sigBuf);
   } catch {
     return false;
@@ -1372,6 +1416,7 @@ export function inspectDsseStatementVerified(
   for (const kid of verifiedKeyIds) {
     const roles = keyRoles[kid];
     if (Array.isArray(roles)) {
+      if (hasForbiddenSodRoleCollision(roles)) return null;
       for (const r of roles) {
         if (typeof r === 'string' && r.length > 0) roleSet.add(r);
       }
@@ -1381,6 +1426,12 @@ export function inspectDsseStatementVerified(
   if (opts.requiredRoles !== undefined) {
     for (const reqRole of opts.requiredRoles) {
       if (!roleSet.has(reqRole)) return null;
+    }
+    if (
+      opts.requiredRoles.length > 1 &&
+      !canAssignDistinctKeysToRoles(verifiedKeyIds, keyRoles, opts.requiredRoles)
+    ) {
+      return null;
     }
   }
 
@@ -1612,33 +1663,57 @@ function parseNonNegIntFlag(flagName: string, raw: string | undefined): number {
 
 /**
  * Canonical AI Governance Core Self-Modification Guard (10.154).
- * Exact 1-to-1 mirror of `governance-core-path?` in `library/verification-flow/rules.ss`
- * and Theorem 16 (`aiChangeset_governanceCoreTouch_forces_humanStepUp`) in
- * `packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean`.
+ * Exact 1-to-1 mirror of `GovernanceCoreGuard` in
+ * `docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml`,
+ * `governance-core-path?` in `library/verification-flow/rules.ss`, and
+ * `Core.AiGovernance` Theorems 16 & 22.
  */
 export const GOVERNANCE_CORE_EXACT_PATHS: ReadonlyArray<string> = [
   'docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml',
   'packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean',
   'packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean',
+  'packages/lean-models/lakefile.lean',
   '.github/workflows/multi-method-verification.yml',
+  'Justfile',
   't/harness/offline-attestation-verifier.ts',
   't/support/offline-attestation-verifier.ss',
+  't/support/verification-flow-runner.ss',
 ];
 
 export const GOVERNANCE_CORE_PREFIXES: ReadonlyArray<string> = ['library/verification-flow/'];
 
-export function normalizeRepoRelativePath(rawPath: string): string {
-  let p = rawPath.replace(/\\/g, '/').trim();
-  while (p.startsWith('./')) {
-    p = p.slice(2);
+/**
+ * Pure repo-relative POSIX path canonicalizer backed by Node/Bun stdlib `path.posix.normalize`.
+ * Resolves `.`, `..`, redundant `//`, and `\` separators; returns `null` (hostile/uncontained)
+ * for non-strings, empty strings, NUL bytes, absolute `/...` paths, or parent-escaping `..` paths.
+ */
+export function canonicalizeRepoRelativePath(rawPath: unknown): string | null {
+  if (typeof rawPath !== 'string') return null;
+  const trimmed = rawPath.trim();
+  if (trimmed.length === 0 || trimmed.includes('\0')) return null;
+  const slashNorm = trimmed.replace(/\\/g, '/');
+  if (slashNorm.startsWith('/')) return null;
+  const normalized = posix.normalize(slashNorm);
+  if (
+    normalized.length === 0 ||
+    normalized === '.' ||
+    normalized === '..' ||
+    normalized.startsWith('../') ||
+    normalized.startsWith('/')
+  ) {
+    return null;
   }
-  return p;
+  return normalized;
+}
+
+export function normalizeRepoRelativePath(rawPath: string): string {
+  return canonicalizeRepoRelativePath(rawPath) ?? rawPath.replace(/\\/g, '/').trim();
 }
 
 export function isGovernanceCorePath(rawPath: string): boolean {
-  if (typeof rawPath !== 'string' || rawPath.length === 0) return false;
-  const p = normalizeRepoRelativePath(rawPath);
-  if (GOVERNANCE_CORE_EXACT_PATHS.includes(p)) return true;
+  const p = canonicalizeRepoRelativePath(rawPath);
+  if (p === null) return false;
+  if (GOVERNANCE_CORE_EXACT_PATHS.some((ep) => p === ep || p.startsWith(`${ep}/`))) return true;
   return GOVERNANCE_CORE_PREFIXES.some((prefix) => p.startsWith(prefix));
 }
 
@@ -1646,6 +1721,7 @@ export interface GovernanceCoreDiffAudit {
   schema: 'de.ai-se.governance-core-diff-audit.v1';
   checkedFileCount: number;
   touchedGovernanceCore: boolean;
+  hostilePaths: string[];
   requiresHumanStepUp: boolean;
   touchedPaths: string[];
   nextAction: 'ready-for-policy-gate' | 'human-approver-cosign-required';
@@ -1654,24 +1730,31 @@ export interface GovernanceCoreDiffAudit {
 export function evaluateGovernanceCoreDiff(
   changedFiles: ReadonlyArray<string>,
 ): GovernanceCoreDiffAudit {
-  const normalized = changedFiles
-    .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
-    .map(normalizeRepoRelativePath);
+  const rawEntries = changedFiles.filter(
+    (f): f is string => typeof f === 'string' && f.trim().length > 0,
+  );
   const touchedSet = new Set<string>();
-  for (const p of normalized) {
-    if (isGovernanceCorePath(p)) {
-      touchedSet.add(p);
+  const hostileSet = new Set<string>();
+  for (const raw of rawEntries) {
+    const canon = canonicalizeRepoRelativePath(raw);
+    if (canon === null) {
+      hostileSet.add(raw.trim());
+    } else if (isGovernanceCorePath(canon)) {
+      touchedSet.add(canon);
     }
   }
   const touchedPaths = [...touchedSet].sort(codePointCompare);
+  const hostilePaths = [...hostileSet].sort(codePointCompare);
   const touchedGovernanceCore = touchedPaths.length > 0;
+  const requiresHumanStepUp = touchedGovernanceCore || hostilePaths.length > 0;
   return {
     schema: 'de.ai-se.governance-core-diff-audit.v1',
-    checkedFileCount: normalized.length,
+    checkedFileCount: rawEntries.length,
     touchedGovernanceCore,
-    requiresHumanStepUp: touchedGovernanceCore,
+    hostilePaths,
+    requiresHumanStepUp,
     touchedPaths,
-    nextAction: touchedGovernanceCore ? 'human-approver-cosign-required' : 'ready-for-policy-gate',
+    nextAction: requiresHumanStepUp ? 'human-approver-cosign-required' : 'ready-for-policy-gate',
   };
 }
 

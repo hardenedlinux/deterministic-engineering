@@ -187,11 +187,23 @@ package MultiMethodFunFlowArchitecture {
 
     // ── 5. ASCENT Multi-Method & AI Security Governance Program (MR01-MR08, ER01-ER04, IR01-IR08, AR01-AR05) ──
 
+    part def GovernanceCoreGuard {
+        attribute exactPaths : String;
+        attribute pathPrefixes : String;
+        attribute authorizedRoleBindings : String;
+    }
+
     part def AscentGovernanceProgram {
         attribute dslModule : String = ":gerbil-ascent/rules/func";
         attribute yuanxuLayer : String = "de.layer.governance";
         attribute rules : String = "MR01-claim-routing,MR02-anti-duplication,MR03-premise-handoff,MR04-artifact-dag-closure,MR05-mandatory-countermodels,MR06-subprocess-containment,MR07-cyclic-premise-dependency,MR08-cyclic-flow-dag,ER01-ER04-evidence-admission,IR01-IR04-incremental-reuse,IR05-toolchain-drift,IR06-attestation-invalid,IR07-premise-supporter-invalidated,IR08-witness-ttl-expired,AR01-no-ai-self-certification,AR02-ai-tool-confinement,AR03-ai-delegation-attenuation-currentness,AR04-ai-context-integrity-ifc,AR05-ai-human-stepup-sod";
         attribute evidenceSession : String = "library/evidence/func.ss::make-resource-evidence";
+
+        part governanceCoreGuard : GovernanceCoreGuard {
+            attribute redefines exactPaths = "docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml,packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean,packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean,packages/lean-models/lakefile.lean,.github/workflows/multi-method-verification.yml,Justfile,t/harness/offline-attestation-verifier.ts,t/support/offline-attestation-verifier.ss,t/support/verification-flow-runner.ss";
+            attribute redefines pathPrefixes = "library/verification-flow/";
+            attribute redefines authorizedRoleBindings = "ai-agent:ai-proposer,human-approver:human-approver,policy-admin:policy-admin";
+        }
 
         port gatePort : GovernanceGatePort;
         port admissionIn : EvidenceAdmissionPort;

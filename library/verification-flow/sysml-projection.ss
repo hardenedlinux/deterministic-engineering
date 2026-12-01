@@ -7,9 +7,11 @@
 (import
   :clan/poo/object
   :std/list/list
+  (only-in :std/string/misc string-trim)
   "objects.ss")
 (export
   default-method-allows-claim-rows
+  default-authorized-role-binding-rows
   sysml-api-json->governance-facts)
 
 (def (default-method-allows-claim-rows)
@@ -23,21 +25,16 @@
                DeSourceContractTaskFamily
                DeNativeOracleTaskFamily))))
 
-(def (trim-ws s)
-  (def n (string-length s))
-  (let loop-l ((i 0))
-    (if (and (< i n) (char-whitespace? (string-ref s i)))
-      (loop-l (+ i 1))
-      (let loop-r ((j n))
-        (if (and (> j i) (char-whitespace? (string-ref s (- j 1))))
-          (loop-r (- j 1))
-          (substring s i j))))))
+(def (default-authorized-role-binding-rows)
+  '(("ai-agent" "ai-proposer")
+    ("human-approver" "human-approver")
+    ("policy-admin" "policy-admin")))
 
 (def (split-csv s)
   (if (or (not (string? s)) (= (string-length s) 0))
     '()
     (filter (lambda (part) (> (string-length part) 0))
-            (map trim-ws (string-split s #\,)))))
+            (map string-trim (string-split s #\,)))))
 
 (def (ref-id obj)
   (and (hash-table? obj) (hash-get obj "@id")))
@@ -48,16 +45,22 @@
 (def (sysml-api-json->governance-facts elements)
   (unless (list? elements)
     (error "sysml-api-json->governance-facts expects parsed JSON element list"))
-  ;; Index elements by @id, plus reverse maps for Redefinition and LiteralString values.
+  ;; Index elements by @id, plus reverse maps for Redefinition, LiteralString values, and child PartUsages.
   (def by-id (make-hash-table))
   (def redef-target (make-hash-table))
   (def lit-by-owner (make-hash-table))
+  (def children-by-owner (make-hash-table))
   (for-each
     (lambda (el)
       (when (hash-table? el)
         (let ((id (hash-get el "@id"))
               (ty (hash-get el "@type")))
           (when (string? id) (hash-put! by-id id el))
+          (when (equal? ty "PartUsage")
+            (let ((own (ref-id (hash-get el "owner"))))
+              (when own
+                (hash-put! children-by-owner own
+                           (cons el (or (hash-get children-by-owner own) '()))))))
           (when (equal? ty "Redefinition")
             (let ((own (ref-id (hash-get el "owner")))
                   (gen (ref-id (hash-get el "general"))))
@@ -116,22 +119,37 @@
                           (or (part-attr pid "mirror") ""))))))
       elements))
 
-  ;; 2. Extract MethodTaskFamilies and authorized claim-kind rows directly from SysML v2.
+  ;; 2. Extract MethodTaskFamilies and GovernanceCoreGuard directly from SysML v2 (zero hardcoding).
   (def method-allows-rows '())
+  (def gov-core-exact-paths '())
+  (def gov-core-path-prefixes '())
+  (def auth-role-binding-rows '())
   (for-each
     (lambda (el)
       (when (and (hash-table? el) (equal? (hash-get el "@type") "PartUsage"))
         (let ((tname (part-type-name el))
               (pid (hash-get el "@id")))
-          (when (member tname '("QuintTaskFamily" "LeanPooTaskFamily"
-                                "SourceContractTaskFamily" "NativeFaultOracleTaskFamily"))
+          (cond
+           ((member tname '("QuintTaskFamily" "LeanPooTaskFamily"
+                            "SourceContractTaskFamily" "NativeFaultOracleTaskFamily"))
             (let ((fname (part-attr pid "familyName"))
                   (claims (split-csv (part-attr pid "authorizedClaimKinds"))))
               (when fname
                 (for-each
                   (lambda (ck)
                     (set! method-allows-rows (cons (list fname ck) method-allows-rows)))
-                  claims)))))))
+                  claims))))
+           ((equal? tname "GovernanceCoreGuard")
+            (set! gov-core-exact-paths
+              (append gov-core-exact-paths (split-csv (part-attr pid "exactPaths"))))
+            (set! gov-core-path-prefixes
+              (append gov-core-path-prefixes (split-csv (part-attr pid "pathPrefixes"))))
+            (for-each
+              (lambda (item)
+                (let ((parts (map string-trim (string-split item #\:))))
+                  (when (= (length parts) 2)
+                    (set! auth-role-binding-rows (cons parts auth-role-binding-rows)))))
+              (split-csv (part-attr pid "authorizedRoleBindings"))))))))
     elements)
 
   ;; 3. Extract SuccessionAsUsage edges (SysML v2 action workflow DAG).
@@ -202,14 +220,14 @@
   (def (parse-bridge-entries raw)
     (filter-map
       (lambda (item)
-        (let ((parts (map trim-ws (string-split item #\:))))
+        (let ((parts (map string-trim (string-split item #\:))))
           (and (= (length parts) 3) parts)))
       (split-csv raw)))
 
   (def (parse-role-binding-entries raw)
     (filter-map
       (lambda (item)
-        (let ((parts (map trim-ws (string-split item #\:))))
+        (let ((parts (map string-trim (string-split item #\:))))
           (and (= (length parts) 2) parts)))
       (split-csv raw)))
 
@@ -240,10 +258,7 @@
                         subj-ai-roles)
               (for-each
                 (lambda (child)
-                  (when (and (hash-table? child)
-                             (equal? (hash-get child "@type") "PartUsage")
-                             (equal? (ref-id (hash-get child "owner")) pid))
-                    (let* ((cid (hash-get child "@id"))
+                  (let* ((cid (hash-get child "@id"))
                            (cname (or (hash-get child "declaredName") cid))
                            (cattrs (or (hash-get attrs-by-owner cid) '()))
                            (model-id (part-attr cid "modelId"))
@@ -353,8 +368,8 @@
                       (for-each (lambda (a) (set! sproduces (cons (list cname a) sproduces))) prods)
                       (for-each (lambda (a) (set! sconsumes (cons (list cname a) sconsumes))) conss)
                       (for-each (lambda (p) (set! sreq-prem (cons (list cname p) sreq-prem))) reqp)
-                      (for-each (lambda (p) (set! ssup-prem (cons (list cname p) ssup-prem))) supp))))
-                elements)
+                      (for-each (lambda (p) (set! ssup-prem (cons (list cname p) ssup-prem))) supp)))
+                (reverse (or (hash-get children-by-owner pid) '())))
               ;; Map SysML v2 *mbt-itf-edge Dependency (consumer -> producer) to Fun-Flow DAG edge (producer -> consumer).
               (for-each
                 (lambda (dep)
@@ -390,21 +405,32 @@
                       subject-specs)))))))
     elements)
 
+  (def resolved-method-allows
+    (if (pair? method-allows-rows)
+      (reverse method-allows-rows)
+      (default-method-allows-claim-rows)))
+  (def resolved-auth-roles
+    (if (pair? auth-role-binding-rows)
+      (reverse auth-role-binding-rows)
+      (default-authorized-role-binding-rows)))
+
   (.o bind-these: #f
       packages: (reverse pkg-rows)
       workflow-edges: (reverse wf-edges)
       dependencies: (reverse dep-rows)
       requirements: (reverse req-rows)
       verifications: (reverse ver-rows)
+      governance-core-guard:
+      (.o bind-these: #f
+          exact-paths: gov-core-exact-paths
+          path-prefixes: gov-core-path-prefixes
+          authorized-role-bindings: resolved-auth-roles)
       subject-specs: (reverse subject-specs)
       governance-sources:
       (list
         (cons 'subject_obligation (reverse subj-obls))
         (cons 'subject_factor (reverse subj-factors))
-        (cons 'method_allows_claim
-              (if (pair? method-allows-rows)
-                (reverse method-allows-rows)
-                (default-method-allows-claim-rows)))
+        (cons 'method_allows_claim resolved-method-allows)
         (cons 'flow_step (reverse fsteps))
         (cons 'flow_dag_edge (reverse fedges))
         (cons 'step_produces (reverse sproduces))
@@ -418,6 +444,8 @@
       ai-governance-sources:
       (list
         (cons 'subject_factor (reverse subj-factors))
+        (cons 'method_allows_claim resolved-method-allows)
+        (cons 'authorized_role_binding resolved-auth-roles)
         (cons 'flow_step (reverse fsteps))
         (cons 'step_countermodel (reverse scm-rows))
         (cons 'declared_ai_control (reverse ai-ctrl-rows))

@@ -434,6 +434,8 @@
   (make-ai-security-governance-program)
   (sources
    subject_factor
+   method_allows_claim
+   authorized_role_binding
    flow_step
    step_countermodel
    declared_ai_control
@@ -453,6 +455,8 @@
    ar_finding
    ai_governance_admitted)
   (relation subject_factor ((subject string?) (factor string?)))
+  (relation method_allows_claim ((method string?) (claim_kind string?)))
+  (relation authorized_role_binding ((role string?) (authority string?)))
   (relation flow_step ((step string?) (subject string?) (obligation string?) (method string?) (claim_kind string?)))
   (relation step_countermodel ((step string?) (guard_id string?)))
   (relation declared_ai_control ((subject string?) (control string?)))
@@ -472,12 +476,12 @@
   (relation ar_finding ((rule string?) (subject string?) (detail string?)))
   (relation ai_governance_admitted ((subject string?)))
 
-  ;; Only the 4 deterministic formal/source/oracle method families qualify as
-  ;; authoritative verifiers; llm-judge / ai-self-review are never deterministic.
-  ((deterministic_step Step S) <-- (flow_step Step S _ (lit "de-quint") _))
-  ((deterministic_step Step S) <-- (flow_step Step S _ (lit "de-lean-poo") _))
-  ((deterministic_step Step S) <-- (flow_step Step S _ (lit "de-source-contract") _))
-  ((deterministic_step Step S) <-- (flow_step Step S _ (lit "de-native-oracle") _))
+  ;; Derive deterministic verifier authorization natively from SysML v2 `method_allows_claim`
+  ;; (zero hardcoded method lists; rejects llm-judge, ai-self-review, AND claim-kind smuggling).
+  ((deterministic_step Step S)
+   <--
+   (flow_step Step S _ M K)
+   (method_allows_claim M K))
   ((has_deterministic_verifier S) <-- (deterministic_step _ S))
   ((has_countermodel S) <-- (flow_step Step S _ _ _) (step_countermodel Step _))
 
@@ -534,6 +538,16 @@
   ((ar05_finding S (lit "policy-admin") (lit "ai-agent-self-approval-forbidden"))
    <--
    (declared_role_binding S (lit "ai-agent") (lit "policy-admin")))
+  ;; Strict Role-SoD (closes ci-runner escalation, alias spoofing, and human-approver/policy-admin dual-hatting):
+  ;; Every declared (Role, Auth) binding MUST appear in SysML-projected `authorized_role_binding`.
+  ((ar05_finding S Auth (lit "unauthorized-role-authority-binding"))
+   <--
+   (declared_role_binding S Role Auth)
+   (not (authorized_role_binding Role Auth))
+   (if (Role Auth)
+       (not (and (equal? Role "ai-agent")
+                 (or (equal? Auth "human-approver")
+                     (equal? Auth "policy-admin"))))))
   ((ar05_finding S S (lit "missing-human-approver-binding"))
    <--
    (subject_factor S (lit "ai-mutates-host-or-governance"))

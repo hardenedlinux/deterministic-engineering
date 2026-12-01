@@ -30,6 +30,7 @@
         :clan/poo/object
         :deterministic-engineering/library/verification-flow/func
         :deterministic-engineering/library/verification-flow/rules
+        :deterministic-engineering/library/verification-flow/sysml-compiler
         :deterministic-engineering/library/verification-flow/attestation
         "../../../support/verification-flow-runner.ss")
 (export verification-flow-ai-governance-and-redteam-test)
@@ -208,6 +209,8 @@
       (let* ((llm-only-sources
                (list
                  (cons 'subject_factor '(("ai.patch.self-cert" "ai-authored-change")))
+                 (cons 'method_allows_claim (alist-ref base-ai 'method_allows_claim '()))
+                 (cons 'authorized_role_binding (alist-ref base-ai 'authorized_role_binding '()))
                  (cons 'flow_step '(("llm-review-step" "ai.patch.self-cert" "safety-claim" "llm-judge" "bounded-interleaving")))
                  (cons 'step_countermodel '())
                  (cons 'declared_ai_control '())
@@ -622,4 +625,156 @@
         (check (and (member "webauthn-passkey-ceremony" stepups) #t) => #t)
         (check (and (string-contains md "# AI Security & Multi-Method Verification Posture Matrix") #t) => #t)
         (check (and (string-contains md "threat.supply-chain") #t) => #t)
-        (check (and (string-contains md "webauthn-passkey-ceremony") #t) => #t)))))
+        (check (and (string-contains md "webauthn-passkey-ceremony") #t) => #t)))
+
+    (yuanxu-test-case "Red-Team Design-Bug Exploits (D60): Path-Canonicalization Bypass, Strict AR05 Anti-Dual-Hatting, AR01 Claim-Smuggling, Extra-Step Smuggling, Multi-Edge DAG, and SysML-Native GovernanceCoreGuard"
+      (def sysml-path
+        (path-expand
+          "docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml"
+          repo-root))
+      (def json-text (run-process (list "sysml" "-convert" "api-json" sysml-path)))
+      (def parsed (call-with-input-string json-text (cut read-json <> object-as-hash: #t)))
+      (def projected (sysml-api-json->governance-facts parsed))
+      (def base-ai (.get projected ai-governance-sources))
+      (def guard (.get projected governance-core-guard))
+
+      ;; 1. Zero-Hardcoding SysML-Native GovernanceCoreGuard Projection Check
+      (check-equal? (length (.get guard exact-paths)) 9)
+      (check-equal? (.get guard path-prefixes) '("library/verification-flow/"))
+      (check (and (member "t/support/verification-flow-runner.ss" (.get guard exact-paths)) #t) => #t)
+      (check (and (member "Justfile" (.get guard exact-paths)) #t) => #t)
+      (check (and (member "packages/lean-models/lakefile.lean" (.get guard exact-paths)) #t) => #t)
+      (check-equal? (length (.get guard authorized-role-bindings)) 3)
+
+      ;; 2. Exploit A (Path-Canonicalization Bypass of Self-Modification Guard & Change-Impact Frontier)
+      (check-equal? (governance-core-path? "docs/../library/verification-flow/ascent-rules.ss" guard) #t)
+      (check-equal? (governance-core-path? "././library/verification-flow/rules.ss" guard) #t)
+      (check-equal? (governance-core-path? "library//./verification-flow/rules.ss" guard) #t)
+      (check-equal? (governance-core-path? "docs\\..\\Justfile" guard) #t)
+      (check-equal? (governance-core-path? "t/support/verification-flow-runner.ss" guard) #t)
+      (check-equal? (governance-core-path? "packages/lean-models/lakefile.lean" guard) #t)
+      ;; Non-normalized model path MUST still map to its SysML subject (never silently skipped!)
+      (let* ((v-trav (evaluate-ai-changeset-admission
+                       projected
+                       '("packages/quint-models/threat/identity/../identity/oauth-revocation-recovery/OAuthRevocationRecovery.qnt"))))
+        (check-equal? (.get v-trav admitted?) #t)
+        (check-equal? (.get v-trav requires-human-stepup?) #t)
+        (check-equal? (length (.get v-trav subject-verdicts)) 1)
+        (check-equal? (.get (car (.get v-trav subject-verdicts)) subject-key) "oauth-revocation-recovery"))
+      ;; Hostile escaping / absolute / NUL paths MUST fail closed (`admitted? = #f`, `requires-human-stepup? = #t`)
+      (for-each
+        (lambda (evil-path)
+          (check-equal? (canonicalize-repo-relative-path evil-path) #f)
+          (let ((v-evil (evaluate-ai-changeset-admission projected (list evil-path))))
+            (check-equal? (.get v-evil admitted?) #f)
+            (check-equal? (.get v-evil requires-human-stepup?) #t)
+            (check-equal? (.get v-evil hostile-paths) (list evil-path))))
+        (list "../outside-repo/evil.ss"
+              "a/../../etc/passwd"
+              "/etc/passwd"
+              (string-append "library/verification-flow/rules.ss" (string #\nul) ".txt")))
+
+      ;; 3. Exploit B (AR01 Claim-Kind Smuggling & AR05 Alias / Dual-Hatting Role-SoD Attacks)
+      (let* ((sm30-sid "threat.execution.stepup-attestation-and-host-effect-confinement")
+             (sm30-src (filter-ai-governance-sources-for-subject base-ai sm30-sid))
+             ;; B1: `de-quint` claiming `unbounded-invariant` (unauthorized claim-kind smuggling!)
+             (claim-smug
+               (alist-replace sm30-src 'flow_step
+                 (cons (list "smuggledStep" sm30-sid "fake-unbounded" "de-quint" "unbounded-invariant")
+                       (alist-ref sm30-src 'flow_step '()))))
+             ;; B2: `ci-runner` escalating to `human-approver`
+             (ci-esc
+               (alist-replace sm30-src 'declared_role_binding
+                 (list (list sm30-sid "human-approver" "human-approver")
+                       (list sm30-sid "ci-runner" "human-approver"))))
+             ;; B3: `human-approver` dual-hatting as `policy-admin`
+             (dual-hp
+               (alist-replace sm30-src 'declared_role_binding
+                 (list (list sm30-sid "human-approver" "human-approver")
+                       (list sm30-sid "human-approver" "policy-admin"))))
+             ;; B4: `policy-admin` dual-hatting as `human-approver`
+             (dual-ph
+               (alist-replace sm30-src 'declared_role_binding
+                 (list (list sm30-sid "human-approver" "human-approver")
+                       (list sm30-sid "policy-admin" "human-approver"))))
+             (r-smug (reason-ai-security-governance claim-smug))
+             (r-ci (reason-ai-security-governance ci-esc))
+             (r-hp (reason-ai-security-governance dual-hp))
+             (r-ph (reason-ai-security-governance dual-ph)))
+        (check (pair? ((.ref r-smug 'rows-of) 'ar01_finding)) => #t)
+        (check-equal? ((.ref r-smug 'rows-of) 'ai_governance_admitted) '())
+        (check-equal? ((.ref r-ci 'rows-of) 'ar05_finding)
+                      (list (list sm30-sid "human-approver" "unauthorized-role-authority-binding")))
+        (check-equal? ((.ref r-ci 'rows-of) 'ai_governance_admitted) '())
+        (check-equal? ((.ref r-hp 'rows-of) 'ar05_finding)
+                      (list (list sm30-sid "policy-admin" "unauthorized-role-authority-binding")))
+        (check-equal? ((.ref r-hp 'rows-of) 'ai_governance_admitted) '())
+        (check-equal? ((.ref r-ph 'rows-of) 'ar05_finding)
+                      (list (list sm30-sid "human-approver" "unauthorized-role-authority-binding")))
+        (check-equal? ((.ref r-ph 'rows-of) 'ai_governance_admitted) '()))
+
+      ;; 4. Exploit C (Extra-Step / Extra-Role Smuggling on Untouched & Unknown Subjects)
+      (let* ((v-smug-untouched
+               (evaluate-ai-changeset-admission
+                 projected
+                 '("README.org")
+                 extra-flow-steps: '(("sneaky-llm" "threat.identity.oauth-revocation-recovery"
+                                      "sneaky" "llm-judge" "bounded-interleaving"))))
+             (v-smug-unknown
+               (evaluate-ai-changeset-admission
+                 projected
+                 '("README.org")
+                 extra-role-bindings: '(("phantom.subject" "human-approver" "policy-admin")))))
+        (check-equal? (.get v-smug-untouched admitted?) #f)
+        (check-equal? (.get v-smug-untouched requires-human-stepup?) #t)
+        (check-equal? (.get v-smug-unknown admitted?) #f)
+        (check-equal? (.get v-smug-unknown requires-human-stepup?) #t))
+
+      ;; 5. Exploit D (sysml-compiler Multi-Edge Topological DAG Preservation & Cycle Rejection)
+      (let* ((mk-ts (lambda (nm)
+                      (.o bind-these: #f
+                          name: nm
+                          family: 'de-lean-poo
+                          obligation: 'lean-unbounded-closure
+                          claim-kind: 'unbounded-invariant
+                          operation: 'run-lean-lake-check
+                          stateful-quint?: #f
+                          mutability: "M1-immutable-proof"
+                          produces: '()
+                          consumes: '()
+                          requires-premises: '()
+                          supports-premises: '()
+                          countermodels: '()
+                          input-files: '()
+                          attrs: '(("module" . "Engineering.LeaseFencing")))))
+             (chain-spec
+               (.o bind-these: #f
+                   part-name: "multiEdgeChain"
+                   subject-key: "multi-edge-chain"
+                   identity: "engineering.multi-edge-chain"
+                   factors: '("bounded-concurrency")
+                   ai-controls: '()
+                   ai-role-bindings: '()
+                   os-containment: '()
+                   dag-edges: '(("stepA" "stepB") ("stepB" "stepC"))
+                   correspondence-bridges: '()
+                   targets: (list (mk-ts "stepC") (mk-ts "stepB") (mk-ts "stepA") (mk-ts "stepParallel"))))
+             (compiled (compile-sysml-subject-spec chain-spec))
+             (step-ids (map (lambda (st) (.get st identity)) (.get (.get compiled subject) steps))))
+        ;; ALL 3 chained steps preserved in topological order A -> B -> C, plus parallel arm!
+        (check-equal? step-ids '(stepA stepB stepC stepParallel))
+        ;; Cyclic DAG MUST fail closed with an error!
+        (check-exception
+          (compile-sysml-subject-spec
+            (.o bind-these: #f
+                part-name: "cyclicChain"
+                subject-key: "cyclic-chain"
+                identity: "engineering.cyclic-chain"
+                factors: '("bounded-concurrency")
+                ai-controls: '()
+                ai-role-bindings: '()
+                os-containment: '()
+                dag-edges: '(("stepA" "stepB") ("stepB" "stepA"))
+                correspondence-bridges: '()
+                targets: (list (mk-ts "stepA") (mk-ts "stepB"))))
+          error?)))))

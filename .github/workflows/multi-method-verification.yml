@@ -148,7 +148,7 @@ jobs:
             de-lean-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/lean-models/lean-toolchain', 'packages/lean-models/lakefile.toml', 't/harness/verify-framework.ts') }}-${{ steps.leanpoo.outputs.sha }}-
       - name: Auto-discovered Lean 4 build & dynamic #print axioms audit
         run: just check-lean --cache=.data/ci-cache/lean
-      - name: Enforce strictly zero-axiom Core.AiGovernance kernel gate (18/18 AR01-AR05, AI-SE & Changeset theorems)
+      - name: Enforce strictly zero-axiom Core.AiGovernance kernel gate (22/22 AR01-AR05, AI-SE, Strict Role-SoD & Changeset theorems)
         run: |
           cd packages/lean-models
           OUT="$(lake env lean --stdin <<'EOF'
@@ -172,15 +172,19 @@ jobs:
           #print axioms aiChangeset_governanceCoreTouch_forces_humanStepUp
           #print axioms aiChangeset_anySubjectRejected_refuses_changeset_and_forces_stepUp
           #print axioms aiChangeset_admitted_implies_every_affectedSubject_admitted
+          #print axioms ar05_rejects_any_unauthorized_role_binding
+          #print axioms ar05_rejects_dual_hatting_human_policy_admin
+          #print axioms aiGovernanceAdmitted_implies_allRoleBindingsAuthorized
+          #print axioms aiChangesetStrict_hostilePath_refuses_and_forces_stepUp
           EOF
           )"
           echo "$OUT"
           COUNT="$(echo "$OUT" | grep -c "does not depend on any axioms")"
-          test "$COUNT" -eq 18
+          test "$COUNT" -eq 22
           ! echo "$OUT" | grep -q "depends on axioms:"
 
   airgapped-offline-verifier-adversarial:
-    name: Zero-Dep Portable Offline Attestation, AI Role-SoD & Self-Modification Guard (66 Controls)
+    name: Zero-Dep Portable Offline Attestation, AI Role-SoD & Self-Modification Guard (72 Controls)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -191,7 +195,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-cached
         with:
           install: 'false'
-      - name: Run 66-control adversarial, Gerbil<->TS golden-vector, DSSE v1, AI Role-SoD, Self-Mod Guard & Anti-Rollback Policy gate
+      - name: Run 72-control adversarial, Gerbil<->TS golden-vector, DSSE v1, AI Role-SoD, Self-Mod Guard & Anti-Rollback Policy gate
         run: just check-offline-verifier
       - name: Audit changed files against AI Governance Self-Modification Guard (Core.AiGovernance T16)
         run: |

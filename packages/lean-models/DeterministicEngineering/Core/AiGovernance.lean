@@ -137,6 +137,16 @@ def hasAiSelfApprovalBinding : List RoleBinding → Bool
     | .policyAdmin => hasAiSelfApprovalBinding rest
     | .ciRunner => hasAiSelfApprovalBinding rest
 
+/-- Checks whether EVERY declared role binding strictly obeys `roleAllowedForAuthority`
+    (blocks `aiAgent` self-approval, `ciRunner` privilege escalation, AND dual-hatting between
+    `humanApprover` and `policyAdmin`). -/
+def allRoleBindingsAuthorized : List RoleBinding → Bool
+  | [] => true
+  | b :: rest =>
+    match roleAllowedForAuthority b.actor b.authority with
+    | false => false
+    | true => allRoleBindingsAuthorized rest
+
 /-- Checks whether a genuine `humanApprover` binding is present. -/
 def hasGenuineHumanApprover : List RoleBinding → Bool
   | [] => false
@@ -240,17 +250,21 @@ def ar04Satisfied (p : AiGovernancePosture) : Bool :=
   | true => p.hasContextIntegrityOrIfc
 
 /-- AR05: Host/governance-mutating AI agents require human Step-Up + E-Stop, a genuine
-    `humanApprover` binding, and zero `aiAgent` self-approval bindings anywhere. -/
+    `humanApprover` binding, zero `aiAgent` self-approval bindings, AND every declared role
+    binding must satisfy `roleAllowedForAuthority` (no `ciRunner` escalation or dual-hatting). -/
 def ar05Satisfied (p : AiGovernancePosture) : Bool :=
   match hasAiSelfApprovalBinding p.roleBindings with
   | true => false
   | false =>
-    match p.aiMutatesHostOrGovernance with
-    | false => true
+    match allRoleBindingsAuthorized p.roleBindings with
+    | false => false
     | true =>
-      match p.hasHumanStepUpAndEstop with
-      | false => false
-      | true => hasGenuineHumanApprover p.roleBindings
+      match p.aiMutatesHostOrGovernance with
+      | false => true
+      | true =>
+        match p.hasHumanStepUpAndEstop with
+        | false => false
+        | true => hasGenuineHumanApprover p.roleBindings
 
 /-- Combined fail-closed AI Security & AI-SE governance admission gate (`AR01`–`AR05`). -/
 def aiGovernanceAdmitted (p : AiGovernancePosture) : Bool :=
@@ -422,13 +436,15 @@ theorem aiAgent_selfApproval_and_missing_humanStepUp_rejected
     have hAr05 : ar05Satisfied p = false := by
       unfold ar05Satisfied
       cases hasAiSelfApprovalBinding p.roleBindings
-      · rw [hMut]
-        cases hDef with
-        | inl hNoEstop => rw [hNoEstop]
-        | inr hNoHuman =>
-          cases p.hasHumanStepUpAndEstop
-          · rfl
-          · exact hNoHuman
+      · cases allRoleBindingsAuthorized p.roleBindings
+        · rfl
+        · rw [hMut]
+          cases hDef with
+          | inl hNoEstop => rw [hNoEstop]
+          | inr hNoHuman =>
+            cases p.hasHumanStepUpAndEstop
+            · rfl
+            · exact hNoHuman
       · rfl
     unfold aiGovernanceAdmitted
     cases ar01Satisfied p
@@ -533,10 +549,13 @@ theorem aiGovernanceAdmitted_sound
   · intro hMut
     unfold ar05Satisfied at h5
     cases hSelf : hasAiSelfApprovalBinding p.roleBindings
-    · rw [hSelf, hMut] at h5
-      cases hEstop : p.hasHumanStepUpAndEstop
-      · rw [hEstop] at h5; cases h5
-      · rw [hEstop] at h5; exact ⟨rfl, h5⟩
+    · rw [hSelf] at h5
+      cases hAuth : allRoleBindingsAuthorized p.roleBindings
+      · rw [hAuth] at h5; cases h5
+      · rw [hAuth, hMut] at h5
+        cases hEstop : p.hasHumanStepUpAndEstop
+        · rw [hEstop] at h5; cases h5
+        · rw [hEstop] at h5; exact ⟨rfl, h5⟩
     · rw [hSelf] at h5; cases h5
 
 /-! ## 6. AI-SE Deterministic Change-Admission & Proof-Transport Gate (Theorems 11–15) -/
@@ -745,5 +764,108 @@ theorem aiChangeset_admitted_implies_every_affectedSubject_admitted
     · rw [hY] at hAll; cases hAll
     · rw [hY] at hAll
       exact ih hAll
+
+/-! ## 8. Strict Role-SoD Anti-Dual-Hatting & Hostile-Path Fail-Closed Laws (Theorems 19–22) -/
+
+/-- Pure structural membership over `List RoleBinding` (zero axioms). -/
+inductive InRoleBindingList (x : RoleBinding) : List RoleBinding → Prop where
+  | head (rest : List RoleBinding) : InRoleBindingList x (x :: rest)
+  | tail {y : RoleBinding} {rest : List RoleBinding} :
+      InRoleBindingList x rest → InRoleBindingList x (y :: rest)
+
+private theorem allRoleBindingsAuthorized_false_of_mem
+    (b : RoleBinding) (bs : List RoleBinding)
+    (hIn : InRoleBindingList b bs)
+    (hForb : roleAllowedForAuthority b.actor b.authority = false) :
+    allRoleBindingsAuthorized bs = false := by
+  induction hIn with
+  | head rest =>
+    unfold allRoleBindingsAuthorized
+    rw [hForb]
+  | @tail y rest hSub ih =>
+    unfold allRoleBindingsAuthorized
+    cases roleAllowedForAuthority y.actor y.authority
+    · rfl
+    · exact ih
+
+/-- Theorem 19 (Strict AR05 Role-SoD): Any unauthorized `(actor, authority)` binding anywhere in
+    `p.roleBindings` (such as `ciRunner -> humanApprover` or cross-role escalation) unconditionally
+    blocks `aiGovernanceAdmitted`. -/
+theorem ar05_rejects_any_unauthorized_role_binding
+    (p : AiGovernancePosture) (b : RoleBinding)
+    (hIn : InRoleBindingList b p.roleBindings)
+    (hForb : roleAllowedForAuthority b.actor b.authority = false) :
+    aiGovernanceAdmitted p = false := by
+  have hAll : allRoleBindingsAuthorized p.roleBindings = false :=
+    allRoleBindingsAuthorized_false_of_mem b p.roleBindings hIn hForb
+  have hAr05 : ar05Satisfied p = false := by
+    unfold ar05Satisfied
+    cases hasAiSelfApprovalBinding p.roleBindings
+    · rw [hAll]
+    · rfl
+  unfold aiGovernanceAdmitted
+  cases ar01Satisfied p
+  · rfl
+  · cases ar02Satisfied p
+    · rfl
+    · cases ar03Satisfied p
+      · rfl
+      · cases ar04Satisfied p
+        · rfl
+        · exact hAr05
+
+/-- Theorem 20 (Anti-Dual-Hatting SoD): A `humanApprover` holding `policyAdmin` authority OR a
+    `policyAdmin` holding `humanApprover` authority is unconditionally rejected. -/
+theorem ar05_rejects_dual_hatting_human_policy_admin
+    (p : AiGovernancePosture)
+    (hDual : InRoleBindingList ⟨.humanApprover, .policyAdmin⟩ p.roleBindings ∨
+             InRoleBindingList ⟨.policyAdmin, .humanApprover⟩ p.roleBindings) :
+    aiGovernanceAdmitted p = false := by
+  cases hDual with
+  | inl hHP => exact ar05_rejects_any_unauthorized_role_binding p ⟨.humanApprover, .policyAdmin⟩ hHP rfl
+  | inr hPH => exact ar05_rejects_any_unauthorized_role_binding p ⟨.policyAdmin, .humanApprover⟩ hPH rfl
+
+/-- Theorem 21 (Authorized-Binding Soundness): Whenever `aiGovernanceAdmitted p = true`, EVERY
+    declared role binding in `p.roleBindings` is strictly authorized (`allRoleBindingsAuthorized = true`). -/
+theorem aiGovernanceAdmitted_implies_allRoleBindingsAuthorized
+    (p : AiGovernancePosture)
+    (hAdm : aiGovernanceAdmitted p = true) :
+    allRoleBindingsAuthorized p.roleBindings = true := by
+  have h5 : ar05Satisfied p = true := by
+    unfold aiGovernanceAdmitted at hAdm
+    cases h1 : ar01Satisfied p <;> rw [h1] at hAdm
+    · cases hAdm
+    · cases h2 : ar02Satisfied p <;> rw [h2] at hAdm
+      · cases hAdm
+      · cases h3 : ar03Satisfied p <;> rw [h3] at hAdm
+        · cases hAdm
+        · cases h4 : ar04Satisfied p <;> rw [h4] at hAdm
+          · cases hAdm
+          · exact hAdm
+  unfold ar05Satisfied at h5
+  cases hSelf : hasAiSelfApprovalBinding p.roleBindings
+  · rw [hSelf] at h5
+    cases hAuth : allRoleBindingsAuthorized p.roleBindings
+    · rw [hAuth] at h5; cases h5
+    · rfl
+  · rw [hSelf] at h5; cases h5
+
+/-- Strict multi-subject AI changeset gate with hostile-path containment guard
+    (mirrors `evaluate-ai-changeset-admission` fail-closed path-canonicalization check). -/
+def evaluateAiChangesetStrict
+    (hasHostilePath : Bool)
+    (touchedGovernanceCore : Bool)
+    (affectedPostures : List AiGovernancePosture) : AiChangesetVerdict :=
+  match hasHostilePath with
+  | true => { admitted := false, requiresHumanStepUp := true }
+  | false => evaluateAiChangesetAdmission touchedGovernanceCore affectedPostures
+
+/-- Theorem 22 (Hostile-Path Fail-Closed Refusal): Any uncontained/escaping/NUL path in an AI
+    changeset unconditionally refuses admission AND forces human Step-Up approval. -/
+theorem aiChangesetStrict_hostilePath_refuses_and_forces_stepUp
+    (touchedGov : Bool) (postures : List AiGovernancePosture) :
+    (evaluateAiChangesetStrict true touchedGov postures).admitted = false ∧
+    (evaluateAiChangesetStrict true touchedGov postures).requiresHumanStepUp = true :=
+  ⟨rfl, rfl⟩
 
 end DeterministicEngineering.Core.AiGovernance

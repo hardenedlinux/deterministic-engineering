@@ -9,6 +9,7 @@
 (import
   :clan/poo/object
   (only-in :clan/poo/type validate)
+  (only-in :std/string/misc string-trim)
   (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
            Fun
            flow-arr
@@ -27,21 +28,11 @@
   compile-sysml-subject-by-key
   sysml-projected->compiled-subjects)
 
-(def (trim-s s)
-  (def n (string-length s))
-  (let loop-l ((i 0))
-    (if (and (< i n) (char-whitespace? (string-ref s i)))
-      (loop-l (+ i 1))
-      (let loop-r ((j n))
-        (if (and (> j i) (char-whitespace? (string-ref s (- j 1))))
-          (loop-r (- j 1))
-          (substring s i j))))))
-
 (def (split-csv-s s)
   (if (or (not (string? s)) (= (string-length s) 0))
     '()
     (filter (lambda (p) (> (string-length p) 0))
-            (map trim-s (string-split s #\,)))))
+            (map string-trim (string-split s #\,)))))
 
 (def (family-obj-for-id fam-id)
   (cond
@@ -141,18 +132,42 @@
      ((equal? (.get (car xs) name) name) (car xs))
      (else (loop (cdr xs))))))
 
-;; Partition subject targets into 1 or 2 arms respecting all declared SysML v2
-;; dag-edges (producer -> consumer) while guaranteeing depth <= 1 BranchContract.
+;; Partition subject targets into 1 or 2 arms respecting ALL declared SysML v2
+;; dag-edges (producer -> consumer) via topological sort, failing closed on unknown
+;; endpoints or cycles while guaranteeing depth <= 1 BranchContract.
 (def (partition-target-arms tspecs dag-edges)
   (if (pair? dag-edges)
-    (let* ((edge (car dag-edges))
-           (from-name (car edge))
-           (to-name (cadr edge))
-           (from-spec (find-target-spec tspecs from-name))
-           (to-spec (find-target-spec tspecs to-name))
-           (left-arm (if (and from-spec to-spec) (list from-spec to-spec) '()))
-           (left-names (map (lambda (ts) (.get ts name)) left-arm))
-           (right-arm (filter (lambda (ts) (not (member (.get ts name) left-names))) tspecs)))
+    (let* ((edge-names
+             (let loop ((es dag-edges) (acc '()))
+               (if (null? es)
+                 (reverse acc)
+                 (let* ((e (car es))
+                        (u (car e))
+                        (v (cadr e)))
+                   (unless (and (find-target-spec tspecs u) (find-target-spec tspecs v))
+                     (error "dag-edge references unknown target step in SysML spec" e))
+                   (let* ((acc1 (if (member u acc) acc (cons u acc)))
+                          (acc2 (if (member v acc1) acc1 (cons v acc1))))
+                     (loop (cdr es) acc2))))))
+           ;; Kahn topological sort over all edge-connected targets (preserves every edge).
+           (ordered-edge-names
+             (let loop ((rem edge-names) (done '()))
+               (if (null? rem)
+                 (reverse done)
+                 (let ((ready
+                         (filter
+                           (lambda (n)
+                             (andmap (lambda (e)
+                                       (or (not (equal? (cadr e) n))
+                                           (and (member (car e) done) #t)))
+                                     dag-edges))
+                           rem)))
+                   (unless (pair? ready)
+                     (error "cycle detected in SysML dag-edges during Fun-Flow arm compilation" rem dag-edges))
+                   (loop (filter (lambda (n) (not (member n ready))) rem)
+                         (append (reverse ready) done))))))
+           (left-arm (map (lambda (n) (find-target-spec tspecs n)) ordered-edge-names))
+           (right-arm (filter (lambda (ts) (not (member (.get ts name) ordered-edge-names))) tspecs)))
       (values left-arm right-arm))
     (if (> (length tspecs) 1)
       (values (list (car tspecs)) (cdr tspecs))

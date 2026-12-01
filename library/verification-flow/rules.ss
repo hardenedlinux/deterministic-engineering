@@ -7,6 +7,7 @@
 (import
   :clan/poo/object
   :std/list/list
+  (only-in :std/string/misc string-trim)
   "func.ss"
   "ascent-rules.ss"
   "sysml-projection.ss")
@@ -35,6 +36,7 @@
   reuse-result->plan
   governance+evidence->admission-sources
   default-method-allows-claim-rows
+  default-authorized-role-binding-rows
   subject->governance-sources
   sysml-api-json->governance-facts)
 
@@ -132,64 +134,112 @@
       reusable-steps: (if admitted? unaffected-steps '())
       requires-human-stepup?: requires-human-stepup?))
 
-(def (string-prefix? prefix s)
-  (and (string? prefix) (string? s)
-       (>= (string-length s) (string-length prefix))
-       (equal? (substring s 0 (string-length prefix)) prefix)))
+(def +fallback-governance-core-exact-paths+
+  '("docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml"
+    "packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean"
+    "packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean"
+    "packages/lean-models/lakefile.lean"
+    ".github/workflows/multi-method-verification.yml"
+    "Justfile"
+    "t/harness/offline-attestation-verifier.ts"
+    "t/support/offline-attestation-verifier.ss"
+    "t/support/verification-flow-runner.ss"))
 
-;; Pure AI Self-Modification Guard predicate: returns #t whenever a changed path
-;; touches the governance control plane, SysML v2 single source of truth, Lean
-;; meta/AI-governance cores, CI gate workflow, or offline verifiers.
-(def (governance-core-path? raw-path)
-  (def p
-    (if (and (string? raw-path) (>= (string-length raw-path) 2)
-             (equal? (substring raw-path 0 2) "./"))
-      (substring raw-path 2 (string-length raw-path))
-      raw-path))
-  (or (string-prefix? "library/verification-flow/" p)
-      (equal? p "docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml")
-      (equal? p "packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean")
-      (equal? p "packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean")
-      (equal? p ".github/workflows/multi-method-verification.yml")
-      (equal? p "t/harness/offline-attestation-verifier.ts")
-      (equal? p "t/support/offline-attestation-verifier.ss")))
+(def +fallback-governance-core-path-prefixes+
+  '("library/verification-flow/"))
+
+;; Pure AI Self-Modification Guard predicate:
+;; Uses native Gerbil stdlib path canonicalization (`canonicalize-repo-relative-path` via
+;; `:std/string/path` `path-simplify`) to defeat `..`, `././`, `//`, and `\` bypasses,
+;; and reads protected surfaces directly from SysML v2 `governance-core-guard` when supplied
+;; (zero hardcoded duplication).
+(def (governance-core-path? raw-path (guard #f))
+  (def p (canonicalize-repo-relative-path raw-path))
+  (if (not p)
+    #f
+    (let ((exact-paths
+            (if (and (object? guard) (.slot? guard 'exact-paths)
+                     (pair? (.get guard exact-paths)))
+              (.get guard exact-paths)
+              +fallback-governance-core-exact-paths+))
+          (path-prefixes
+            (if (and (object? guard) (.slot? guard 'path-prefixes)
+                     (pair? (.get guard path-prefixes)))
+              (.get guard path-prefixes)
+              +fallback-governance-core-path-prefixes+)))
+      (and (or (ormap (lambda (ep)
+                        (or (equal? p ep)
+                            (string-prefix? (string-append ep "/") p)))
+                      exact-paths)
+               (ormap (lambda (pref) (string-prefix? pref p)) path-prefixes))
+           #t))))
 
 ;; Pure Multi-Subject AI-SE Change-Set Admission Gate (10.154):
-;; Automatically slices a changed-file set across ALL SysML v2 subjects, runs
-;; `evaluate-ai-patch-admission` on every affected subject, enforces the AI
-;; Self-Modification Guard (`touched-governance-core?` -> mandatory human Step-Up),
-;; and returns an aggregated fail-closed verdict. Zero I/O.
+;; Automatically slices a changed-file set across ALL SysML v2 subjects, fails closed on
+;; any hostile/escaping/absolute/NUL path, runs `evaluate-ai-patch-admission` on every
+;; affected subject (AND any subject targeted by `extra-role-bindings` or `extra-flow-steps`),
+;; enforces the SysML-projected AI Self-Modification Guard (`touched-governance-core?` ->
+;; mandatory human Step-Up), and returns an aggregated fail-closed verdict. Zero I/O.
 (def (evaluate-ai-changeset-admission
        projected
        changed-files
        extra-role-bindings: (extra-role-bindings '())
        extra-flow-steps: (extra-flow-steps '()))
-  (def touched-gov-core? (and (ormap governance-core-path? changed-files) #t))
+  (def guard (and (object? projected) (.slot? projected 'governance-core-guard)
+                  (.get projected governance-core-guard)))
+  (def hostile-paths
+    (filter (lambda (p) (not (canonicalize-repo-relative-path p))) changed-files))
+  (def touched-gov-core?
+    (and (ormap (lambda (p) (governance-core-path? p guard)) changed-files) #t))
   (def impacts (changed-files->affected-frontier projected changed-files))
-  (def affected-impacts (filter (lambda (imp) (pair? (.get imp affected-steps))) impacts))
+  (def extra-sids
+    (append (map (lambda (r) (sym->str (car r))) extra-role-bindings)
+            (map (lambda (r) (sym->str (cadr r))) extra-flow-steps)))
+  (def known-sids (map (lambda (imp) (sym->str (.get imp identity))) impacts))
+  (def unknown-extra-sids
+    (let loop ((xs extra-sids) (acc '()))
+      (cond
+       ((null? xs) (reverse acc))
+       ((or (member (car xs) known-sids) (member (car xs) acc))
+        (loop (cdr xs) acc))
+       (else (loop (cdr xs) (cons (car xs) acc))))))
+  (def affected-impacts
+    (filter (lambda (imp)
+              (or (pair? (.get imp affected-steps))
+                  (and (member (sym->str (.get imp identity)) extra-sids) #t)))
+            impacts))
+  (def eval-subject-verdict
+    (lambda (skey sid)
+      (def sub-roles (filter (lambda (r) (equal? (car r) sid)) extra-role-bindings))
+      (def sub-steps (filter (lambda (r) (equal? (cadr r) sid)) extra-flow-steps))
+      (def v
+        (evaluate-ai-patch-admission
+          projected sid changed-files
+          extra-role-bindings: sub-roles
+          extra-flow-steps: sub-steps))
+      (.o bind-these: #f
+          subject-key: skey
+          subject-id: sid
+          admitted?: (.get v admitted?)
+          ar-findings: (.get v ar-findings)
+          affected-steps: (.get v affected-steps)
+          reusable-steps: (.get v reusable-steps)
+          requires-human-stepup?: (.get v requires-human-stepup?))))
   (def subject-verdicts
-    (map (lambda (imp)
-           (def sid (sym->str (.get imp identity)))
-           (def skey (sym->str (.get imp subject-key)))
-           (def sub-roles (filter (lambda (r) (equal? (car r) sid)) extra-role-bindings))
-           (def sub-steps (filter (lambda (r) (equal? (cadr r) sid)) extra-flow-steps))
-           (def v
-             (evaluate-ai-patch-admission
-               projected sid changed-files
-               extra-role-bindings: sub-roles
-               extra-flow-steps: sub-steps))
-           (.o bind-these: #f
-               subject-key: skey
-               subject-id: sid
-               admitted?: (.get v admitted?)
-               ar-findings: (.get v ar-findings)
-               affected-steps: (.get v affected-steps)
-               reusable-steps: (.get v reusable-steps)
-               requires-human-stepup?: (.get v requires-human-stepup?)))
-         affected-impacts))
-  (def all-admitted? (andmap (lambda (sv) (.get sv admitted?)) subject-verdicts))
+    (append
+      (map (lambda (imp)
+             (eval-subject-verdict
+               (sym->str (.get imp subject-key))
+               (sym->str (.get imp identity))))
+           affected-impacts)
+      (map (lambda (sid) (eval-subject-verdict sid sid))
+           unknown-extra-sids)))
+  (def all-admitted?
+    (and (null? hostile-paths)
+         (andmap (lambda (sv) (.get sv admitted?)) subject-verdicts)))
   (def any-stepup?
-    (or touched-gov-core?
+    (or (pair? hostile-paths)
+        touched-gov-core?
         (not all-admitted?)
         (and (ormap (lambda (sv) (.get sv requires-human-stepup?)) subject-verdicts) #t)))
   (def total-affected
@@ -200,6 +250,7 @@
       0))
   (.o bind-these: #f
       admitted?: all-admitted?
+      hostile-paths: hostile-paths
       touched-governance-core?: touched-gov-core?
       requires-human-stepup?: any-stepup?
       changed-files: changed-files
@@ -220,20 +271,10 @@
     "engineering")
    (else "other")))
 
-(def (trim-ws-str s)
-  (def len (string-length s))
-  (let loop-l ((i 0))
-    (if (and (< i len) (char-whitespace? (string-ref s i)))
-      (loop-l (+ i 1))
-      (let loop-r ((j len))
-        (if (and (> j i) (char-whitespace? (string-ref s (- j 1))))
-          (loop-r (- j 1))
-          (substring s i j))))))
-
 (def (csv-item-count raw)
   (if (and (string? raw) (> (string-length raw) 0))
     (length (filter (lambda (x) (> (string-length x) 0))
-                    (map trim-ws-str
+                    (map string-trim
                          (string-split raw #\,))))
     0))
 
