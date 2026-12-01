@@ -61,6 +61,12 @@
   (.o bind-these: #f
       rows-of: (lambda (name) (copy-dag-fact (native-rows name)))))
 
+(def +default-authorized-role-binding-rows+
+  '(("human-approver" "human-approver")
+    ("policy-admin" "policy-admin")
+    ("ci-runner" "verify-only")
+    ("ai-agent" "propose-only")))
+
 (def +default-method-allows-claim-rows+
   '(("de-quint" "bounded-interleaving")
     ("de-quint" "fault-race")
@@ -489,6 +495,8 @@
       "ai security governance"
       (list
         (cons 'subject_factor factor-rows)
+        (cons 'method_allows_claim +default-method-allows-claim-rows+)
+        (cons 'authorized_role_binding +default-authorized-role-binding-rows+)
         (cons 'flow_step flow-step-rows)
         (cons 'step_countermodel step-countermodel-rows)
         (cons 'declared_ai_control ai-control-rows)
