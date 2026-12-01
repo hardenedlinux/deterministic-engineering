@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: 10.220 Stage B Closure: Scheme-First Hooks, RunReproWitness RPC & Live MyGo Human Witness Disposition
+#+PROPERTY: JD_ID 10.220
+
+* Overview
+
+Following Stage A ([[file:10.219-scheme-first-g2-architecture-correction-and-isolated-repro-sandbox.org][10.219]], =lambda-aitia@a718e49=), Stage B wires the
+Scheme-first G2 architecture, isolated worktree repro sandbox RPCs, and live
+human disposition write-back across both =tao3k/marlin-agent-core=
+(=f47f20b9=) and =tao3k/marlin-mygo= (=ec9a749=):
+
+1. **Scheme-First G2 Pre-Commit Hooks in Both Repos**:
+   - Upgraded =devenv.nix= (=agent-defense-g2=) in both =marlin-agent-core=
+     and =marlin-mygo= to run native Gerbil Scheme G2
+     (=aitia sidecar audit-diff --repo . --staged --format agent-feedback=,
+     zero TS/Bun) whenever =~/.local/bin/aitia= (or =$AITIA_BIN=) is
+     installed, falling back to the external TS shim only when =aitia= is
+     absent.
+2. **Marlin Agent Core Stage B (=marlin-agent-core@f47f20b9=)**:
+   - Extended Scheme SSOT =AitiaReviewToolDeclaration= (=objects.ss= /
+     =tooling-test.ss=) to **11/11 parameters** with =repro_witness_specs=.
+   - Added fail-closed =run_repro_witness= (enforcing =actionAuthorized=false=
+     AND =machineExecuted=true=) and =reproWitnessSpecs= forwarding in both
+     =marlin-agent-tooling/src/aitia_review_tool.rs= and
+     =marlin-agent-gitops/src/magit/aitia_client.rs=.
+   - Added =WorkspaceMagitBridge::with_open_edb_summary_provider= in
+     =marlin-agent-app-server/src/mygo_host/magit_bridge/bridge.rs= so
+     =magit.aitia.review= auto-attaches live ASP Open EDB signals.
+   - Added live cross-process E2E
+     =live_cross_process_aitia_grpc_run_repro_witness_and_step_review_sandbox_specs=
+     exercising real =RunReproWitness= AND single-turn =StepReview= with live
+     =quint --out-itf= + isolated Git worktree sandbox + native Gerbil Scheme
+     G2 (=g2AuditorEngine == "scheme-native-aitia-g2"=).
+3. **Marlin MyGo Stage B (=marlin-mygo@ec9a749=)**:
+   - Added =ProjectionController.SetFormalReview= (preserves live GraphNodes,
+     DiffFiles, and Processes when Formal Review updates).
+   - Added =RefreshProjectionAitiaReview= and =RecordHumanWitnessDisposition=
+     in =control/grpcwire/aitia_review_adapter.go= (dispatching sanitized
+     =magit.audit.record <witnessID>|human|<verdict>|<rationale>= over
+     =UiWorkbenchService.DispatchUiEvent=, rejecting =|= injection fail-closed).
+   - Wired =app.Projection.OnHumanDisposition= and startup
+     =RefreshProjectionAitiaReview= into =cmd/marlin-app/sidecar.go=.
+
+* Verification Results
+
+- =marlin-agent-core@f47f20b9= (=origin/sync/agentic-ai-lab-rust=):
+  - =rustfmt --edition 2024 --check=: =MARLIN_RUSTFMT_CHECK_OK=;
+    G2 audit: =Summary: audited=4 findings=0=;
+    =nixfmt= pre-commit: =Passed=.
+  - Scheme 11-parameter contract: =(TOOLING-11-PARAMS-OK aitia_review_step 11)=.
+  - =cargo test -p marlin-agent-tooling --test aitia_review_tool_test=:
+    **8 passed; 0 failed** (6.89s).
+  - =cargo test -p marlin-agent-gitops --lib aitia_client=:
+    **1 passed; 0 failed** (0.00s).
+  - =cargo test -p marlin-agent-app-server --features ui-grpc --test unit_test magit_bridge=:
+    **4 passed; 0 failed** (6.11s).
+- =marlin-mygo@ec9a749= (=origin/feat/marlin-mygo-frontend-engine=):
+  - =gofmt -l=: =MYGO_GOFMT_OK=;
+    G2 audit: =Summary: audited=3 findings=0=;
+    =nixfmt= pre-commit: =Passed=.
+  - =go test -v ./control/grpcwire -run "TestProjectAitiaReviewRecords|TestRefreshProjectionAitiaReview"=:
+    **2/2 PASS** (0.861s).
+  - =go test -v ./runtime/mygoshell -run TestProjectionInspector=:
+    **2/2 PASS** (1.164s).
+  - =go build ./cmd/marlin-app=: =MYGO_APP_BUILD_OK=.
