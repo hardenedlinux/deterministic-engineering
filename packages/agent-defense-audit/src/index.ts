@@ -18,3 +18,5 @@ export * from './multi-lang-auditor.ts';
 export * from './remediation-catalog.ts';
 export * from './governance-harness.ts';
 export * from './leanpoo-fleet-audit.ts';
+export * from './epistemic-answer-calibration.ts';
+export * from './oracle-integrity-auditor.ts';

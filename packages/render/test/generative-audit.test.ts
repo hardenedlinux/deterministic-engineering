@@ -535,5 +535,49 @@ describe('P2 Semantic Fidelity Audit, Comparison Sheet & Two-Layer Dispatch', ()
     expect(liveBft!.declaredPresetId).toBe('iclr-framework');
     expect(liveBft!.status).toBe('present');
     expect(liveBft!.artifacts[0]!.present).toBe(true);
+
+    // Strict ScopeImageProfile enforcement flags images without valid figure.profile.json as 'unprofiled-image'
+    const strictReport = evaluateGalleryCoverage(
+      [
+        {
+          identity: 'engineering.defense.unprofiled-case',
+          scopeKind: 'case',
+          subjectPath: 'engineering/defense/unprofiled-case',
+          galleryProfile: {
+            id: 'iclr-framework',
+            label: 'ICLR Framework',
+            venues: ['iclr'],
+            patterns: ['framework'],
+          },
+          targetImage: 'figure.png',
+        },
+        {
+          identity: 'engineering.defense.profiled-case',
+          scopeKind: 'case',
+          subjectPath: 'engineering/defense/profiled-case',
+          galleryProfile: {
+            id: 'iclr-framework',
+            label: 'ICLR Framework',
+            venues: ['iclr'],
+            patterns: ['framework'],
+          },
+          targetImage: 'figure.png',
+          scopeImageProfileBound: true,
+        },
+      ],
+      {
+        requireImageProfile: true,
+        imageExists: () => true,
+        profileExists: subjectPath => subjectPath.endsWith('/profiled-case'),
+      },
+    );
+    expect(strictReport.present).toBe(1);
+    expect(strictReport.unprofiledImage).toBe(1);
+    const unprofiled = strictReport.obligations.find(o => o.identity.includes('unprofiled-case'))!;
+    expect(unprofiled.status).toBe('unprofiled-image');
+    expect(unprofiled.artifacts[0]!.profileFile).toBe('figure.profile.json');
+    expect(unprofiled.artifacts[0]!.profileValid).toBe(false);
+    expect(unprofiled.progressivePrompt).toContain('figure.profile.json');
+    expect(unprofiled.progressivePrompt).toContain('interface.ss Scope');
   });
 });

@@ -31,6 +31,18 @@ export const COLOR_MOODS = [
   'blueprint-technical',
   'high-contrast-vivid',
 ] as const;
+export const LAYOUT_ARCHETYPES = [
+  'phase-plane-and-circuit',
+  'payoff-threshold-curve',
+  'protocol-swimlane',
+  'isometric-taint-stack',
+  'state-transition-lattice',
+  'contrast-matrix',
+  'multi-panel-paper',
+] as const;
+export const EXPLANATION_DEPTHS = ['overview', 'mechanism-principle', 'formal-proof'] as const;
+export const RENDER_SCOPE_KINDS = ['project', 'module', 'directory', 'subdomain', 'case'] as const;
+export type RenderScopeKind = (typeof RENDER_SCOPE_KINDS)[number];
 
 const nonempty = v.pipe(
   v.string(),
@@ -45,8 +57,8 @@ const uniqueNonemptyList = v.pipe(
 );
 
 /**
- * Configurable visual expressiveness controls to relieve text pressure and produce
- * vivid, top-conference-grade illustrated mechanism diagrams instead of dry text boxes.
+ * Configurable visual expressiveness & mechanism-principle controls.
+ * Prevents template collapse by binding explicit layoutArchetype and domain mechanismPrimitives.
  */
 export const VisualOptionsSchema = v.pipe(
   v.strictObject({
@@ -54,7 +66,10 @@ export const VisualOptionsSchema = v.pipe(
     textDensity: v.optional(v.picklist(TEXT_DENSITIES)),
     metaphorMode: v.optional(v.picklist(METAPHOR_MODES)),
     colorMood: v.optional(v.picklist(COLOR_MOODS)),
+    layoutArchetype: v.optional(v.picklist(LAYOUT_ARCHETYPES)),
+    explanationDepth: v.optional(v.picklist(EXPLANATION_DEPTHS)),
     maxWordsPerLabel: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(16))),
+    mechanismPrimitives: v.optional(uniqueNonemptyList),
     vividMotifs: v.optional(uniqueNonemptyList),
   }),
   v.readonly(),
@@ -133,6 +148,8 @@ export type VisualStyle = (typeof VISUAL_STYLES)[number];
 export type TextDensity = (typeof TEXT_DENSITIES)[number];
 export type MetaphorMode = (typeof METAPHOR_MODES)[number];
 export type ColorMood = (typeof COLOR_MOODS)[number];
+export type LayoutArchetype = (typeof LAYOUT_ARCHETYPES)[number];
+export type ExplanationDepth = (typeof EXPLANATION_DEPTHS)[number];
 export type VisualOptions = v.InferOutput<typeof VisualOptionsSchema>;
 export type StyleGrammarInput = v.InferOutput<typeof StyleGrammarInputSchema>;
 export type GeneratorIdentity = v.InferOutput<typeof GeneratorIdentitySchema>;

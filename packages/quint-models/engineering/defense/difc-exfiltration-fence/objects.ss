@@ -23,9 +23,13 @@
   papers:
   '(("A. C. Myers & B. Liskov (ACM SOSP 1997) / N. Zeldovich et al. (OSDI 2006)"
      "Decentralized Information Flow Control (DIFC) & HiStar explicit declassification capabilities.")
-    ("E. Debenedetti et al. (Google DeepMind 2025)"
+    ("E. Debenedetti et al. (Google DeepMind, IEEE SaTML 2025)"
      "Defeating Prompt Injections by Design (CaMeL): separating control flow from untrusted data flow.")
-    ("Deterministic Engineering (10.156 / 10.164)"
+    ("M. Costa et al. (Microsoft Research, 2025)"
+     "FIDES: Flow Integrity Deterministic Enforcement System — confidentiality & integrity taint labels for LLM agents.")
+    ("T. Shi, D. Song et al. (UC Berkeley, 2025)"
+     "Progent: Programmable Privilege Control for LLM Agents with monotonic confinement.")
+    ("Deterministic Engineering (10.156 / 10.164 / 40.07)"
      "Immutable M1 dual-lattice taint envelopes paired with non-serializable M3 declassification capabilities."))
   quint-module: "difc_exfiltration_fence"
   quint-file: "DifcExfiltrationFence.qnt"
@@ -41,4 +45,31 @@
     (DE-DIFC-COUNTER profile)
     (DE-DIFC-COUNTER method))
   invariant: "No secret-tainted payload flows to a public sink (exfiltrationViolations == 0), no untrusted external input hijacks tool control flow (controlHijackViolations == 0), and no declassification bypasses explicit M3 capability or deterministic redaction sanitization (unauthorizedDeclassViolations == 0)."
-  limits: "Finite single-value confidentiality/integrity lattice and declassification abstraction; does not model timing/length covert channels, steganographic encoding inside allowed public fields, or hardware side channels.")
+  limits: "Finite single-value confidentiality/integrity lattice and declassification abstraction; does not model timing/length covert channels, steganographic encoding inside allowed public fields, or hardware side channels."
+  gallery-profile:
+  (.o scope-kind: 'case
+      subject-path: "packages/quint-models/engineering/defense/difc-exfiltration-fence"
+      preset-id: "cvpr-pipeline"
+      venues: '(iclr neurips cvpr)
+      patterns: '(architecture pipeline framework)
+      license-filter: 'all
+      runtime-mode: 'ar-native
+      target-image: "figure.png"
+      artifacts:
+      (list
+        (.o id: "difc-camel-fence"
+            render-kind: "isometric-information-flow-fence"
+            title: "DIFC & CaMeL Dual-Lattice Taint Fence for Tool-Calling Agents"
+            purpose: "Illustrate separated trusted control plane vs untrusted data plane, secret-to-public exfiltration wall, and dual-key M3 declassification + sanitizer airlock."
+            target-image: "figure.png"))
+      visual:
+      (.o style: 'isometric-3d
+          text-density: 'minimal
+          metaphor-mode: 'symbolic-icons
+          color-mood: 'vibrant-editorial
+          max-words-per-label: 4
+          vivid-motifs:
+          '("Two separated isometric glass planes: upper Trusted Control Plane (blue) vs lower Untrusted Data Plane (amber/red poisoned email/web input) with hard impenetrable barrier stopping control hijack"
+            "Glowing crimson Secret Vault tokens blocked by a tall golden No-Write-Down Exfiltration Fence from reaching Public Sink"
+            "Clean dual-key Airlock Chamber requiring BOTH golden M3 Capability Key AND Redaction Sanitizer filter before turning a secret packet into a clean green Public Packet"))
+      prompt-hint: "Vivid 2.5D isometric illustration of CaMeL/FIDES/DIFC dual-lattice taint confinement and audited airlock declassification."))

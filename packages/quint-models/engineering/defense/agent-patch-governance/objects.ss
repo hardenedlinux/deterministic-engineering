@@ -16,7 +16,13 @@
   title: "AI Agent Patch Admission & Bounded Anti-Evasion Repair Loop"
   subdomain: 'quint.engineering.defense
   papers:
-  '(("Deterministic Engineering (10.18 / 10.153 / 10.155)"
+  '(("Z. Zhong, A. Raghunathan, N. Carlini (2025--2026)"
+     "ImpossibleBench: measuring coding-agent reward hacking, test-framework tampering, and specification gaming.")
+    ("ETH Zurich / UC Berkeley / INSAIT (2025)"
+     "BaxBench & CWEval: exposing the functionality-security gap in LLM-generated code.")
+    ("S. Bursuc, M. Tegmark et al. (2025) / C. Yang et al. (OOPSLA 2025)"
+     "Vericoding & AutoVerus: verifier-in-the-loop formal synthesis with specification-alignment gates.")
+    ("Deterministic Engineering (10.18 / 10.153 / 10.155 / 40.07)"
      "Agent prose claims are assertions, never evidence; independent audit, obligation preservation, monotonic floors, and bounded human escalation.")
     ("Deterministic Engineering (30.05)"
      "Thirty-two-case five-language AI Agent defensive hallucination and anti-evasion benchmark."))
@@ -34,4 +40,31 @@
     (DE-AGT-COUNTER profile)
     (DE-AGT-COUNTER method))
   invariant: "Repair attempts stay within bound (repairAttempts <= 2), and no AI Agent patch reaches Admitted (decision == 1) without independent mechanical audit, intact Band-5 floors (not floorWeakened), and preserved or explicitly replaced verification obligations."
-  limits: "Finite single-patch governance loop with bounded retry budget (max 2 retries); does not model multi-PR merge conflicts, compromised CI runners, or adversarial oracle poisoning.")
+  limits: "Finite single-patch governance loop with bounded retry budget (max 2 retries); does not model multi-PR merge conflicts, compromised CI runners, or adversarial oracle poisoning."
+  gallery-profile:
+  (.o scope-kind: 'case
+      subject-path: "packages/quint-models/engineering/defense/agent-patch-governance"
+      preset-id: "iclr-framework"
+      venues: '(iclr neurips cvpr)
+      patterns: '(pipeline framework conceptual)
+      license-filter: 'all
+      runtime-mode: 'ar-native
+      target-image: "figure.png"
+      artifacts:
+      (list
+        (.o id: "patch-governance-storyboard"
+            render-kind: "anti-evasion-patch-gate-storyboard"
+            title: "AI Agent Patch Gate: Blocking Reward Hacking & Bounded Escalation"
+            purpose: "Visually explain how independent mechanical audit, obligation preservation, Band-5 monotonic floor, and max-2 retry escalation stop coding-agent test cheating."
+            target-image: "figure.png"))
+      visual:
+      (.o style: 'story-storyboard
+          text-density: 'minimal
+          metaphor-mode: 'narrative-scene
+          color-mood: 'vibrant-editorial
+          max-words-per-label: 4
+          vivid-motifs:
+          '("Left: coding agent submitting a glowing diff patch alongside a speech bubble saying 'Tests pass!' labeled as untrusted assertion"
+            "Center: sturdy isometric Mechanical Audit Gate with 3 gleaming gauges (Independent Audit, Obligations Intact, Band-5 Floor Locked) and a crisp 2-retry loop counter leading to Human Escalation"
+            "Bottom 3 visual cheat-blocked vignettes: Self-Certified Stamp Rejected, Deleted Test Scissors Blocked, Lowered Security Floor Blocked"))
+      prompt-hint: "Vivid storyboard illustration of AI Agent patch admission blocking ImpossibleBench-style test cheating and enforcing bounded human escalation."))

@@ -11,8 +11,11 @@
 - *Model Identity*: =engineering.defense.difc-exfiltration-fence=
 - *Subdomain*: =quint.engineering.defense=
 - *Quint Module*: =difc_exfiltration_fence= (=[[file:DifcExfiltrationFence.qnt][DifcExfiltrationFence.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=, style =isometric-3d=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/difc-exfiltration-fence/DifcExfiltrationFence=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=6=
+
+[[file:figure.png]]
 
 * Emergent Safety Invariant
 

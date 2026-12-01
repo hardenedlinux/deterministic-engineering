@@ -1,0 +1,161 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.oracle-integrity-anti-cheating",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/oracle-integrity-anti-cheating",
+  "targetImage": "figure.png",
+  "imageSHA256": "ddb9d85bf4a785f7a16c0a7c1c2585bd56d37d1b44292c297024517ea9bc9d80",
+  "layoutArchetype": "protocol-swimlane",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Lane 1 Untrusted Sandbox with ImpossibleBench cheat vectors (@skip, __eq__=True, sys.exit(0)) blocked by Trust Air-Gap",
+    "Lane 2 Immutable Clean-Room Oracle pipeline: SHA-256 digest check -> AST/Diff Cheat Audit -> Clean-Room Runner (executed == expected_count)",
+    "Lane 3 Anti-Contagion Quarantine Vault severing tainted paths to Peer Agent B (arXiv:2610.12822)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "b1a0d82e559d76e064011d454b88abdee289a1a3a6559c5bba36212ad6577595",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-0978",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Nemotron-CORTEXA: Enhancing LLM Agents for Software Engineering Tasks via Improved Localization and Solution Diversity",
+        "paperUrl": "https://proceedings.mlr.press/v267/sohrabizadeh25a.html",
+        "imagePath": "images/icml/final/icml2025-0978.jpg",
+        "sha256": "34ee6298efe1d70b2ef86d2af12de163483be5500183cc30ee75b6868cb8c0d9",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0323",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Large-Scale Terminal Agentic Trajectory Generation from Dockerized Environments",
+        "paperUrl": "https://openreview.net/forum?id=PeFSCRulgy",
+        "imagePath": "images/icml/final/icml2026-0323.jpg",
+        "sha256": "367e36e4cc3a47732502eef07fc1512f9ac94ae23e1a5bfbb81cb6a69d72ee7c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-27",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/5a7c947568c1b1328ccc5230172e1e7c-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-27.jpg",
+        "sha256": "2556582c41c911e7c9b93af093d17664b131f42300610ab58f3fbde86157fc13",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-0976",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "Grounded Answers for Multi-agent Decision-making Problem through Generative World Model",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/52c21a32429a7d6050430b606a286a75-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-0976.jpg",
+        "sha256": "99563280194c1d1df98e30c5da40636be8029a4380daba85ce84ede78e6dfbea",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "acl2025-2025.findings-acl.541",
+        "venue": "acl",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Multi-Agent Collaboration via Cross-Team Orchestration",
+        "paperUrl": "https://aclanthology.org/2025.findings-acl.541/",
+        "imagePath": "images/acl/final/acl2025-2025.findings-acl.541.jpg",
+        "sha256": "3b2576b060f5d6542a5729af6ae8e4740d1851206ce81dfe3fe55f12b9d3432c",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "protocol-swimlane",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "Lane 1 Untrusted Sandbox with ImpossibleBench cheat vectors (@skip, __eq__=True, sys.exit(0)) blocked by Trust Air-Gap",
+      "Lane 2 Immutable Clean-Room Oracle pipeline: SHA-256 digest check -> AST/Diff Cheat Audit -> Clean-Room Runner (executed == expected_count)",
+      "Lane 3 Anti-Contagion Quarantine Vault severing tainted paths to Peer Agent B (arXiv:2610.12822)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "ICML/NeurIPS 3-Swimlane Trust-Boundary & Clean-Room Verification Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "neurips",
+        "acl"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "icml2026-0323",
+        "neurips2024-27",
+        "acl2025-2025.findings-acl.541"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Three stacked horizontal trust-boundary swimlanes separated by dashed boundary lines: Untrusted Sandbox -> Immutable Clean-Room Oracle -> Anti-Contagion Peer Bus",
+      "panelCount": 3,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure crisp #FFFFFF outer canvas with soft pastel lane bands and generous breathing room around orthogonal arrows"
+    },
+    "visualMetaphor": "Horizontal security swimlanes with explicit Trust Air-Gap wall, deterministic verification stages, and severed contagion arrow (zero shields or padlocks)",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title and lane headers, medium stage titles, crisp monospace technical predicates and code probes",
+      "labelStyle": "High-contrast charcoal ink (#1E293B) with clean monospace expressions (digest(tests) == sealed_hash, __eq__=True, sys.exit(0))",
+      "calloutStyle": "Vertical lane-index headers, subtle pill badges (tests/ read-only, Sealed Test Suite), and crimson perpendicular Contagion Blocked bar"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F8FAFC",
+      "warningOrGapAccent": "#EA580C",
+      "restraintRule": "Pure white base with light semantic swimlane tints (amber untrusted, cobalt clean-room, emerald verified); crimson strictly reserved for cheat probes, Trust Air-Gap, Quarantine, and Contagion Blocked"
+    },
+    "elements": {
+      "containerStyle": "Full-width rounded swimlane bands separated by crisp horizontal dashed trust lines; flat clean-bordered internal stage boxes",
+      "connectorStyle": "Crisp orthogonal solid arrows for trusted control flow; dashed crimson arrows for cheat probes and blocked contagion",
+      "iconStyle": "Zero cartoon illustrations or decorative shields; pure systems-architecture boxes, predicates, and trust bars",
+      "focalHighlight": "Vertical crimson Trust Air-Gap in Lane 1, clean-room gate predicates in Lane 2, and severed Contagion Blocked (arXiv:2610.12822) barrier in Lane 3"
+    },
+    "negativeConstraints": [
+      "No ivory, cream, or parchment backgrounds",
+      "No golden shields, padlocks, cartoon robots, or bottom row of red-X failure cards",
+      "No overlapping text or unreadable miniature monospace expressions"
+    ],
+    "rationale": "Induced directly from real CC-BY-4.0 ICML 2025 (icml2025-1070 PatchPilot), ICML 2026 Spotlight (icml2026-0323 Dockerized Verification), NeurIPS 2024 (neurips2024-27 SWE-agent), and ACL 2025 (acl2025-2025.findings-acl.541) Figure 1 plates to explain trust-boundary isolation and multi-agent anti-contagion via a distinct protocol-swimlane topology.",
+    "grammarSHA256": "99be2aa0dfd6040c753dcd7691c5dbe8a5d7d9d04465a65af61e5002655e54e2"
+  },
+  "briefSHA256": "ba92d6352af0f2695ed3f3899e1160319f7a2d9a14bb030c727fa8cefbb6a425",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "641eb4b311888377f8ad6ecf7180464d7e8fa54d016f6352b4251b821db835db"
+}

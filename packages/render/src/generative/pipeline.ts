@@ -300,10 +300,30 @@ function renderVisualDirectiveLines(visual: VisualOptions): string[] {
   if (visual.textDensity) lines.push(`- Text Pressure Control (${visual.textDensity}): ${densityDesc[visual.textDensity]}`);
   if (visual.metaphorMode) lines.push(`- Mechanism Storytelling (${visual.metaphorMode}): ${metaphorDesc[visual.metaphorMode]}`);
   if (visual.colorMood) lines.push(`- Color Mood (${visual.colorMood}): ${moodDesc[visual.colorMood]}`);
+  if (visual.layoutArchetype) {
+    lines.push(
+      `- Mandatory Layout Archetype (${visual.layoutArchetype}): Follow this exact structural topology derived from the Gallery references — NEVER collapse into a generic left-to-right shield + bottom cards template.`,
+    );
+  }
+  if (visual.explanationDepth) {
+    const depthText =
+      visual.explanationDepth === 'mechanism-principle'
+        ? 'MECHANISM-PRINCIPLE DEPTH: Visually depict HOW the mathematical/protocol solution works (decision curves, 2D uncertainty planes, interception circuits, state-transition boundaries) rather than decorative metaphors.'
+        : visual.explanationDepth === 'formal-proof'
+          ? 'FORMAL-PROOF DEPTH: Show exact invariant boundaries, counterexample paths, and witness transitions visually.'
+          : 'OVERVIEW DEPTH: High-level component boundaries and reading hierarchy.';
+    lines.push(`- Explanation Depth (${visual.explanationDepth}): ${depthText}`);
+  }
   if (visual.maxWordsPerLabel) {
     lines.push(
       `- Hard Label Budget: Keep visual callouts and non-identifier labels concise (target <= ${visual.maxWordsPerLabel} words per label) to eliminate clutter and text fatigue.`,
     );
+  }
+  if (visual.mechanismPrimitives?.length) {
+    lines.push('- Required Mechanism-Principle Visual Primitives (draw the actual working structures):');
+    for (const prim of visual.mechanismPrimitives) {
+      lines.push(`  * ${prim}`);
+    }
   }
   if (visual.vividMotifs?.length) {
     lines.push('- Concrete Vivid Visual Motifs (draw these visually rather than describing them in sentences):');

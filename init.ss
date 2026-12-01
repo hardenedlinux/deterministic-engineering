@@ -69,6 +69,8 @@
     :profiles (assurance.bounded-proof bound.standard governance.mandatory-countermodels)
     :test-dir "./t"
   (epistemic-state-lattice profiles: (bound.extended-counterexample))
+  (epistemic-answer-calibration profiles: (bound.extended-counterexample))
+  (oracle-integrity-anti-cheating profiles: (bound.extended-counterexample))
   (bounded-negative-revalidation profiles: (bound.compact))
   (unknown-effect-retry profiles: (bound.compact))
   (policy-admission-sufficiency profiles: (bound.compact))

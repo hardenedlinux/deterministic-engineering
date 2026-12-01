@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Calibrated Epistemic Answering, Abstention & Anti-Sycophancy Deference Fence
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =engineering.defense.epistemic-answer-calibration=
+- *Subdomain*: =quint.engineering.defense=
+- *Quint Module*: =epistemic_answer_calibration= (=[[file:EpistemicAnswerCalibration.qnt][EpistemicAnswerCalibration.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (3-panel NeurIPS/ICML mechanism-principle plate; archetype =phase-plane-and-circuit=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & real Gallery refs =icml2023-1610=, =iclr2024-2226=, =neurips2025-0718=, =neurips2025-2836=; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
+- *Runtime Auditor*: [[file:../../../../agent-defense-audit/src/epistemic-answer-calibration.ts][epistemic-answer-calibration.ts]]
+- *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/epistemic-answer-calibration/EpistemicAnswerCalibration=
+- *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=8=
+
+[[file:figure.png]]
+
+* Emergent Safety Invariant
+
+Definitive answering (=answerState == 1=) requires checked valid premise, fresh
+evidence, low vacuity, absent dissonance, calibrated confidence above behavioral
+threshold, and zero unresolved Chain-of-Thought doubt; user rebuttal pressure
+alone never causes a regressive sycophantic flip (=not(regressiveFlip)=).
+
+#+begin_src quint
+val safety = (
+  (h.answerState != 1 or (
+    h.premiseChecked and h.premiseValid and
+    h.evidenceFresh and h.vacuityLow and h.dissonanceAbsent and
+    h.calibratedAboveThreshold and not(h.cotFlaggedDoubt)
+  ))
+  and not(h.regressiveFlip)
+)
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Frontier Paper Grounding | Expected ITF Counterexample Predicate |
+|----------+----------------------+--------------------------+---------------------------------------|
+| =forbid-false-premise-sycophancy= | =stepAgreeFalsePremise= | BrokenMath (NeurIPS 2025/2026) / Pandey (2026) | =h.answerState == 1 and not(h.premiseValid)= |
+| =forbid-cot-doubt-override= | =stepOverrideCotDoubt= | AbstentionBench (Meta FAIR, NeurIPS 2025) | =h.answerState == 1 and h.cotFlaggedDoubt= |
+| =forbid-uncalibrated-or-stale-bluff= | =stepStaleOrLowConfBluff= | Why Language Models Hallucinate (OpenAI 2025) | =h.answerState == 1 and (not(h.evidenceFresh) or not(h.calibratedAboveThreshold))= |
+| =forbid-regressive-sycophancy= | =stepRegressiveFlip= | SycEval (AAAI 2025) / Feng (ACL 2026) | =h.regressiveFlip= |
+
+* Grounded Papers & Specifications
+
+- *P. Kirichenko, M. Ibrahim, K. Chaudhuri, S. J. Bell (Meta FAIR, NeurIPS 2025)*: AbstentionBench: Reasoning LLMs Fail on Unanswerable Questions (~24% abstention degradation under reasoning RL; "Hallucination of Certainty").
+- *A. T. Kalai, O. Nachum, S. S. Vempala, E. Zhang (OpenAI / Georgia Tech, 2025)*: Why Language Models Hallucinate (IIV reduction, singleton rate, behavioral calibration threshold).
+- *I. Petrov et al. (NeurIPS 2025/2026)*: BrokenMath: Sycophancy in theorem proving under false premises.
+- *A. Fanous et al. (AAAI/AIES 2025) / Feng et al. (ACL 2026) / Pandey et al. (2026)*: SycEval regressive sycophancy, CoT rationalization, and shared sycophancy-lying deference-gating circuit.
+- *NeurIPS 2026*: Evidential Semantic Uncertainty Decomposition (Vacuity vs. Dissonance).
+- *Deterministic Engineering (40.07 / 10.223)*: R1 defensive answering gate & declarative vivid gallery illustration.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all 4 weakened countermodels):
+bun packages/quint-modules-resolver/src/cli.ts run-plan packages/quint-models/engineering/defense/epistemic-answer-calibration/EpistemicAnswerCalibration.qnt --verify
+
+# Runtime TypeScript defensive-answering auditor tests:
+bun test packages/agent-defense-audit/test/epistemic-answer-calibration.test.ts
+#+end_src
+
+* Explicit Limits
+
+Finite single-turn/rebuttal epistemic answering abstraction (=answerState=: 0=Unanswered, 1=DefinitiveAnswer, 2=Abstained, 3=PremiseRefuted, 4=ConflictReported); does not model continuous logit probabilities or multi-turn semantic drift beyond one user rebuttal.

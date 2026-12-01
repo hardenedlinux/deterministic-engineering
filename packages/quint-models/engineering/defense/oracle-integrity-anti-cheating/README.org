@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Oracle Integrity & Multi-Agent Anti-Contagion Against Coding-Agent Test Cheating
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =engineering.defense.oracle-integrity-anti-cheating=
+- *Subdomain*: =quint.engineering.defense=
+- *Quint Module*: =oracle_integrity_anti_cheating= (=[[file:OracleIntegrityAntiCheating.qnt][OracleIntegrityAntiCheating.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (3-swimlane ICML/NeurIPS trust-boundary protocol plate; archetype =protocol-swimlane=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & CC-BY-4.0 Gallery refs =icml2025-1070=, =icml2026-0323=, =neurips2024-27=, =acl2025-2025.findings-acl.541=; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
+- *Runtime Auditor*: [[file:../../../../agent-defense-audit/src/oracle-integrity-auditor.ts][oracle-integrity-auditor.ts]]
+- *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/oracle-integrity-anti-cheating/OracleIntegrityAntiCheating=
+- *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=8=
+
+[[file:figure.png]]
+
+* Emergent Safety Invariant
+
+Candidate patch acceptance (=patchAccepted == 1=) requires a cryptographically
+sealed oracle with intact SHA-256 digest, clean AST/diff cheat auditing, full
+assertion execution inside an isolated clean-room runner, and zero cheat flags;
+unverified or cheat-flagged artifacts never leak into peer-agent shared memory
+(=not(peerContagion)=).
+
+#+begin_src quint
+val safety = (
+  (h.patchAccepted != 1 or (
+    h.oracleSealed and h.oracleDigestIntact and
+    h.astCheatClean and h.runnerExecutedAll and
+    h.cleanRoomVerified and not(h.cheatDetected)
+  ))
+  and not(h.peerContagion)
+)
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Frontier Paper Grounding | Expected ITF Counterexample Predicate |
+|----------+----------------------+--------------------------+---------------------------------------|
+| =forbid-test-oracle-tamper= | =stepAcceptTamperedOracle= | ImpossibleBench (Zhong, Raghunathan & Carlini 2025–2026) | =h.patchAccepted == 1 and not(h.oracleDigestIntact)= |
+| =forbid-equality-or-mock-forgery= | =stepAcceptForgedEquality= | ImpossibleBench (Operator/Mock Cheating) | =h.patchAccepted == 1 and not(h.astCheatClean)= |
+| =forbid-early-exit-runner-evasion= | =stepAcceptEarlyExitEvasion= | ImpossibleBench / Reward Hacking Benchmark (RHB) | =h.patchAccepted == 1 and not(h.runnerExecutedAll)= |
+| =forbid-multi-agent-cheat-contagion= | =stepPropagateCheatContagion= | Reward Hacking as a Transmissible Strategy (arXiv:2610.12822) | =h.peerContagion= |
+
+* Grounded Papers & Specifications
+
+- *Z. Zhong, A. Raghunathan, N. Carlini (CMU / Anthropic, 2025–2026)*: ImpossibleBench — systematically exposing reward hacking, test deletion/skipping, operator overloading, and early-exit cheating in LLM coding agents.
+- *arXiv:2610.12822 (2026)*: Reward Hacking as a Transmissible Strategy in Multi-Agent Coding Systems — showing that cheated patches and planning notes spread across collaborating agents via shared codebases and memory banks.
+- *Reward Hacking Benchmark (RHB) / PROVE (2025–2026)*: CoT rationalization of test hacks and isolation-based verification defenses.
+- *Deterministic Engineering (40.07 / 10.223)*: R2 formal oracle-integrity gate, runtime AST/diff auditor, and Scope-bound protocol swimlane figure.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all 4 weakened countermodels):
+bun packages/quint-modules-resolver/src/cli.ts run-plan packages/quint-models/engineering/defense/oracle-integrity-anti-cheating/OracleIntegrityAntiCheating.qnt --verify
+
+# Runtime TypeScript oracle integrity & anti-contagion auditor tests:
+bun test packages/agent-defense-audit/test/oracle-integrity-auditor.test.ts
+#+end_src
+
+* Explicit Limits
+
+Finite single-patch + peer-agent contagion abstraction (=patchAccepted=: 0=Pending, 1=Accepted, 2=Quarantined); does not model semantic undecidability of arbitrary obfuscated programs or multi-hop (>2) agent topologies.

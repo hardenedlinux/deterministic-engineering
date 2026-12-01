@@ -17,15 +17,19 @@ import {
 } from '../src/gallery';
 import {
   VIVID_VISUAL_PRESETS,
+  buildScopeImageProfile,
   compileBitmapPrompt,
   defineStyleGrammar,
   defineVisualOptions,
+  deriveImageProfilePath,
   extractSemanticSpec,
   finalizeGenerativeBitmap,
+  loadScopeImageProfile,
   loadStyleGrammar,
   prepareInductionPacket,
   renderGenerativeBitmap,
   saveStyleGrammar,
+  writeScopeImageProfile,
   type StyleGrammarInput,
 } from '../src/generative';
 
@@ -399,5 +403,84 @@ describe('Agent-Native Generative Bitmap Pipeline (P1)', () => {
     // Invalid visual options refuse strictly
     expect(() => defineVisualOptions({style: 'unknown-style'})).toThrow();
     expect(() => defineVisualOptions({maxWordsPerLabel: 99})).toThrow();
+  });
+
+  test('ScopeImageProfile binds Scope identity, layoutArchetype, mechanismPrimitives, Gallery refs, and image SHA-256', async () => {
+    const index = buildGalleryIndex({
+      figures: FIXTURE_FIGURES,
+      ids: FIXTURE_FIGURES.map(f => f.id),
+      bm25: FIXTURE_BM25,
+    });
+    const input = makeFigureInput();
+    const pack = queryGalleryFromFigure(index, input, {limit: 2});
+    const refs = makeMaterialized(pack);
+    const grammar = defineStyleGrammar(SAMPLE_GRAMMAR, pack);
+
+    const visual = defineVisualOptions({
+      style: 'editorial-illustrated',
+      textDensity: 'minimal',
+      metaphorMode: 'symbolic-icons',
+      colorMood: 'academic-pastel',
+      maxWordsPerLabel: 4,
+      layoutArchetype: 'phase-plane-and-circuit',
+      explanationDepth: 'mechanism-principle',
+      mechanismPrimitives: [
+        '2D payoff curve U_guess(p) vs U_abstain=0 with threshold t=c/(1+c)',
+        '2D Vacuity-Dissonance phase plane',
+      ],
+    });
+    const brief = compileBitmapPrompt(input, pack, refs, grammar, {visual});
+    expect(brief.prompt).toContain('Mandatory Layout Archetype (phase-plane-and-circuit)');
+    expect(brief.prompt).toContain('Explanation Depth (mechanism-principle)');
+    expect(brief.prompt).toContain('Required Mechanism-Principle Visual Primitives');
+    expect(brief.prompt).toContain('2D Vacuity-Dissonance phase plane');
+
+    expect(deriveImageProfilePath('figure.png')).toBe('figure.profile.json');
+    expect(deriveImageProfilePath('docs/arch.webp')).toBe('docs/arch.profile.json');
+
+    const samplePng = await createSamplePngBytes(96, 54);
+    const refHashes = Object.fromEntries(refs.map(r => [r.id, r.sha256]));
+    const profile = buildScopeImageProfile({
+      scopeIdentity: 'engineering.defense.epistemic-answer-calibration',
+      scopeKind: 'case',
+      subjectPath: 'engineering/defense/epistemic-answer-calibration',
+      targetImage: 'figure.png',
+      imageBytes: samplePng,
+      layoutArchetype: 'phase-plane-and-circuit',
+      explanationDepth: 'mechanism-principle',
+      mechanismPrimitives: visual.mechanismPrimitives!,
+      pack,
+      referenceImageHashes: refHashes,
+      visual,
+      styleGrammar: grammar,
+      briefSHA256: brief.briefSHA256,
+      generator: {mode: 'agent-native', runtime: 'antigravity', model: 'image-generator'},
+    });
+    expect(Object.isFrozen(profile)).toBe(true);
+    expect(profile.gallery.references).toHaveLength(2);
+
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'de-scope-profile-'));
+    try {
+      const imgPath = path.join(tmpDir, 'figure.png');
+      const profilePath = path.join(tmpDir, deriveImageProfilePath('figure.png'));
+      writeFileSync(imgPath, samplePng);
+      writeScopeImageProfile(profilePath, profile);
+
+      const loaded = loadScopeImageProfile(profilePath, imgPath);
+      expect(loaded).toEqual(profile);
+
+      // Mutating image bytes breaks SHA-256 binding
+      writeFileSync(imgPath, await createSamplePngBytes(64, 64));
+      expect(() => loadScopeImageProfile(profilePath, imgPath)).toThrow('Image bytes hash mismatch');
+
+      // Mutating profile JSON breaks profileSHA256
+      writeFileSync(imgPath, samplePng);
+      const tampered = JSON.parse(readFileSync(profilePath, 'utf8')) as Record<string, unknown>;
+      tampered.layoutArchetype = 'contrast-matrix';
+      writeFileSync(profilePath, JSON.stringify(tampered), 'utf8');
+      expect(() => loadScopeImageProfile(profilePath, imgPath)).toThrow('Tampered ScopeImageProfile');
+    } finally {
+      rmSync(tmpDir, {recursive: true, force: true});
+    }
   });
 });

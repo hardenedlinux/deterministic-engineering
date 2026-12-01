@@ -11,8 +11,11 @@
 - *Model Identity*: =engineering.defense.agent-patch-governance=
 - *Subdomain*: =quint.engineering.defense=
 - *Quint Module*: =agent_patch_governance= (=[[file:AgentPatchGovernance.qnt][AgentPatchGovernance.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=, style =story-storyboard=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/agent-patch-governance/AgentPatchGovernance=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=6=
+
+[[file:figure.png]]
 
 * Emergent Safety Invariant
 

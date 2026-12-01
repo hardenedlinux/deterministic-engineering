@@ -37,13 +37,17 @@
   LibraryTextDensity
   LibraryMetaphorMode
   LibraryColorMood
+  LibraryLayoutArchetype
+  LibraryExplanationDepth
   LibraryVisualOptionsContract
   LibraryRenderArtifactContract
   LibraryGalleryProfileContract
+  LibraryImageProfileContract
   LibraryRenderObligationContract
   LibraryRuleCatalogShape
   LibraryCatalogConfigContract
   library-catalog-scope-contract
+  library-image-scope-contract
   library-definition-contract
   LibraryScopeType.)
 (define-type
@@ -82,8 +86,31 @@
         (.o entry: LibraryRuleCatalogShape
             config: (.get LibraryCatalogConfigContract value-contract)))
       (lambda (value location)
-        (if (eq? (.get value entry) (.get value config entry)) '()
-            (list (.o kind: 'library/catalog-owner-mismatch path: location)))))))
+        (cond
+          ((not (eq? (.get value entry) (.get value config entry)))
+           (list (.o kind: 'library/catalog-owner-mismatch path: location)))
+          ((and (.slot? value 'image-profile)
+                (not (element? LibraryImageProfileContract (.get value image-profile))))
+           (list (.o kind: 'library/image-profile-invalid path: location)))
+          ((and (.slot? value 'image-profile)
+                (not (eq? (.get value image-profile scope-identity) (.get value entry identity))))
+           (list (.o kind: 'library/image-profile-scope-mismatch path: location)))
+          (else '()))))))
+(def (library-image-scope-contract identity)
+  (.cc YuanxuContract. 'identity identity
+    'value-contract
+    (refine
+      (.cc ObjectContract. 'extra-fields 'delegate 'constraints (list Object) 'responsibilities
+        (.o entry: LibraryRuleCatalogShape
+            config: (.get LibraryCatalogConfigContract value-contract)
+            image-profile: LibraryImageProfileContract))
+      (lambda (value location)
+        (cond
+          ((not (eq? (.get value entry) (.get value config entry)))
+           (list (.o kind: 'library/catalog-owner-mismatch path: location)))
+          ((not (eq? (.get value image-profile scope-identity) (.get value entry identity)))
+           (list (.o kind: 'library/image-profile-scope-mismatch path: location)))
+          (else '()))))))
 
 (def (finite-type identity-values choices)
   (yuanxu-predicate-type identity-values (lambda (value) (and (memq value choices) #t))))
@@ -150,6 +177,20 @@
   (finite-type
    'library/color-mood
    '(academic-pastel vibrant-editorial blueprint-technical high-contrast-vivid)))
+(def LibraryLayoutArchetype
+  (finite-type
+   'library/layout-archetype
+   '(phase-plane-and-circuit
+     payoff-threshold-curve
+     protocol-swimlane
+     isometric-taint-stack
+     state-transition-lattice
+     contrast-matrix
+     multi-panel-paper)))
+(def LibraryExplanationDepth
+  (finite-type
+   'library/explanation-depth
+   '(overview mechanism-principle formal-proof)))
 ;; Visual expressiveness & text-relief options so LLMs render vivid, lively mechanism
 ;; illustrations instead of text-heavy box-and-arrow walls (10.223).
 (define-type
@@ -160,6 +201,9 @@
      text-density: [LibraryTextDensity optional: #t]
      metaphor-mode: [LibraryMetaphorMode optional: #t]
      color-mood: [LibraryColorMood optional: #t]
+     layout-archetype: [LibraryLayoutArchetype optional: #t]
+     explanation-depth: [LibraryExplanationDepth optional: #t]
+     mechanism-primitives: [(List LibraryNonemptyString) optional: #t]
      max-words-per-label: [(yuanxu-predicate-type
                             'library/max-words-per-label
                             (lambda (n) (and (exact-integer? n) (>= n 1) (<= n 16))))
@@ -207,6 +251,25 @@
      artifacts: [(List LibraryRenderArtifactContract) optional: #t]
      visual: [LibraryVisualOptionsContract optional: #t]
      prompt-hint: [LibraryNonemptyString optional: #t]))
+  sealed:
+  #t)
+;; First-class Scope-bound Image Profile exported on a module's interface.ss Scope
+;; (core.exports.image-profile), binding the module Scope identity to a distinct
+;; mechanism-principle layout archetype, real Gallery commit/references, and
+;; co-located figure.profile.json SHA-256 manifest (10.223).
+(define-type
+  (LibraryImageProfileContract
+   @
+   (Record
+     scope-identity: [Symbol]
+     layout-archetype: [LibraryLayoutArchetype]
+     explanation-depth: [LibraryExplanationDepth]
+     mechanism-primitives: [(List LibraryNonemptyString)]
+     gallery-commit: [LibraryNonemptyString]
+     reference-ids: [(List LibraryNonemptyString)]
+     target-image: [LibraryNonemptyString]
+     profile-file: [LibraryNonemptyString]
+     visual: [LibraryVisualOptionsContract optional: #t]))
   sealed:
   #t)
 ;; Universal render obligation projected for any project, module, directory, subdomain,

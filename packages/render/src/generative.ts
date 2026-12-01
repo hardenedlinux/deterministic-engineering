@@ -10,6 +10,8 @@ export {
   TEXT_DENSITIES,
   METAPHOR_MODES,
   COLOR_MOODS,
+  LAYOUT_ARCHETYPES,
+  EXPLANATION_DEPTHS,
   VisualOptionsSchema,
   StyleGrammarInputSchema,
   GeneratorIdentitySchema,
@@ -20,6 +22,8 @@ export {
   type TextDensity,
   type MetaphorMode,
   type ColorMood,
+  type LayoutArchetype,
+  type ExplanationDepth,
   type VisualOptions,
   type StyleGrammarInput,
   type GeneratorIdentity,
@@ -126,3 +130,15 @@ export {
   type GalleryCoverageReport,
   type EvaluateGalleryCoverageOptions,
 } from './generative/coverage';
+
+export {
+  ScopeImageReferenceSchema,
+  ScopeImageProfileSchema,
+  deriveImageProfilePath,
+  buildScopeImageProfile,
+  writeScopeImageProfile,
+  loadScopeImageProfile,
+  type ScopeImageReference,
+  type ScopeImageProfile,
+  type BuildScopeImageProfileParams,
+} from './generative/image-profile';

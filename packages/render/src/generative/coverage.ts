@@ -13,9 +13,10 @@ import {
   type RenderGalleryPreset,
   type RuntimeMode,
 } from './dispatch';
-import {VisualOptionsSchema} from './types';
+import {deriveImageProfilePath, loadScopeImageProfile} from './image-profile';
+import {RENDER_SCOPE_KINDS, VisualOptionsSchema, type RenderScopeKind} from './types';
 
-export const RENDER_SCOPE_KINDS = ['project', 'module', 'directory', 'subdomain', 'case'] as const;
+export {RENDER_SCOPE_KINDS, type RenderScopeKind};
 
 const nonempty = v.pipe(
   v.string(),
@@ -55,6 +56,7 @@ export const RenderSubjectSpecSchema = v.pipe(
     artifacts: v.optional(v.pipe(v.array(RenderArtifactSpecSchema), v.minLength(1), v.readonly())),
     runtimeMode: v.optional(v.picklist(RUNTIME_MODES)),
     promptHint: v.optional(nonempty),
+    scopeImageProfileBound: v.optional(v.boolean()),
   }),
   v.readonly(),
 );
@@ -62,17 +64,22 @@ export const RenderSubjectSpecSchema = v.pipe(
 /** Alias retained for backward compatibility with case-oriented callers. */
 export const CaseGallerySpecSchema = RenderSubjectSpecSchema;
 
-export type RenderScopeKind = (typeof RENDER_SCOPE_KINDS)[number];
 export type RenderArtifactSpec = v.InferOutput<typeof RenderArtifactSpecSchema>;
 export type RenderSubjectSpec = v.InferOutput<typeof RenderSubjectSpecSchema>;
 export type CaseGallerySpec = RenderSubjectSpec;
-export type GalleryCoverageStatus = 'present' | 'missing-image' | 'undeclared-gallery-profile';
+export type GalleryCoverageStatus =
+  | 'present'
+  | 'unprofiled-image'
+  | 'missing-image'
+  | 'undeclared-gallery-profile';
 
 export interface GalleryArtifactStatus {
   readonly id: string;
   readonly renderKind: string;
   readonly targetImage: string;
+  readonly profileFile: string;
   readonly present: boolean;
+  readonly profileValid?: boolean;
 }
 
 export interface GalleryCoverageObligation {
@@ -86,6 +93,7 @@ export interface GalleryCoverageObligation {
   readonly status: GalleryCoverageStatus;
   readonly targetImage: string;
   readonly artifacts: readonly GalleryArtifactStatus[];
+  readonly scopeImageProfileBound?: boolean;
   readonly declaredPresetId?: string;
   readonly suggestedPreset: RenderGalleryPreset;
   readonly runtimeMode: RuntimeMode;
@@ -97,6 +105,7 @@ export interface GalleryCoverageReport {
   readonly kind: 'gallery-coverage-report';
   readonly total: number;
   readonly present: number;
+  readonly unprofiledImage: number;
   readonly missingImage: number;
   readonly undeclaredProfile: number;
   readonly coverageRatio: number;
@@ -211,6 +220,13 @@ function buildSchemeDeclarationSnippet(
 export interface EvaluateGalleryCoverageOptions {
   readonly rootDir?: string;
   readonly imageExists?: (subjectPath: string, targetImage: string) => boolean;
+  /**
+   * When true, any materialized image MUST also have a valid co-located
+   * ScopeImageProfile (`<stem>.profile.json`) whose `imageSHA256` matches the
+   * image bytes on disk; otherwise status becomes `'unprofiled-image'`.
+   */
+  readonly requireImageProfile?: boolean;
+  readonly profileExists?: (subjectPath: string, profileFile: string, targetImage: string) => boolean;
 }
 
 /**
@@ -224,14 +240,29 @@ export function evaluateRenderCoverage(
 ): GalleryCoverageReport {
   const subjects = rawSubjects.map(entry => v.parse(RenderSubjectSpecSchema, entry));
   const rootDir = options.rootDir ? path.resolve(options.rootDir) : undefined;
+  const requireImageProfile = options.requireImageProfile ?? false;
   const checkImage =
     options.imageExists ??
     ((subjectPath: string, targetImage: string) => {
       if (!rootDir) return false;
       return existsSync(path.join(rootDir, subjectPath, targetImage));
     });
+  const checkProfile =
+    options.profileExists ??
+    ((subjectPath: string, profileFile: string, targetImage: string) => {
+      if (!rootDir) return false;
+      const profileAbs = path.join(rootDir, subjectPath, profileFile);
+      const imageAbs = path.join(rootDir, subjectPath, targetImage);
+      try {
+        loadScopeImageProfile(profileAbs, imageAbs);
+        return true;
+      } catch {
+        return false;
+      }
+    });
 
   let present = 0;
+  let unprofiledImage = 0;
   let missingImage = 0;
   let undeclaredProfile = 0;
 
@@ -260,22 +291,38 @@ export function evaluateRenderCoverage(
           },
         ];
 
-    const artifactStatuses: GalleryArtifactStatus[] = declaredArtifacts.map(art => ({
-      id: art.id,
-      renderKind: art.renderKind,
-      targetImage: art.targetImage,
-      present: checkImage(subjectPath, art.targetImage),
-    }));
+    const artifactStatuses: GalleryArtifactStatus[] = declaredArtifacts.map(art => {
+      const imagePresent = checkImage(subjectPath, art.targetImage);
+      const profileFile = deriveImageProfilePath(art.targetImage);
+      const profileValid =
+        requireImageProfile && imagePresent
+          ? checkProfile(subjectPath, profileFile, art.targetImage)
+          : undefined;
+      return {
+        id: art.id,
+        renderKind: art.renderKind,
+        targetImage: art.targetImage,
+        profileFile,
+        present: imagePresent,
+        ...(profileValid !== undefined ? {profileValid} : {}),
+      };
+    });
 
     const missingArtifacts = artifactStatuses.filter(a => !a.present);
+    const unprofiledArtifacts = requireImageProfile
+      ? artifactStatuses.filter(a => a.present && !a.profileValid)
+      : [];
     const hasProfile = Boolean(spec.galleryProfile || spec.artifacts?.length);
     const status: GalleryCoverageStatus = !hasProfile
       ? 'undeclared-gallery-profile'
-      : missingArtifacts.length === 0
-        ? 'present'
-        : 'missing-image';
+      : missingArtifacts.length > 0
+        ? 'missing-image'
+        : unprofiledArtifacts.length > 0
+          ? 'unprofiled-image'
+          : 'present';
 
     if (status === 'present') present++;
+    else if (status === 'unprofiled-image') unprofiledImage++;
     else if (status === 'missing-image') missingImage++;
     else undeclaredProfile++;
 
@@ -289,12 +336,15 @@ export function evaluateRenderCoverage(
     );
 
     const missingList = missingArtifacts.map(a => `${a.targetImage} (${a.renderKind})`).join(', ');
+    const unprofiledList = unprofiledArtifacts.map(a => `${a.targetImage} -> ${a.profileFile}`).join(', ');
     const progressivePrompt =
       status === 'present'
-        ? `${scopeKind} "${spec.identity}" (${subjectPath}) has declared gallery-profile "${suggestedPreset.id}" and all ${artifactStatuses.length} explanatory figure(s) materialized.`
-        : status === 'missing-image'
-          ? `${scopeKind} "${spec.identity}" (${subjectPath}) declares gallery-profile "${suggestedPreset.id}" (${suggestedPreset.label}), but is missing explanatory figure(s): ${missingList}. Run @deterministic-engineering/render (/gallery + /generative) in "${runtimeMode}" mode to retrieve top-conference references, induce StyleGrammar, generate the missing diagram(s), and record FidelityAuditReport(s).`
-          : `${scopeKind} "${spec.identity}" (${subjectPath}) has no declared gallery-profile yet. Step 1: declare a sealed \`gallery-profile:\` value (suggested preset "${suggestedPreset.id}", open \`render-kind\` artifacts) in its Scheme interface/objects declaration. Step 2: run @deterministic-engineering/render (/gallery + /generative) in "${runtimeMode}" mode to generate and audit "${subjectPath}/${defaultTargetImage}" so this ${scopeKind} is visually explained without omission.`;
+        ? `${scopeKind} "${spec.identity}" (${subjectPath}) has declared gallery-profile "${suggestedPreset.id}" and all ${artifactStatuses.length} explanatory figure(s) materialized${requireImageProfile ? ' with verified ScopeImageProfile(s)' : ''}.`
+        : status === 'unprofiled-image'
+          ? `${scopeKind} "${spec.identity}" (${subjectPath}) has rendered image(s) on disk without valid SHA-256 bound ScopeImageProfile(s): ${unprofiledList}. Run real @deterministic-engineering/render (/gallery + /generative) reference retrieval and StyleGrammar induction, choose a mechanism-first layoutArchetype, write ${unprofiledArtifacts[0]?.profileFile ?? 'figure.profile.json'} via buildScopeImageProfile/writeScopeImageProfile, and export \`image-profile:\` on the module's interface.ss Scope.`
+          : status === 'missing-image'
+            ? `${scopeKind} "${spec.identity}" (${subjectPath}) declares gallery-profile "${suggestedPreset.id}" (${suggestedPreset.label}), but is missing explanatory figure(s): ${missingList}. Run @deterministic-engineering/render (/gallery + /generative) in "${runtimeMode}" mode to retrieve top-conference references, induce StyleGrammar, generate the missing diagram(s), write ScopeImageProfile(s), and record FidelityAuditReport(s).`
+            : `${scopeKind} "${spec.identity}" (${subjectPath}) has no declared gallery-profile yet. Step 1: declare a sealed \`gallery-profile:\` value (suggested preset "${suggestedPreset.id}", open \`render-kind\` artifacts) in its Scheme interface/objects declaration. Step 2: run @deterministic-engineering/render (/gallery + /generative) in "${runtimeMode}" mode to generate and audit "${subjectPath}/${defaultTargetImage}" + "${subjectPath}/${deriveImageProfilePath(defaultTargetImage)}" so this ${scopeKind} is visually explained without omission.`;
 
     return {
       identity: spec.identity,
@@ -307,6 +357,9 @@ export function evaluateRenderCoverage(
       status,
       targetImage: defaultTargetImage,
       artifacts: artifactStatuses,
+      ...(spec.scopeImageProfileBound !== undefined
+        ? {scopeImageProfileBound: spec.scopeImageProfileBound}
+        : {}),
       ...(spec.galleryProfile ? {declaredPresetId: spec.galleryProfile.id} : {}),
       suggestedPreset,
       runtimeMode,
@@ -321,6 +374,7 @@ export function evaluateRenderCoverage(
     kind: 'gallery-coverage-report' as const,
     total,
     present,
+    unprofiledImage,
     missingImage,
     undeclaredProfile,
     coverageRatio,
@@ -383,9 +437,12 @@ function parseGalleryProfileFromScheme(
 
 /**
  * Scan a Quint subdomain models root (<root>/<domain>/<subdomain>/<case>/objects.ss)
- * and evaluate declarative gallery-profile & figure image coverage across all cases.
+ * and evaluate declarative gallery-profile, Scope image-profile binding, and figure coverage.
  */
-export function scanQuintModelsGalleryCoverage(modelsRoot: string): GalleryCoverageReport {
+export function scanQuintModelsGalleryCoverage(
+  modelsRoot: string,
+  options: {readonly requireImageProfile?: boolean} = {},
+): GalleryCoverageReport {
   const root = path.resolve(modelsRoot);
   const specs: RenderSubjectSpec[] = [];
 
@@ -402,10 +459,13 @@ export function scanQuintModelsGalleryCoverage(modelsRoot: string): GalleryCover
         if (!existsSync(objectsFile)) continue;
 
         const text = readFileSync(objectsFile, 'utf8');
+        const interfaceFile = path.join(casePath, 'interface.ss');
+        const interfaceText = existsSync(interfaceFile) ? readFileSync(interfaceFile, 'utf8') : '';
         const identity = extractFirstMatch(text, /\bidentity:\s+'([A-Za-z0-9._-]+)/) ?? `${domain}.${subdomain}.${caseName}`;
         const title = extractFirstMatch(text, /\btitle:\s+"([^"]+)"/);
         const caseDir = path.posix.join(domain, subdomain, caseName);
         const parsed = parseGalleryProfileFromScheme(text, `${domain}/${subdomain}`);
+        const scopeImageProfileBound = /\bimage-profile:\s/.test(interfaceText);
 
         specs.push({
           identity,
@@ -419,19 +479,28 @@ export function scanQuintModelsGalleryCoverage(modelsRoot: string): GalleryCover
           ...(parsed.targetImage ? {targetImage: parsed.targetImage} : {}),
           ...(parsed.runtimeMode ? {runtimeMode: parsed.runtimeMode} : {}),
           ...(parsed.promptHint ? {promptHint: parsed.promptHint} : {}),
+          scopeImageProfileBound,
         });
       }
     }
   }
 
-  return evaluateRenderCoverage(specs, {rootDir: root});
+  return evaluateRenderCoverage(specs, {
+    rootDir: root,
+    ...(options.requireImageProfile !== undefined
+      ? {requireImageProfile: options.requireImageProfile}
+      : {}),
+  });
 }
 
 /**
  * Scan a directory of Scheme modules (e.g. ./library/<module>/) and evaluate
  * explanatory module/directory render coverage across every module.
  */
-export function scanDirectoryModulesRenderCoverage(modulesRoot: string): GalleryCoverageReport {
+export function scanDirectoryModulesRenderCoverage(
+  modulesRoot: string,
+  options: {readonly requireImageProfile?: boolean} = {},
+): GalleryCoverageReport {
   const root = path.resolve(modulesRoot);
   const specs: RenderSubjectSpec[] = [];
   for (const name of readdirSync(root).sort()) {
@@ -444,6 +513,7 @@ export function scanDirectoryModulesRenderCoverage(modulesRoot: string): Gallery
     const combined = files.map(f => readFileSync(f, 'utf8')).join('\n');
     const identity = extractFirstMatch(combined, /\bidentity:\s+'([A-Za-z0-9._-]+)/) ?? name;
     const parsed = parseGalleryProfileFromScheme(combined, name);
+    const scopeImageProfileBound = /\bimage-profile:\s/.test(combined);
     specs.push({
       identity,
       scopeKind: 'module',
@@ -452,7 +522,13 @@ export function scanDirectoryModulesRenderCoverage(modulesRoot: string): Gallery
       ...(parsed.targetImage ? {targetImage: parsed.targetImage} : {}),
       ...(parsed.runtimeMode ? {runtimeMode: parsed.runtimeMode} : {}),
       ...(parsed.promptHint ? {promptHint: parsed.promptHint} : {}),
+      scopeImageProfileBound,
     });
   }
-  return evaluateRenderCoverage(specs, {rootDir: root});
+  return evaluateRenderCoverage(specs, {
+    rootDir: root,
+    ...(options.requireImageProfile !== undefined
+      ? {requireImageProfile: options.requireImageProfile}
+      : {}),
+  });
 }

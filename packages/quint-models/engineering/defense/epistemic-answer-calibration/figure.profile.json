@@ -1,0 +1,161 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.epistemic-answer-calibration",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/epistemic-answer-calibration",
+  "targetImage": "figure.png",
+  "imageSHA256": "617b589462eaf3f25b066aecedad2928d6ad91f2135afb3abfe0509cf924dfa5",
+  "layoutArchetype": "phase-plane-and-circuit",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "2D payoff threshold curve U_guess(p)=p-c(1-p) vs U_abstain=0 with intersection t=c/(1+c)",
+    "2D Vacuity-Dissonance phase plane partitioning Answer, Calibrated Abstain, Report Conflict, and Refute False Premise",
+    "Dual-wire Deference-Gate Interception Circuit blocking dashed RL Sycophancy Override before emission"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "b8e66c591273e5a8e474809f36771d9dd19200d55ede03118a39e9ef9c8b070c",
+    "references": [
+      {
+        "id": "icml2023-1610",
+        "venue": "icml",
+        "year": 2023,
+        "pattern": "conceptual",
+        "title": "SEGA: Structural Entropy Guided Anchor View for Graph Contrastive Learning",
+        "paperUrl": "https://proceedings.mlr.press/v202/wu23a.html",
+        "imagePath": "images/icml/final/icml2023-1610.jpg",
+        "sha256": "3bbc8e99f9ca96c852f6b5d58018b4a40e08bb96f9da1d321fbf62761e28bafe",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2024-2226",
+        "venue": "iclr",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "ValUES: A Framework for Systematic Validation of Uncertainty Estimation in Semantic Segmentation",
+        "paperUrl": "https://openreview.net/forum?id=yV6fD7LYkF",
+        "imagePath": "images/iclr/final/iclr2024-2226.jpg",
+        "sha256": "30ae27648422cc1c336757804f73b64fef281e70ef23ac1d0dc9b39bd2d4fbb1",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2025-0718",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "conceptual",
+        "title": "Improving Perturbation-based Explanations by Understanding the Role of Uncertainty Calibration",
+        "paperUrl": "https://arxiv.org/abs/2511.10439",
+        "imagePath": "images/neurips/final/neurips2025-0718.jpg",
+        "sha256": "848f9acbd0280fd7f671f58f58e432bfe6b42bf37e1d6a0e61c2b540ef8eb449",
+        "licenseClassification": "arxiv-check-required"
+      },
+      {
+        "id": "neurips2024-2907",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "architecture",
+        "title": "Decomposed Prompt Decision Transformer for Efficient Unseen Task Generalization",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/de18052eb17cce56554a9637dd5aadba-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2907.jpg",
+        "sha256": "e2208fb992afcd46cef25aa904f2cbbe9410d8c7b241adc275055e948e32f0fa",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2025-2836",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "architecture",
+        "title": "High-Performance Arithmetic Circuit Optimization via Differentiable Architecture Search",
+        "paperUrl": "https://openreview.net/forum?id=dtsYpcJr1R",
+        "imagePath": "images/neurips/final/neurips2025-2836.jpg",
+        "sha256": "fe48eb6e230f521b7c95e458cb4bf853a1db7dcd08288c866a355e7e6dce84ab",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2023-0149",
+        "venue": "neurips",
+        "year": 2023,
+        "pattern": "architecture",
+        "title": "Cal-DETR: Calibrated Detection Transformer",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/e271e30de7a2e462ca1f85cefa816380-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2023-0149.jpg",
+        "sha256": "d678ff7f0870cfcf0ecd5c4b61639a51e2aac784d948b66b01abbfabc7ca209b",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "phase-plane-and-circuit",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "2D payoff threshold curve U_guess(p)=p-c(1-p) vs U_abstain=0 with intersection t=c/(1+c)",
+      "2D Vacuity-Dissonance phase plane partitioning Answer, Calibrated Abstain, Report Conflict, and Refute False Premise",
+      "Dual-wire Deference-Gate Interception Circuit blocking dashed RL Sycophancy Override before emission"
+    ]
+  },
+  "styleGrammar": {
+    "name": "NeurIPS/ICML 3-Panel Mathematical Payoff, Phase Plane & Circuit Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "iclr",
+        "neurips"
+      ],
+      "pattern": "conceptual",
+      "representativeRefIds": [
+        "icml2023-1610",
+        "iclr2024-2226",
+        "neurips2025-0718",
+        "neurips2025-2836"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Three equal-height horizontal scientific panels: (a) 2D payoff curve, (b) 2D Vacuity-Dissonance phase plane, (c) dual-wire deference interception circuit",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure crisp #FFFFFF canvas with generous outer margins and balanced breathing room inside thin slate panel borders"
+    },
+    "visualMetaphor": "Mathematical decision curves, 2D uncertainty partition geometry, and deterministic logic gate interception (zero decorative shields)",
+    "typography": {
+      "hierarchy": "Bold sans-serif title and (a)/(b)/(c) headers, clean serif math notation for formulas (p, c, t, U), concise 1-4 word region labels",
+      "labelStyle": "High-contrast charcoal ink (#1E293B) axis ticks and inline formula callouts without overlapping lines",
+      "calloutStyle": "Compact colored pill badges for terminal output states (Answer, Abstain, Refute) and red perpendicular cut bar for Blocked deference wire"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F8FAFC",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white canvas (>80% light area); semantic region tints under 15% opacity; crimson reserved strictly for bluff penalty, false premise, and blocked sycophancy wire"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded-corner slate panel frames (#94A3B8) with white interiors and crisp dashed decision boundaries",
+      "connectorStyle": "Solid cobalt/emerald mathematical curves and signal wires; dashed crimson wire for adversarial RL deference pressure",
+      "iconStyle": "Plotted geometric data markers (circles/diamond) and flat circuit gate box; zero cartoon shields or 3D effects",
+      "focalHighlight": "Bold black threshold intersection dot at t = c/(1+c), red-hatched false-premise zone, and crimson Blocked gate bar"
+    },
+    "negativeConstraints": [
+      "No ivory, beige, cream, or parchment backgrounds",
+      "No golden shields, padlocks, cartoon robots, or bottom row of red-X failure cards",
+      "No wall-of-text prose boxes or misspelled equations"
+    ],
+    "rationale": "Induced directly from real ICML 2023 (icml2023-1610), ICLR 2024 Oral (iclr2024-2226), and NeurIPS 2025 Spotlight (neurips2025-0718, neurips2025-2836) Figure 1 plates to explain mathematical payoff, 2D uncertainty geometry, and circuit-level sycophancy interception instead of decorative shield metaphors.",
+    "grammarSHA256": "6f0cab2d8b088565b1ceec9f7b07c95cd6e95f39c4b937f50d56161411e2b52b"
+  },
+  "briefSHA256": "133841d814c7994a004325c97b0a552e64ace86ca5250b9a2b62256e43105170",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "a7e68de7925d05afc20c2266e40fa43c1d9b4def9d57ec7bb65ba771909fa07d"
+}

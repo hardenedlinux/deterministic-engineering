@@ -12,6 +12,10 @@
         (only-in :tao3k/yuanxu/testing yuanxu-test-case)
         (only-in :tao3k/yuanxu/configuration/json config-defaults)
         (only-in :deterministic-engineering/config Config)
+        (only-in :deterministic-engineering/types
+                 LibraryImageProfileContract
+                 library-catalog-scope-contract
+                 library-image-scope-contract)
         (only-in :deterministic-engineering/packages/quint-models/threat/execution/capabilities/objects
                  CapabilitiesModel)
         (only-in :deterministic-engineering/packages/quint-models/threat/execution/state-rollback/objects
@@ -300,4 +304,41 @@
               venues: '(iclr)
               patterns: '(framework)
               visual: (.o style: 'unknown-visual-style)))
+        TypeError?)
+
+      ;; Scope-bound LibraryImageProfileContract: module interface.ss IS the Image Scope
+      (def valid-img-profile
+        (validate LibraryImageProfileContract
+          (.o scope-identity: (.get BftQuorumLockModel identity)
+              layout-archetype: 'phase-plane-and-circuit
+              explanation-depth: 'mechanism-principle
+              mechanism-primitives: '("2D payoff curve" "Vacuity-Dissonance phase plane")
+              gallery-commit: "52f0bb05681c49798af2d05795b029023827fcae"
+              reference-ids: '("icml2025-0010" "neurips2025-0042")
+              target-image: "figure.png"
+              profile-file: "figure.profile.json")))
+      (check-equal? (.get valid-img-profile layout-archetype) 'phase-plane-and-circuit)
+      (def img-scope-vc (.get (library-image-scope-contract 'test/image-scope) value-contract))
+      (validate img-scope-vc
+        (.o entry: BftQuorumLockModel
+            config: (.o entry: BftQuorumLockModel)
+            image-profile: valid-img-profile))
+      ;; Scope identity mismatch MUST fail closed
+      (check-exception
+        (validate img-scope-vc
+          (.o entry: BftQuorumLockModel
+              config: (.o entry: BftQuorumLockModel)
+              image-profile: (.cc valid-img-profile 'scope-identity 'other.module.wrong-scope)))
+        TypeError?)
+      ;; Backward-compatible library-catalog-scope-contract accepts absent image-profile
+      ;; AND rejects mismatched image-profile when present
+      (def cat-scope-vc (.get (library-catalog-scope-contract 'test/cat-scope) value-contract))
+      (validate cat-scope-vc
+        (.o entry: BftQuorumLockModel
+            config: (.o entry: BftQuorumLockModel)))
+      (check-exception
+        (validate cat-scope-vc
+          (.o entry: BftQuorumLockModel
+              config: (.o entry: BftQuorumLockModel)
+              image-profile: (.cc valid-img-profile 'scope-identity 'other.module.wrong-scope)))
         TypeError?))))
