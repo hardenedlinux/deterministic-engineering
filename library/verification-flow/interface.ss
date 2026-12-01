@@ -11,7 +11,8 @@
         "sysml-compiler.ss"
         "rules.ss"
         "methods.ss"
-        "syntax.ss")
+        "syntax.ss"
+        "monitoring-projection.ss")
 (export VerificationFlow)
 
 (.def VerificationFlow
@@ -56,6 +57,9 @@
         receipt-tree->evidence: receipt-tree->evidence-records
         dag-receipt: subject->dag-receipt
         dag-runtime-manifest: subject->dag-runtime-manifest
+        monitoring-catalog: DeModuleMonitoringCatalog
+        project-yuanxu-intent: project-yuanxu-init-intent
+        project-monitoring: project-de-monitoring-from-yuanxu-intent
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId
                        method-family: VerificationMethodFamilyType

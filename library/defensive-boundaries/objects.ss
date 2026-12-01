@@ -73,7 +73,13 @@
           mutability: 'M1-immutable
           anti-pattern: "Duplicating trust-boundary validation or style/guard wrappers across internal functions without discharging a new obligation."
           deterministic-replacement: "Parse once into sealed nominal types at the trust boundary; audit guard necessity via F3 countermodel pruning and G1 5-tuple admission."
-          enforcement-kinds: '(mechanical-formal semantic-review)))))
+          enforcement-kinds: '(mechanical-formal semantic-review))
+      (.o identity: 'c1.hardcoded-code-template-concatenation
+          pathology: 'P4-bloat
+          mutability: 'M1-immutable
+          anti-pattern: "Assembling hardcoded toy DSL/formal/code templates via multi-line string-append or format concatenation instead of referencing maintained Library assets or AST/span composition."
+          deterministic-replacement: "Import maintained upstream Library modules or structured AST/span composers (e.g. quint-span-compose-overlay / POO datum constructors); surface protocol directives as declarative schema metadata."
+          enforcement-kinds: '(mechanical-type mechanical-formal semantic-review)))))
 
 (def DefensiveContrastSubjects
   (map (lambda (sub) (validate ContrastSubjectType sub))

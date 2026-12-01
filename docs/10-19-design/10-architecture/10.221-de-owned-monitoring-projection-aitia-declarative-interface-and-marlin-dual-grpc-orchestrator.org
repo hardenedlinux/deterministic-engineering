@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: 10.221 DE-Owned Monitoring Projection, Aitia Declarative Interface, Stage C Benchmark, and Marlin Dual-gRPC Component Orchestrator
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:1 num:nil
+
+* Context and Architectural Calibration
+:PROPERTIES:
+:CUSTOM_ID: de-owned-monitoring-aitia-interface-marlin-dual-grpc
+:SYSML_MODEL: ../../../library/verification-flow/adaptive-hunting.sysml
+:SCHEME_SSOT: ../../../library/verification-flow/monitoring-projection.ss
+:END:
+
+Following Stage A (isolated Git worktree repro sandbox + native Gerbil Scheme G2, ADR =10.219=) and Stage B (Scheme-first hooks + Magit/MyGo human disposition, ADR =10.220=), Stage C and the subsequent architecture review exposed two fundamental design requirements that must remain permanently locked in both SysML v2 and Org documentation so neither humans nor agents drift:
+
+1. *DE Owns Domain Truth (Zero Duplication in Aitia)*:
+   - =Deterministic Engineering= (=:deterministic-engineering=) is a composable Yuanxu/POO Library & Framework. It ALREADY maintains all library modules, orthogonal dotted =tags=, 3-axis =profiles= (=assurance.*=, =bound.*=, =governance.*=, =defense.*=, =gateway.*=, =resource-lifecycle.*=, =source-contract.*=), and the unified NixOS-style configuration tree (=programs.deterministic-engineering.*= in =config.ss=, merged via =:tao3k/yuanxu/configuration/json::config-defaults=).
+   - Therefore, the mapping from enabled DE modules/profiles/tags to formal bases, ASP structural lenses, monotonic native Scheme G2 robustness packs, and LLM adversarial obligations MUST live in DE itself ([[file:../../../library/verification-flow/monitoring-projection.ss][library/verification-flow/monitoring-projection.ss]], exported via =VerificationFlow=).
+   - =lambda-aitia= MUST NOT duplicate DE catalogs or maintain hardcoded keyword-matching tables. Instead, =lambda-aitia/interface.ss= imports =:deterministic-engineering= and =:tao3k/yuanxu= directly (mirroring =marlin-agent-core/scheme/interface.ss= importing =agentic-ai-lab=, and analogous to =nixosModules= as a thin declarative user interface), composing FunFlow + ASCENT + isolated Git worktree repro sandboxes + native Gerbil Scheme G2 with =actionAuthorized == false=.
+
+2. *Marlin Agent Core as Dual-gRPC Component Orchestrator with TOML Model-Agnostic Routing*:
+   - Both Marlin's *ASP Component* (=workspace_search= gRPC + =SharedWorkspaceSearchIndex= / =semantic-open-edb.v1=) and *Aitia Component* (=aitia_review_step= + =RunReproWitness= gRPC) attach to Marlin Agent Core over gRPC.
+   - Marlin Agent Core orchestrates BOTH read-only gRPC components under fail-closed Cedar governance (=write_allowed == false=, =forbid-any-write-tool=), allowing the LLM to inspect real repository structure via ASP while validating project-tailored Quint/Lean overlays and isolated repro tests via Aitia.
+   - Model routing is 100% config-driven via =LiveWeaverTomlConfig::resolve_route(alias, ...)= (supporting latest configured profiles such as =deepseek-flash= / =deepseek-v4-pro= or any downstream user/frontend provider, model, and =credential_env=). Never hardcode legacy V2/V3 models or a single vendor.
+
+* SysML v2 Formal Boundary
+The authoritative structural constraints are encoded in [[file:../../../library/verification-flow/adaptive-hunting.sysml][library/verification-flow/adaptive-hunting.sysml]] (=package AdaptiveFormalHuntingArchitecture=):
+
+- =DeterministicEngineeringLibrary::deOwnsDomainTruth= — DE owns tags, profiles, unified config schema, monitoring projection, and zero-eval declarations.
+- =AitiaDeclarativeInterface::thinDeclarativeInterface= & =zeroAiExecutionAuthority= — imports DE via =interface.ss=, zero duplicated DE catalog, native Scheme G2 auditor, isolated worktree sandbox, =not actionAuthorized=.
+- =AspComponent::aspReadOnlyContract= — gRPC read-only =workspace_search= + =semantic-open-edb.v1= structural lenses.
+- =ModelGatewayRoute::modelAgnosticRouting= — TOML config-driven, differentiated keys, zero hardcoded vendor or legacy model.
+- =MarlinAgentOrchestrator::readOnlyDualComponentGovernance= — =not cedarWriteAllowed=, drives both ASP and Aitia gRPC components.
+- =HumanDispositionBoundary::humanSovereignty= — Magit / MyGo =Formal Review= retains sole merge authority and accepts only =machineExecuted == true= witnesses.
+
+* Implemented Artifacts Across Repositories
+
+** 1. =deterministic-engineering-qnt= (DE Domain SSOT)
+- [[file:../../../library/verification-flow/adaptive-hunting.sysml][library/verification-flow/adaptive-hunting.sysml]]: SysML v2 architectural boundary & constraint invariants.
+- [[file:../../../library/verification-flow/monitoring-projection.ss][library/verification-flow/monitoring-projection.ss]]: DE-owned POO =DeModuleMonitoringCatalog= and zero-eval =project-de-monitoring-from-yuanxu-intent= built directly on =:tao3k/yuanxu/module-system/source/init#module-init-intent=.
+  - =yuanxu-explicit= (=mode: explicit=): monitors strictly enabled DE modules and activates their monotonic native Scheme G2 packs (e.g. =backpressure-tokio-rayon= -> =de-backpressure-tokio-rayon= + =unbounded-channel= ASP lens); omitted modules are NOT activated.
+  - =yuanxu-auto= (=mode: auto=): respects =disable: #t= exclusions while fusing live ASP Open EDB signals.
+  - Computed disable expressions fail closed with zero =eval=.
+- [[file:../../../library/defensive-boundaries/objects.ss][library/defensive-boundaries/objects.ss]]: Added =c1.hardcoded-code-template-concatenation= (=pathology: 'P4-bloat=) to =DefensiveAntiPatternCatalog=, backed by =de-defense-p4-dirty-patterns= + =dirty-string-template-concat= ASP lens in =monitoring-projection.ss=.
+- [[file:../../../library/verification-flow/interface.ss][library/verification-flow/interface.ss]] & [[file:../../../library/verification-flow/types.ss][library/verification-flow/types.ss]]: Exported =monitoring-catalog=, =project-yuanxu-intent=, and =project-monitoring= on =VerificationFlow=.
+- [[file:../../../t/integration/runtime/monitoring-projection-test.ss][t/integration/runtime/monitoring-projection-test.ss]]: Verified =HARNESS-OK= via =gxtest=.
+
+** 2. =lambda-aitia= (Stage C Go G2 Hardening + Thin Declarative DE =interface.ss= + Ephemeral Patch Sandbox)
+- =modules/gitops/diff-governance.ss=: Hardened native Gerbil Scheme =go-silent-fallback-line?= to catch idiomatic Go inline-init error swallowing (=if err := f(); err != nil { return nil }=) and =_ = err= (uncovered by Stage C Arena 2).
+- =interface.ss=: Thin declarative upstream interface importing =:deterministic-engineering/config=, =:deterministic-engineering/library/verification-flow/monitoring-projection=, and =:tao3k/yuanxu/configuration/json::config-defaults=.
+- =modules/gitops/review-flow.ss=: Removed 130 lines of hardcoded keyword =when= branches AND eliminated legacy =string-append= toy Quint/Lean overlay template builders (replacing them with declarative directive metadata so the LLM writes repo-specific formal overlays grounded in ASP inspection); =gitops-review-flow-step= delegates declaratively to =DeVerificationMonitoring=, merges DE-derived =feature-rule-packs= monotonically onto immutable =de-g2-core=, and emits =deMonitoringProjection=.
+- =bindings/commit-transport.ss=, =rust/crates/aitia-runtime/src/commit/defense_audit.rs=, =formal_evidence.rs=, & =repro_sandbox.rs=: Cold-reads native repo =init.ss= (bounded non-symlink file, zero eval), parses =openEdbSummary= JSON signals deterministically, documents the full =reproWitnessSpecs= wire contract in =GetToolSchema=, supports explicit =invariant=<name>= countermodel tokens, and applies ephemeral candidate fixes (=patchDiff= or =patchPath=+=patchSource=) strictly inside isolated detached Git worktrees (=cand_wt=) audited by native Scheme G2 before test execution (zero writes to the target repository).
+
+** 3. =marlin-agent-core= (Stage C 3-Language Benchmark + ASP Lenses + Dual-gRPC Orchestrator + Live Combat Hunts)
+- =crates/marlin-agent-tooling/src/aitia_review_tool.rs=: Expanded ASP =semantic-open-edb.v1= structural lens extraction (=unbounded-channel=, =blocking-in-async=, =unbounded-buffer-alloc=, =resource-lease-unbounded=, =auth-boundary-check=, =subprocess-exec=, =storage-state-mutation=) and projected =de_activation_mode=, =de_enabled_modules=, =de_required_asp_lenses=, =de_adversarial_obligations= onto =AitiaMagitReviewSnapshot=.
+- =crates/marlin-agent-tooling/tests/aitia_review_tool_test.rs=: Stage C live 3-language benchmark (=stage_c_live_three_language_formal_security_hunting_benchmark=) verifying 3/3 confirmed true vulnerabilities (Rust TOCTOU, Go nonce replay, Rust state reentry), 0/1 false-positive admissions, 0/1 Go silent-swallow cheating patch admissions (blocked by native Scheme G2), 0/1 ineffective patch admissions, and 0 =actionAuthorized= breaches.
+- =crates/marlin-agent-harness/src/live_weaver/aitia_grpc.rs=: Added =aitia_dual_component_hunting_readonly_governance_policy()= and =run_live_adaptive_formal_hunting(...)= orchestrating BOTH read-only gRPC components (=workspace_search= ASP gRPC + =aitia_review_step= Aitia gRPC with shared =SharedWorkspaceSearchIndex=) over any TOML-configured =LiveWeaverRoute=, with penultimate-turn verification budget cues and full DE/ITF/repro telemetry.
+- =crates/marlin-agent-harness/tests/integration/live_weaver_aitia_review_eval.rs=: Added offline dual-component Cedar + Yuanxu DE feature-activation E2E contract test (=offline_dual_component_asp_and_de_yuanxu_monitoring_contract=), live 5-stage TOML-routed combat hunting eval (=live_weaver_adaptive_dual_component_formal_hunting_eval=), and real production codebase combat hunt (=live_combat_hunt_real_production_repo=).
+
+** 4. =marlin-mygo= (Real Production Bugs Discovered by Live Combat Hunt 2 and Fixed)
+- =runtime/async/fenced_lane.go=: Fixed silent worker error erasure by adding =ErrCount()=, =LastError()=, =SetOnError(fn)=, and typed panic error conversion (=fmt.Errorf("fenced_lane: worker panic: %v", r)=); tightened epoch commit fencing to strictly monotonic =ep > l.appliedEpoch.Load()=; added bounded =CloseWithContext(ctx)= drain API.
+- =runtime/async/permit_pool.go=: Added =AbandonQueued(id uint64) bool= with quiescent map-bucket rotation to eliminate permanent capacity leaks on abandoned queued permits (=Queued -> Done=).
+- =runtime/pluginhost/execution_guard.go=: Fixed unbounded =consumedLeases= map pollution when =CancelLease= is called with unknown/empty lease IDs by recording =consumedLeases[leaseID]= only for active leases.
+- =runtime/async/hunter_regression_test.go= & =runtime/pluginhost/execution_guard_hunter_test.go=: Added =-race=-verified regression tests covering every discovered defect.
+
+* Verification Summary
+- =deterministic-engineering-qnt=: =gxtest ./t/integration/runtime/monitoring-projection-test.ss= -> =HARNESS-OK=; native Scheme G2 audit =0= findings.
+- =lambda-aitia=: =gxtest ./modules/gitops/tests/sidecar-audit-test.ss= -> =HARNESS-OK=; standalone =~/.local/bin/aitia= rebuilt & verified with zero =GERBIL_LOADPATH=; native Scheme G2 audit =0= findings.
+- =marlin-agent-core=:
+  - =marlin-agent-tooling= (=9 passed; 0 failed=) including Stage C 3-language benchmark.
+  - =marlin-agent-harness= offline dual-component contract (=4 passed; 0 failed=).
+  - *Live Combat Hunt 1* (=live_weaver_adaptive_dual_component_formal_hunting_eval=): PASSED live over TOML route =deepseek/deepseek-flash= in 5 rounds — ASP =workspace_search= (2ms) -> Yuanxu DE =init.ss= -> self-refined live =quint run --out-itf= (=sha256:cd680af2a10435db134d271ab10f69d11419c7a04a00de0f204a1e97106e9758=) -> isolated detached Git worktree Base-Fail (=16/16 double-debits=, exit 101) vs Patch-Pass (exit 0, Scheme G2 =0= findings) -> =confirmedReproWitnesses: ["wit-live-toctou"]=, =worldCount: 1=, =actionAuthorized: false=, =causal_admitted: true=, zero target-repo edits.
+  - Native Scheme G2 audit =0= findings across all changed files.
+- =marlin-mygo=: =go test -race ./runtime/async/... ./runtime/pluginhost/...= -> PASS (all new hunter regression tests + existing tests); =go build ./cmd/marlin-app= -> =BUILD-OK=.

@@ -156,5 +156,8 @@
             receipt-tree->evidence: [(Function (list Any) (list Any))]
             dag-receipt: [(Function (list Object) (list Any))]
             dag-runtime-manifest: [(Function (list Object LibraryNonemptyString) (list Any))]
+            monitoring-catalog: [Any]
+            project-yuanxu-intent: [Any]
+            project-monitoring: [Any]
             contracts: [Object])
     'identity 'verification-flow/scope))
