@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: 10.218 Four-Repo Closure: MyGo GPU Formal Review Tab, Fail-Closed GraphRecordView Adapter & Live End-to-End Hunting Pipeline
+#+PROPERTY: JD_ID 10.218
+
+* Overview
+
+Following [[file:10.215-aitia-mr05-live-itf-repro-witness-and-marlin-asp-review-closure.org][10.215]], [[file:10.216-marlin-asp-open-edb-auto-enrichment-and-live-aitia-grpc-itf-e2e.org][10.216]], and [[file:10.217-scheme-tooling-ssot-and-magit-workbench-itf-repro-witness-cards.org][10.217]], this milestone completes the
+frontend workbench leg in =tao3k/marlin-mygo= (=59745a5=, pushed to
+=origin/feat/marlin-mygo-frontend-engine=), closing the four-repository native
+Coding Review & Formal Security Hunting stack:
+
+- =hardenedlinux/deterministic-engineering= (=packages/quint-models=,
+  =packages/lean-models=, =packages/agent-defense-audit=)
+- =tao3k/lambda-aitia= (=67b8c4f=, standalone =~/.local/bin/aitia= gRPC oracle:
+  MR05 live =quint --out-itf= trace capture, =:gerbil-ascent= repro witness
+  bucketing, ASP Open EDB model recommender, fail-closed =VerifyFormalEvidence=)
+- =tao3k/marlin-agent-core= (=2bd5d7ed=, =6fc81530=, =1f354d71=: ASP
+  =semantic-open-edb.v1= auto-enrichment, 10-param Scheme SSOT, Magit gRPC
+  client, =marlin-agent-app-server= =aitia.formal.overlay= &
+  =aitia.repro.witness= =GraphRecordView= cards)
+- =tao3k/marlin-mygo= (=59745a5=: fail-closed =control/grpcwire= adapter &
+  Tier-0 native GPU =Formal Review= tab in =runtime/mygoshell=)
+
+* MyGo Frontend Deliverables (=marlin-mygo@59745a5=)
+
+1. =control/grpcwire/aitia_review_adapter.go= (+ =aitia_review_adapter_test.go=):
+   - =ProjectAitiaReviewRecords= and =QueryAitiaReviewSnapshot= querying
+     =ProjectionQueryService.QueryProjectGraph= on
+     =GRAPH_VISIBLE_SURFACE_EVIDENCE= with =SECRET_VISIBILITY_DENIED=.
+   - Enforces fail-closed =ErrAitiaZeroAuthorityViolation= whenever
+     =action_authorized != "false"= on either =aitia.review.step= or
+     =aitia.repro.witness=, plus =ErrAitiaInvalidWitnessBucket= on unknown
+     witness buckets.
+2. =runtime/mygoshell/aitia_review_view.go= + =projection_view.go=
+   (+ =aitia_review_view_test.go=):
+   - Added 4th Projection Inspector tab =Formal Review (<N>)= displaying the
+     read-only =READ-ONLY · ZERO AUTHORITY= FunFlow/ASCENT disposition header,
+     4 color-coded witness bucket badges (=Confirmed=, =Unconfirmed=,
+     =Failed Patch=, =G2-Dirty=), live Quint ITF counterexample steps/digest +
+     =Copy ITF Digest= action, =All / Confirmed / Blockers= witness filters +
+     explicit =Human Confirm= callback, ASP Open EDB model recommendations, and
+     a secondary UI-layer fail-closed refusal banner on forged
+     =ActionAuthorized=true=.
+
+* Verification Results
+
+- =marlin-mygo@59745a5= (=origin/feat/marlin-mygo-frontend-engine=):
+  - =gofmt -l= across all 5 touched/new Go files: =GOFMT_CHECK_OK=.
+  - =@deterministic-engineering/agent-defense-audit= across all 3 production Go
+    files (=aitia_review_view.go=, =projection_view.go=,
+    =aitia_review_adapter.go=): =Summary: audited=3 findings=0=.
+  - =go test -v ./control/grpcwire -run TestProjectAitiaReviewRecords=:
+    **PASS** (0.914s, including 3 fail-closed negative controls).
+  - =go test -v ./runtime/mygoshell -run TestProjectionInspector=:
+    **2/2 PASS** (1.244s, including full =ui.NewTester= interactive tab switch,
+    ITF digest copy, human confirmation callback, Blocker filter & forged-auth
+    fail-closed refusal).
