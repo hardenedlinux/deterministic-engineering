@@ -18,6 +18,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -2218,5 +2219,40 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
     const trustSymlink = join(WORK_DIR, 'trust-symlink.json');
     symlinkSync(dualBenignTrustPath, trustSymlink);
     expect(() => loadTrustStoreJsonLite(trustSymlink)).toThrow();
+
+    // Controls 75-76 (Direction #62: Modularized TS Verifier Self-Modification Guard & <1,000-Line Modularity Invariant):
+    //   75: `t/harness/offline-verifier/*` submodules (and traversal-obfuscated aliases) MUST trigger GovernanceCoreGuard.
+    //   76: Every Scheme control-plane/support module and every TS offline-verifier module MUST stay strictly < 1,000 lines.
+    expect(isGovernanceCorePath('t/harness/offline-verifier/crypto.ts')).toBe(true);
+    expect(isGovernanceCorePath('t/harness/offline-verifier/verify.ts')).toBe(true);
+    expect(isGovernanceCorePath('docs/../t/harness/offline-verifier/policy.ts')).toBe(true);
+    const tsModGuardAudit = evaluateGovernanceCoreDiff(['t/harness/offline-verifier/governance-guard.ts']);
+    expect(tsModGuardAudit.touchedGovernanceCore).toBe(true);
+    expect(tsModGuardAudit.requiresHumanStepUp).toBe(true);
+
+    // Control 76: Strict <1,000-line modularity invariant across Scheme control-plane/support & TS offline-verifier modules
+    const modularityRoots = [
+      'library/verification-flow',
+      't/support',
+      't/harness/offline-verifier',
+    ];
+    const modularityFiles: string[] = ['t/harness/offline-attestation-verifier.ts'];
+    const walkModularityDir = (relDir: string): void => {
+      const absDir = join(REPO_ROOT, relDir);
+      for (const entry of readdirSync(absDir, {withFileTypes: true})) {
+        const relChild = `${relDir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          walkModularityDir(relChild);
+        } else if (entry.isFile() && (entry.name.endsWith('.ss') || entry.name.endsWith('.ts'))) {
+          modularityFiles.push(relChild);
+        }
+      }
+    };
+    for (const root of modularityRoots) walkModularityDir(root);
+    expect(modularityFiles.length).toBeGreaterThanOrEqual(15);
+    for (const relFile of modularityFiles) {
+      const lineCount = readFileSync(join(REPO_ROOT, relFile), 'utf8').split('\n').length;
+      expect(lineCount, `${relFile} exceeded 1000 lines (${lineCount})`).toBeLessThan(1000);
+    }
   });
 });

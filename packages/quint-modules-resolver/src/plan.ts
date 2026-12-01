@@ -1,12 +1,81 @@
 // SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-import {existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {basename, dirname, join, relative, resolve} from 'node:path';
+import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path';
 import {newIdGenerator, parsePhase1fromText} from '@informalsystems/quint';
 import {type ItfTrace, traceSatisfiesItfPredicate} from './itf.ts';
 import {expandExtendedQntFile} from './compose.ts';
+
+const QUINT_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+const SAFE_LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SAFE_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+const SAFE_CONST_BINDINGS_RE =
+  /^[A-Za-z_][A-Za-z0-9_]*\s*=\s*[A-Za-z0-9_+-]+(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*[A-Za-z0-9_+-]+)*$/;
+const ALLOWED_QUINT_SUBCOMMANDS = new Set(['typecheck', 'test', 'verify', 'run']);
+
+function assertQuintIdentifier(field: string, value: unknown): string {
+  if (typeof value !== 'string' || !QUINT_IDENT_RE.test(value)) {
+    throw new Error(`Invalid Quint identifier for ${field}: ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+function assertSafeStepLabel(field: string, value: unknown): string {
+  if (typeof value !== 'string' || !SAFE_LABEL_RE.test(value) || value.includes('..')) {
+    throw new Error(`Invalid plan step label for ${field}: ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+function assertSafeVersion(field: string, value: unknown): string {
+  if (typeof value !== 'string' || !SAFE_VERSION_RE.test(value) || value.includes('..')) {
+    throw new Error(`Invalid tool version for ${field}: ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+function assertSafeConstBindings(value: unknown): string {
+  if (typeof value !== 'string' || !SAFE_CONST_BINDINGS_RE.test(value.trim())) {
+    throw new Error(`Invalid verifyConstBindings expression: ${JSON.stringify(value)}`);
+  }
+  return value.trim();
+}
+
+function isContainedPath(baseDir: string, targetPath: string): boolean {
+  const rel = relative(baseDir, targetPath);
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+}
+
+function resolveContainedQntPath(planDir: string, relFile: unknown): string {
+  if (
+    typeof relFile !== 'string' ||
+    relFile.length === 0 ||
+    relFile.includes('\0') ||
+    relFile.includes('\\') ||
+    isAbsolute(relFile) ||
+    !relFile.endsWith('.qnt')
+  ) {
+    throw new Error(`Invalid plan.file path: ${JSON.stringify(relFile)}`);
+  }
+  const canonicalBase = realpathSync(planDir);
+  const candidate = resolve(canonicalBase, relFile);
+  if (!isContainedPath(canonicalBase, candidate)) {
+    throw new Error(`plan.file escapes plan directory: ${JSON.stringify(relFile)}`);
+  }
+  if (!existsSync(candidate)) {
+    throw new Error(`plan.file does not exist: ${candidate}`);
+  }
+  if (lstatSync(candidate).isSymbolicLink()) {
+    throw new Error(`plan.file must not be a symlink: ${JSON.stringify(relFile)}`);
+  }
+  const realCandidate = realpathSync(candidate);
+  if (!isContainedPath(canonicalBase, realCandidate)) {
+    throw new Error(`plan.file realpath escapes plan directory: ${JSON.stringify(relFile)}`);
+  }
+  return realCandidate;
+}
 
 export interface PlanStep {
   label: string;
@@ -67,12 +136,12 @@ export function parseQntHeaderDirectives(source: string): QntHeaderDirectives {
     }
     const verMatch = line.match(/^\/\/\s*@quint-version\s+(\S+)/);
     if (verMatch) {
-      result.quintVersion = verMatch[1]!;
+      result.quintVersion = assertSafeVersion('@quint-version', verMatch[1]!);
       continue;
     }
     const apaMatch = line.match(/^\/\/\s*@apalache-version\s+(\S+)/);
     if (apaMatch) {
-      result.apalacheVersion = apaMatch[1]!;
+      result.apalacheVersion = assertSafeVersion('@apalache-version', apaMatch[1]!);
       continue;
     }
     const verifyMatch = line.match(
@@ -80,9 +149,9 @@ export function parseQntHeaderDirectives(source: string): QntHeaderDirectives {
     );
     if (verifyMatch) {
       result.verify = {
-        invariant: verifyMatch[1]!,
+        invariant: assertQuintIdentifier('@verify invariant', verifyMatch[1]!),
         maxSteps: verifyMatch[2] ? Number(verifyMatch[2]) : 12,
-        constBindings: verifyMatch[3],
+        constBindings: verifyMatch[3] !== undefined ? assertSafeConstBindings(verifyMatch[3]) : undefined,
       };
       continue;
     }
@@ -91,8 +160,8 @@ export function parseQntHeaderDirectives(source: string): QntHeaderDirectives {
     );
     if (cmMatch) {
       result.countermodels.push({
-        droppedGuard: cmMatch[1]!,
-        stepAction: cmMatch[2]!,
+        droppedGuard: assertSafeStepLabel('@countermodel droppedGuard', cmMatch[1]!),
+        stepAction: assertQuintIdentifier('@countermodel step', cmMatch[2]!),
         maxSteps: cmMatch[3] ? Number(cmMatch[3]) : 6,
         expectedItfPredicate: cmMatch[4],
       });
@@ -181,7 +250,19 @@ export function executePlan(planOrQntPath: string, options: PlanRunOptions = {})
   const plan = fullPath.endsWith('.qnt')
     ? parsePlanFromQnt(fullPath)
     : (JSON.parse(readFileSync(fullPath, 'utf8')) as QuintPlan);
-  const qntPath = fullPath.endsWith('.qnt') ? fullPath : join(planDir, plan.file);
+  const moduleName = assertQuintIdentifier('plan.module', plan.module);
+  const apalacheVersion = assertSafeVersion('plan.apalacheVersion', plan.apalacheVersion);
+  const safeConstBindings =
+    plan.verifyConstBindings !== undefined ? assertSafeConstBindings(plan.verifyConstBindings) : undefined;
+  if (typeof plan.timeout !== 'number' || !Number.isFinite(plan.timeout) || plan.timeout <= 0) {
+    throw new Error(`Invalid plan.timeout: ${JSON.stringify(plan.timeout)}`);
+  }
+  if (!Array.isArray(plan.steps)) {
+    throw new Error('Invalid plan.steps: expected an array');
+  }
+  const qntPath = fullPath.endsWith('.qnt')
+    ? resolveContainedQntPath(planDir, basename(fullPath))
+    : resolveContainedQntPath(planDir, plan.file);
   const parameterized = hasUnboundConst(qntPath);
   const cliPath = options.cliPath ?? resolve(dirname(new URL(import.meta.url).pathname), 'cli.ts');
 
@@ -190,18 +271,31 @@ export function executePlan(planOrQntPath: string, options: PlanRunOptions = {})
   const workDir = realpathSync(mkdtempSync(join(tmpdir(), 'qmr-plan-')));
   let instPath: string | undefined;
   const instModule = '__verify_inst';
-  if (parameterized && plan.verifyConstBindings) {
+  if (parameterized && safeConstBindings) {
     const relImport = relative(workDir, realpathSync(qntPath)).replace(/\.qnt$/, '').replaceAll('\\', '/');
     const importSpec = relImport.startsWith('.') ? relImport : `./${relImport}`;
     instPath = join(workDir, `${instModule}.qnt`);
     writeFileSync(
       instPath,
-      `module ${instModule} {\n  import ${plan.module}(${plan.verifyConstBindings}).* from "${importSpec}"\n}\n`,
+      `module ${instModule} {\n  import ${moduleName}(${safeConstBindings}).* from "${importSpec}"\n}\n`,
       'utf8',
     );
   }
   try {
     for (const step of plan.steps) {
+      const safeLabel = assertSafeStepLabel('step.label', step.label);
+      if (!Array.isArray(step.command) || step.command.length < 2) {
+        throw new Error(`Invalid step.command for '${safeLabel}': expected [subcommand, target, ...]`);
+      }
+      if (!ALLOWED_QUINT_SUBCOMMANDS.has(step.command[0]!)) {
+        throw new Error(`Disallowed Quint subcommand in step '${safeLabel}': ${JSON.stringify(step.command[0])}`);
+      }
+      for (const tok of step.command) {
+        if (typeof tok !== 'string' || tok.includes('\0')) {
+          throw new Error(`Invalid command token in step '${safeLabel}'`);
+        }
+      }
+
       const isVerify = step.kind === 'bounded-safety' || step.kind === 'required-countermodel';
       if (isVerify && !options.verify) {
         skipped++;
@@ -220,10 +314,14 @@ export function executePlan(planOrQntPath: string, options: PlanRunOptions = {})
       });
       let itfOut: string | undefined;
       if (isVerify) {
-        cmdArgs.push('--backend=apalache', `--apalache-version=${plan.apalacheVersion}`);
+        cmdArgs.push('--backend=apalache', `--apalache-version=${apalacheVersion}`);
       }
       if (step.kind === 'required-countermodel') {
-        itfOut = join(workDir, `${step.label}.itf.json`);
+        const candidateItf = resolve(workDir, `${safeLabel}.itf.json`);
+        if (!isContainedPath(workDir, candidateItf)) {
+          throw new Error(`Countermodel ITF output path escapes workDir: ${safeLabel}`);
+        }
+        itfOut = candidateItf;
         cmdArgs.push(`--out-itf=${itfOut}`);
       }
 

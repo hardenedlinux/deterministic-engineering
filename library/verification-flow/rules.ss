@@ -147,6 +147,7 @@
 
 (def +fallback-governance-core-path-prefixes+
   '("library/verification-flow/"
+    "t/harness/offline-verifier/"
     "t/support/offline-verifier/"
     "t/support/verification-flow/"))
 

@@ -184,7 +184,7 @@ jobs:
           ! echo "$OUT" | grep -q "depends on axioms:"
 
   airgapped-offline-verifier-adversarial:
-    name: Zero-Dep Portable Offline Attestation, AI Role-SoD & Self-Modification Guard (74 Controls)
+    name: Zero-Dep Portable Offline Attestation, AI Role-SoD, Modularity & Self-Mod Guard (76 Controls)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -195,7 +195,9 @@ jobs:
       - uses: ./.github/actions/setup-bun-cached
         with:
           install: 'false'
-      - name: Run 74-control adversarial, Gerbil<->TS golden-vector, DSSE v1, AI Role-SoD, Self-Mod Guard & Anti-Rollback Policy gate
+      - name: Enforce <1,000-line modularity gate on Scheme control-plane/support & TS verifier modules
+        run: just check-modularity
+      - name: Run 76-control adversarial, Gerbil<->TS golden-vector, DSSE v1, AI Role-SoD, Self-Mod Guard & Anti-Rollback Policy gate
         run: just check-offline-verifier
       - name: Audit changed files against AI Governance Self-Modification Guard (Core.AiGovernance T16)
         run: |

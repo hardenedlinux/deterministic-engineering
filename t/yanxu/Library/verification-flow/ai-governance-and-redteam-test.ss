@@ -643,11 +643,14 @@
       (check-equal? (length (.get guard exact-paths)) 9)
       (check-equal? (.get guard path-prefixes)
                     '("library/verification-flow/"
+                      "t/harness/offline-verifier/"
                       "t/support/offline-verifier/"
                       "t/support/verification-flow/"))
       (check (and (member "t/support/verification-flow-runner.ss" (.get guard exact-paths)) #t) => #t)
       (check (and (member "Justfile" (.get guard exact-paths)) #t) => #t)
       (check (and (member "packages/lean-models/lakefile.lean" (.get guard exact-paths)) #t) => #t)
+      (check-equal? (governance-core-path? "t/harness/offline-verifier/crypto.ts" guard) #t)
+      (check-equal? (governance-core-path? "docs/../t/harness/offline-verifier/verify.ts" guard) #t)
       (check-equal? (governance-core-path? "t/support/offline-verifier/crypto.ss" guard) #t)
       (check-equal? (governance-core-path? "docs/../t/support/verification-flow/engine-ops.ss" guard) #t)
       (check-equal? (length (.get guard authorized-role-bindings)) 3)

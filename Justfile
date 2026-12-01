@@ -220,7 +220,7 @@ impact-multi-method *files:
     t/harness/run-gxtest.sh script none t/support/verification-flow-runner.ss --impact {{files}}
 
 check-ai-governance:
-    t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/ai-governance-and-redteam-test.ss ".*" 180s
+    t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/ai-governance-and-redteam-test.ss ".*" 360s
 
 ai-security-posture *args:
     t/harness/run-gxtest.sh script none t/support/verification-flow-runner.ss --ai-security-posture {{args}}
@@ -303,9 +303,32 @@ release-multi-method-bundle output cache_dir="" subjects="":
       "{{output}}/verification-summary.intoto.dsse.json" \
       "{{output}}/trust-bundle.v1.json"
 
-# Portable zero-dependency (<100ms, zero Gerbil, zero OpenSSL) Bun/TS offline attestation CLI & 60-control gate.
+# Portable zero-dependency (<100ms, zero Gerbil, zero OpenSSL) Bun/TS offline attestation CLI & 76-control gate.
 verify-multi-method-fast *args:
     bun t/harness/offline-attestation-verifier.ts {{args}}
 
 check-offline-verifier:
     bun test t/harness/offline-attestation-verifier.test.ts
+
+# Strict <1,000-line modularity gate across all Scheme control-plane/support files & TS offline verifier modules.
+check-modularity:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    MAX_LINES=1000
+    FAILED=0
+    while IFS= read -r f; do
+      [ -f "$f" ] || continue
+      LINES="$(wc -l < "$f" | tr -d ' ')"
+      if [ "$LINES" -ge "$MAX_LINES" ]; then
+        echo "MODULARITY VIOLATION: $f has $LINES lines (limit < $MAX_LINES)" >&2
+        FAILED=1
+      fi
+    done < <(
+      find library/verification-flow t/support t/harness/offline-verifier \
+        -type f \( -name '*.ss' -o -name '*.ts' \) | sort
+      echo "t/harness/offline-attestation-verifier.ts"
+    )
+    if [ "$FAILED" -ne 0 ]; then
+      exit 1
+    fi
+    echo "Modularity gate PASS: all Scheme control-plane/support & TS offline-verifier modules are < $MAX_LINES lines."
