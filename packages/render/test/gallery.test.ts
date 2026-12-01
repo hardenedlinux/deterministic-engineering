@@ -257,17 +257,30 @@ describe('Gallery Reference Library (P0)', () => {
         writeFileSync(path.join(upstreamDir, fig.image), Buffer.from(`fake-jpeg:${fig.id}`));
       }
 
+      const gitEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      };
+      for (const k of [
+        'GIT_DIR',
+        'GIT_WORK_TREE',
+        'GIT_INDEX_FILE',
+        'GIT_COMMON_DIR',
+        'GIT_OBJECT_DIRECTORY',
+        'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+        'GIT_PREFIX',
+        'GIT_SUPER_PREFIX',
+      ]) {
+        delete gitEnv[k];
+      }
       const git = (cwd: string, args: string[]) =>
         execFileSync('git', args, {
           cwd,
           encoding: 'utf8',
-          env: {
-            ...process.env,
-            GIT_AUTHOR_NAME: 'Test',
-            GIT_AUTHOR_EMAIL: 'test@example.com',
-            GIT_COMMITTER_NAME: 'Test',
-            GIT_COMMITTER_EMAIL: 'test@example.com',
-          },
+          env: gitEnv,
         }).trim();
 
       git(upstreamDir, ['init', '-q']);

@@ -45,12 +45,31 @@ function assertValidCommit(commit: string): string {
   return commit.toLowerCase();
 }
 
+const AMBIENT_GIT_REPO_ENV_VARS = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_PREFIX',
+  'GIT_SUPER_PREFIX',
+] as const;
+
+function sanitizedGitEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {...process.env, GIT_TERMINAL_PROMPT: '0', ...extra};
+  for (const key of AMBIENT_GIT_REPO_ENV_VARS) {
+    delete env[key];
+  }
+  return env;
+}
+
 async function runGit(cwd: string, args: readonly string[]): Promise<string> {
   try {
     const {stdout} = await execFileAsync('git', [...args], {
       cwd,
       maxBuffer: 16 * 1024 * 1024,
-      env: {...process.env, GIT_TERMINAL_PROMPT: '0'},
+      env: sanitizedGitEnv(),
     });
     return stdout.trim();
   } catch (error: unknown) {
