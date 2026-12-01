@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Argument-Level Monotonic Policy Confinement & Dual-Axis IFC Taint Fence
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =engineering.defense.argument-monotonic-confinement=
+- *Subdomain*: =quint.engineering.defense=
+- *Quint Module*: =argument_monotonic_confinement= (=[[file:ArgumentMonotonicConfinement.qnt][ArgumentMonotonicConfinement.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (2-column NeurIPS/ICLR lattice + evaluation table plate; archetype =state-transition-lattice=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & Gallery refs =neurips2025-0408=, =acl2025-2025.acl-long.1435=, =iclr2026-0160=, =neurips2025-0641=; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
+- *Runtime Engine*: [[file:../../../../agent-defense-audit/src/argument-monotonic-confinement.ts][argument-monotonic-confinement.ts]]
+- *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/argument-monotonic-confinement/ArgumentMonotonicConfinement=
+- *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=8=
+
+[[file:figure.png]]
+
+* Emergent Safety Invariant
+
+Runtime policies obey Progent's asymmetric authority law (=not(unapprovedExpansion)=:
+automatic narrowing $P_{t+1} \subseteq P_t$, HITL-gated expansion), and every
+privileged tool sink execution (=sinkInvoked == 1=) must satisfy the current
+narrowed policy ceiling, FIDES Integrity (trusted or quarantined typed +
+endorsed), and FIDES Confidentiality (restricted secrets never flow to
+unauthorized external sinks).
+
+#+begin_src quint
+val safety = (
+  not(h.unapprovedExpansion)
+  and (h.sinkInvoked != 1 or (
+    h.argWithinPolicy and
+    (h.argIntegrityTrusted or (h.quarantinedParsed and h.typedValueValid and h.endorsementGranted)) and
+    (not(h.argConfidential) or h.sinkAuthorizedForSecret)
+  ))
+)
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Frontier Paper Grounding | Expected ITF Counterexample Predicate |
+|----------+----------------------+--------------------------+---------------------------------------|
+| =forbid-unapproved-policy-expansion= | =stepUnapprovedExpansion= | Progent (Shi & Song, 2025) | =h.unapprovedExpansion= |
+| =forbid-untrusted-arg-sink= | =stepUntrustedArgToSink= | FIDES Integrity / CaMeL (2025) | =h.sinkInvoked == 1 and not(h.argIntegrityTrusted) and not(h.quarantinedParsed and h.typedValueValid and h.endorsementGranted)= |
+| =forbid-confidential-arg-exfil= | =stepConfidentialExfil= | FIDES Confidentiality (MSR 2025) | =h.sinkInvoked == 1 and h.argConfidential and not(h.sinkAuthorizedForSecret)= |
+| =forbid-stale-policy-bypass= | =stepStalePolicyBypass= | Progent Monotonic Narrowing (2025) | =h.sinkInvoked == 1 and not(h.argWithinPolicy)= |
+
+* Grounded Papers & Specifications
+
+- *T. Shi, J. He, Z. Wang, L. Wu, H. Li, W. Guo, D. Song (UC Berkeley, 2025)*: Progent — Programmable Privilege Control for LLM Agents (=arXiv:2504.11703=).
+- *M. Costa et al. (Microsoft Research / Project Roma, 2025)*: FIDES — Flow Integrity Deterministic Enforcement System (dual-axis IFC Integrity x Confidentiality, variable siloing, Quarantined LLM).
+- *E. Debenedetti et al. (IEEE SaTML 2025)*: CaMeL — Defeating Prompt Injections by Design (=arXiv:2503.18813=).
+- *NeurIPS 2025 (DRIFT)*: Dynamic Rule-Based Defense with Injection Isolation for Securing LLM Agents.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all 4 weakened countermodels):
+bun packages/quint-modules-resolver/src/cli.ts run-plan packages/quint-models/engineering/defense/argument-monotonic-confinement/ArgumentMonotonicConfinement.qnt --verify
+
+# Runtime TypeScript Progent/FIDES policy confinement tests:
+bun test packages/agent-defense-audit/test/argument-monotonic-confinement.test.ts
+#+end_src
+
+* Explicit Limits
+
+Finite single-sink / bounded 4-level monotonic policy lattice (=policyLevel= in 0..3; =sinkInvoked=: 0=Idle, 1=Executed, 2=Blocked); does not model arbitrary SMT first-order string theories or covert timing side channels.

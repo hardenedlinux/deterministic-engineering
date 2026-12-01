@@ -20,3 +20,4 @@ export * from './governance-harness.ts';
 export * from './leanpoo-fleet-audit.ts';
 export * from './epistemic-answer-calibration.ts';
 export * from './oracle-integrity-auditor.ts';
+export * from './argument-monotonic-confinement.ts';

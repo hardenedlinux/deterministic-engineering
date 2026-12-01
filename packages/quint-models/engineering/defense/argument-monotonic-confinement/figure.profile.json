@@ -1,0 +1,161 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.argument-monotonic-confinement",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/argument-monotonic-confinement",
+  "targetImage": "figure.png",
+  "imageSHA256": "40384150d4df38c31fbbfd2ae795101ad962b2fe00fdb69401e488e2eac6f843",
+  "layoutArchetype": "state-transition-lattice",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Nested Progent monotonic policy contraction tiers P3 -> P2 -> P1 -> P0 with Auto-Narrow vs HITL-blocked Expand",
+    "4-node FIDES Integrity x Confidentiality Hasse lattice with Quarantined Typed Parser integrity endorsement preserving Secret",
+    "DRIFT-style Argument-Level Sink Evaluation Table mapping Tool Call + IFC Label + Policy Check to ALLOW/BLOCK"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "711d225a8ae4458ee4f1e7573b0e7367a6cb6b959b752d1ff3ed7170898ba929",
+    "references": [
+      {
+        "id": "neurips2025-0408",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "DRIFT: Dynamic Rule-Based Defense with Injection Isolation for Securing LLM Agents",
+        "paperUrl": "https://arxiv.org/abs/2506.12104",
+        "imagePath": "images/neurips/final/neurips2025-0408.jpg",
+        "sha256": "ebff6509c63dd683e7751d98bbec32f6895a8f9ae70eb54882b3a0286bdd43b1",
+        "licenseClassification": "arxiv-check-required"
+      },
+      {
+        "id": "acl2025-2025.acl-long.1435",
+        "venue": "acl",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "The Task Shield: Enforcing Task Alignment to Defend Against Indirect Prompt Injection in LLM Agents",
+        "paperUrl": "https://aclanthology.org/2025.acl-long.1435/",
+        "imagePath": "images/acl/final/acl2025-2025.acl-long.1435.jpg",
+        "sha256": "f452a5f4859622ce228e08b1bdaa8f40ea2fdf80c1d841113acd08b1909f5b88",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-2151",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "architecture",
+        "title": "Watch Your Step: Information Injection in Diffusion Models via Shadow Timestep Embedding",
+        "paperUrl": "https://openreview.net/forum?id=agDGdEJ983",
+        "imagePath": "images/icml/final/icml2026-2151.jpg",
+        "sha256": "e48e61efe10325242aebcabd3de45e0f37f929c6b187d6bb92f5c26fb055f119",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-0279",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Can We Trust Embodied Agents? Exploring Backdoor Attacks against Embodied LLM-Based Decision-Making Systems",
+        "paperUrl": "https://openreview.net/forum?id=S1Bv3068Xt",
+        "imagePath": "images/iclr/final/iclr2025-0279.jpg",
+        "sha256": "1adc8880c4b443a5a6a4f36e1c27c9d3b412c2360004ccd25763007454efcb7e",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2025-0641",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "GraphChain: Large Language Models for Large-scale Graph Analysis via Tool Chaining",
+        "paperUrl": "https://arxiv.org/abs/2511.00457",
+        "imagePath": "images/neurips/final/neurips2025-0641.jpg",
+        "sha256": "e48c07faeb71212f2afa9af8bd99cceab39c84fc056b863dfc74462292288af5",
+        "licenseClassification": "arxiv-check-required"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "state-transition-lattice",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "Nested Progent monotonic policy contraction tiers P3 -> P2 -> P1 -> P0 with Auto-Narrow vs HITL-blocked Expand",
+      "4-node FIDES Integrity x Confidentiality Hasse lattice with Quarantined Typed Parser integrity endorsement preserving Secret",
+      "DRIFT-style Argument-Level Sink Evaluation Table mapping Tool Call + IFC Label + Policy Check to ALLOW/BLOCK"
+    ]
+  },
+  "styleGrammar": {
+    "name": "NeurIPS/ICLR 2-Column Monotonic Lattice & Argument Evaluation Table Grammar",
+    "sourceProfile": {
+      "venues": [
+        "neurips",
+        "acl",
+        "iclr"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "neurips2025-0408",
+        "acl2025-2025.acl-long.1435",
+        "iclr2026-0160",
+        "neurips2025-0641"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Asymmetric 2-column scientific plate: left tall nested Progent policy contraction tiers (P3->P0), right stacked FIDES 4-node IFC Hasse diamond over DRIFT-style argument sink evaluation table",
+      "panelCount": 3,
+      "flowDirection": "split-comparison",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure crisp #FFFFFF background with balanced outer margins and crisp rounded panel borders (#334155)"
+    },
+    "visualMetaphor": "Nested subset containment rings for monotonic policy contraction, 4-node Hasse diamond for dual-axis IFC lattice, and formal evaluation table (zero shields or padlocks)",
+    "typography": {
+      "hierarchy": "Bold sans-serif title and (a)/(b)/(c) headers, mathematical subset notation (P_t+1 subseteq P_t), crisp monospace tool calls in table",
+      "labelStyle": "High-contrast charcoal ink (#1E293B) with clean monospace function invocations and concise 1-4 word labels",
+      "calloutStyle": "Emerald ALLOW and crimson BLOCK table pills plus crisp red horizontal Blocked (Needs HITL) gate bar"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white canvas (>75% light area); pastel subset fills under 15% opacity; crimson strictly reserved for unapproved expansion, Untrusted+Secret top lattice node, and BLOCK verdicts"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate panel frames (#334155), nested subset rectangles, rounded lattice nodes, and publication-grade horizontal-rule table",
+      "connectorStyle": "Solid emerald Auto-Narrow arrow, dashed crimson Expand arrow terminated by HITL blocker bar, upward Hasse join edges, and curved blue endorsement edge",
+      "iconStyle": "Zero cartoon illustrations or decorative shields; pure mathematical lattice, nested sets, and structured evaluation table",
+      "focalHighlight": "Monotonic contraction relation P_t+1 subseteq P_t, curved Quarantined Typed Parser + Endorse arc, and color-coded ALLOW/BLOCK pills"
+    },
+    "negativeConstraints": [
+      "No ivory, cream, or parchment backgrounds",
+      "No golden shields, padlocks, cartoon robots, or bottom row of red-X failure cards",
+      "No misspelled formulas or overlapping table cells"
+    ],
+    "rationale": "Induced directly from real NeurIPS 2025 DRIFT (neurips2025-0408), ACL 2025 (acl2025-2025.acl-long.1435), ICLR 2026 Oral (iclr2026-0160), and NeurIPS 2025 GraphChain (neurips2025-0641) Figure 1 plates to explain Progent monotonic confinement + FIDES dual-axis IFC via a distinct state-transition-lattice + evaluation-table layout.",
+    "grammarSHA256": "544fdbe5520a69d0411a40db63cad30f87634c9a9815da7c3f5a689bbe075f07"
+  },
+  "briefSHA256": "91da9dbc35895f293424d48d9d2cbd32d473f183a8d9662ae45fec0a3492d8e9",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "3a0d5f1f580963bdaf2b89ce421c86b77744d32fd27de31c9965e04dfa01923f"
+}
