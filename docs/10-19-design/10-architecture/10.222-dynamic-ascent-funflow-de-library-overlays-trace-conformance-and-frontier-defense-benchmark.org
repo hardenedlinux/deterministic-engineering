@@ -92,3 +92,18 @@ Community agentic formal verification systems such as MSRA's *Specula / Specular
   1. =marlin-mygo= (8 rounds, =epoch 10=, =BoundedProjectionEviction=): caught & fixed unbounded clipboard subprocess buffering in =engine/composer/ingest_{linux,darwin}.go= (=c1d93db=).
   2. =marlin-agent-core= (9 rounds, =epoch 11=, =StructuredCancellation=): caught & fixed bounded event-channel deadlock in =crates/marlin-agent-harness/src/runtime.rs= (=ec5149c6=), and surfaced =workbench_gate.rs= snapshot/subscribe race.
   3. =lambda-aitia= (9 rounds, =epoch 11=, =ToolSandboxRpcBoundary=): caught & fixed =repro_sandbox.rs= basename allowlist spoofing, pipe saturation deadlock, and descendant process-tree timeout leak (=4a95c48=).
+
+* Phase 7: Real =nono= OS Kernel Sandbox Confinement & Full 6-Layer Live Combat Hunt
+- **Real OS Kernel Sandbox (=repro_sandbox.rs=, =d9a835d=)**:
+  - Integrated host =nono 0.82.0= (=/opt/homebrew/bin/nono run --silent --allow-cwd --block-net --allow <worktree> --allow <ephemeral-tmp> --read <toolchain-dirs> -- <runner>=) into both =run_repro_patch_sandbox= and =run_trace_conformance_sandbox=.
+  - Emits =sandboxConfinement = "nono-kernel-block-net"= and =kernelNetworkBlocked = true=, verified live to block outbound network and deny reads to =$HOME/.ssh= while executing isolated =go test= (0.65s) and =cargo test= probes with zero target repo mutation.
+- **Full 6-Layer Live =marlin-mygo= Combat Hunt (=a5380fc1=, =1ab7c1f=)**:
+  - Executed all 6 defensive layers simultaneously against =marlin-mygo= via =openai/gpt-6.1-terra= (10 rounds, =final_epoch=12=): =git-worktree= + =nono= governed-context + DE =dynamic-dag= (2 waves, admitted) + DE =BoundedProjectionEviction= Quint overlay (live ITF =sha256:6e40c74a...=, =shadowImportOnlyCounterexample=false=) + live =go test= =@TRACE= probe inside =nono-kernel-block-net=.
+  - Caught and fixed the remaining unbounded Windows clipboard read in =engine/composer/ingest_windows.go= (=1ab7c1f=, cross-compile verified for =GOOS=windows GOARCH=amd64=), closing cross-platform clipboard exhaustion across Linux, macOS, and Windows.
+
+* Phase 8: P4-T1 Anti-Constant-State Trace Conformance Gate & Magit UI Telemetry Projection
+- **P4-T1 Anti-Constant-State & Value-Level State-Transition Gate (=repro_sandbox.rs=)**:
+  - Motivated by the Phase 7 live hunt (where an agent's =@TRACE= probe initially satisfied key-presence and =minTraceSteps=2= by emitting two identical zero-valued JSON snapshots), =evaluate_runtime_ndjson_trace= now computes =distinctStateCount=, =stateTransitionCount=, =mutatedStateKeys=, and =degenerateConstantTrace=.
+  - Fail-closed gate: whenever =minTraceSteps >= 2=, probes with =stateTransitionCount == 0= (or empty =mutatedStateKeys=) are rejected with =conformanceVerified = false= and =degenerateConstantTrace = true=, enforcing genuine runtime state transitions against the formal model.
+- **Magit Human-Disposition Telemetry Projection (=marlin-agent-tooling/src/aitia_review_tool.rs=)**:
+  - Extended =AitiaMagitOverlaySummary= with =shadow_import_only_counterexample= and =AitiaMagitReviewSnapshot= with =dynamic_dag_admitted=, =dynamic_dag_waves=, =nono_kernel_confined_probes=, =trace_conformance_verified=, =trace_state_transitions_verified=, and =degenerate_constant_traces_rejected=, strictly preserving =action_authorized == false= for human-sovereign disposition.

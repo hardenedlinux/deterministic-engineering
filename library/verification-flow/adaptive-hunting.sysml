@@ -56,14 +56,18 @@ package AdaptiveFormalHuntingArchitecture {
 
     part def BidirectionalTraceConformance {
         attribute runsOnlyInIsolatedWorktree : Boolean;
+        attribute enforcesNonoKernelBlockNet : Boolean;
         attribute zeroTargetRepoMutation : Boolean;
         attribute validatesRuntimeTraceAgainstOverlay : Boolean;
         attribute rejectsJunkFormalization : Boolean;
+        attribute rejectsConstantStateTraceProbe : Boolean;
         assert constraint modelCodeConformance {
             runsOnlyInIsolatedWorktree
+            and enforcesNonoKernelBlockNet
             and zeroTargetRepoMutation
             and validatesRuntimeTraceAgainstOverlay
             and rejectsJunkFormalization
+            and rejectsConstantStateTraceProbe
         }
     }
 
@@ -140,8 +144,11 @@ package AdaptiveFormalHuntingArchitecture {
     part def HumanDispositionBoundary {
         attribute soleMergeAuthority : Boolean;
         attribute acceptsOnlyMachineExecutedWitness : Boolean;
+        attribute projectsGovernanceAndSandboxTelemetry : Boolean;
         assert constraint humanSovereignty {
-            soleMergeAuthority and acceptsOnlyMachineExecutedWitness
+            soleMergeAuthority
+            and acceptsOnlyMachineExecutedWitness
+            and projectsGovernanceAndSandboxTelemetry
         }
     }
 
