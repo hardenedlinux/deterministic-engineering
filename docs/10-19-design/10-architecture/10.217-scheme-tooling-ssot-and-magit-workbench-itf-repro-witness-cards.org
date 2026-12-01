@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: 10.217 Scheme 10-Parameter Tooling SSOT & Magit Coding Review Workbench ITF/Repro Witness Card Projection
+#+PROPERTY: JD_ID 10.217
+
+* Overview
+
+Following [[file:10.216-marlin-asp-open-edb-auto-enrichment-and-live-aitia-grpc-itf-e2e.org][10.216]] (=marlin-agent-core@6fc81530=), this milestone extends the
+Scheme tooling single-source-of-truth, the Magit gRPC client, and the
+=marlin-agent-app-server= Coding Review workbench projection
+(=marlin-agent-core@1f354d71=, pushed to =origin/sync/agentic-ai-lab-rust=):
+
+1. **Scheme 10/10 Parameter SSOT Symmetry (=scheme/tooling/objects.ss=)**:
+   - Added =AitiaReviewOpenEdbSummaryParam= (=open_edb_summary=) and
+     =AitiaReviewReproWitnessesParam= (=repro_witnesses=) to
+     =AitiaReviewToolDeclaration=, achieving 10/10 parity across Gerbil Scheme
+     SSOT, Rust =AitiaReviewCapabilityBinder=, and =lambda-aitia=
+     =GetToolSchema=.
+2. **Magit gRPC Client Fixes & ITF/Witness Projection (=marlin-agent-gitops=)**:
+   - Fixed =AitiaMarlinGrpcClient::step_review= wire keys to send
+     =quintOverlaySource= / =quintOverlayName= and forward =openEdbSummary= /
+     =reproWitnesses=.
+   - Extended =AitiaFormalOverlayProjection= with live Quint ITF fields
+     (=itf_counterexample_captured=, =itf_step_count=, =itf_trace_digest=,
+     =archived_itf_path=) and =AitiaProgressiveReviewSnapshot= with all four
+     ASCENT repro witness buckets (=confirmed_repro_witnesses=,
+     =unconfirmed_repro_witnesses=, =failed_repro_patches=,
+     =g2_dirty_repro_patches=), plus compatible parsing of
+     =formalKind=/=libraryPackage=/=whyMatched= on =recommendedFormalModels=.
+   - Hardened =content-length= header parsing to fail closed (removing the last
+     G2 =.unwrap_or(0)= finding in =aitia_client.rs=).
+3. **Coding Review / Magit Workbench Evidence Cards (=marlin-agent-app-server=)**:
+   - Projected live ITF counterexample facets and step summaries onto
+     =aitia.formal.overlay= =GraphRecordView= records and repro witness bucket
+     facets/counts onto =aitia.review.step= records (zero =.proto= breaking
+     changes).
+   - Added =push_repro_witness_records= emitting typed read-only
+     =kind="aitia.repro.witness"= evidence cards on
+     =GraphVisibleSurface::Evidence= with =bucket=
+     (=confirmed= | =unconfirmed= | =failed-patch= | =g2-dirty-patch=),
+     =context_digest=, optional =itf_trace_digest=, and
+     =action_authorized="false"=.
+
+* Verification Results
+
+- =marlin-agent-core@1f354d71= (=origin/sync/agentic-ai-lab-rust=):
+  - =rustfmt --edition 2024 --check= across all 4 modified Rust files:
+    =RUSTFMT_CHECK_OK= / =RUSTFMT_TEST_OK=.
+  - =@deterministic-engineering/agent-defense-audit= across all 4 modified
+    production files (=objects.ss=, =aitia_client.rs=, =projection.rs=,
+    =bridge.rs=): =Summary: audited=4 findings=0=.
+  - Scheme 10-parameter contract check:
+    =(TOOLING-10-PARAMS-OK aitia_review_step 10)=.
+  - =cargo test -p marlin-agent-gitops --lib aitia_client=:
+    **1 passed; 0 failed** (0.00s).
+  - =cargo test -p marlin-agent-app-server --features ui-grpc --test unit_test magit_bridge=
+    (including two live cross-process =~/.local/bin/aitia= + Quint 0.33
+    =--out-itf= workbench tests): **4 passed; 0 failed; 0 ignored** (13.59s).
