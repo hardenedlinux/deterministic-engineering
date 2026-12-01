@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: 10.216 Marlin ASP Open EDB Auto-Enrichment & Live Cross-Process Aitia gRPC ITF/Witness E2E Closure
+#+PROPERTY: JD_ID 10.216
+
+* Overview
+
+Building directly on [[file:10.215-aitia-mr05-live-itf-repro-witness-and-marlin-asp-review-closure.org][10.215]] (=lambda-aitia@67b8c4f=, =marlin-agent-core@2bd5d7ed=),
+this milestone completes the live cross-process integration between Marlin Agent
+Core's native ASP =semantic-open-edb.v1= workspace index and our standalone
+=aitia serve-marlin-grpc= sidecar oracle (=marlin-agent-core@6fc81530=, pushed to
+=origin/sync/agentic-ai-lab-rust=):
+
+1. **ASP Open EDB Structural Signal Extractor (=aitia_review_tool.rs=)**:
+   - Added pure deterministic extractor =summarize_open_edb_review_signals= and
+     =extract_open_edb_review_summary_from_index= producing schema
+     =marlin.asp.open-edb-review-summary.v1= (=OpenEdbReviewSummary= + bounded
+     =OpenEdbSignalEvidence=).
+   - Extracts canonical concurrency and DE pillar signals directly from
+     =WorkspaceSearchIndex= entities & edges (=toctou-check-mutate=,
+     =holds-lock-across-await=, =unsync-shared-mutation=, =state-reentry=,
+     =concurrent-entry=, plus =B14..B21= domain symbols).
+2. **Automatic =StepReview.openEdbSummary= Enrichment**:
+   - Added =.with_workspace_index(SharedWorkspaceSearchIndex)= to
+     =AitiaReviewToolHandler= and =AitiaReviewCapabilityBinder=, plus
+     =register_aitia_review_capability_with_index= in =projection.rs= / =lib.rs=.
+   - Whenever =aitia_review_step= runs without an explicit caller-supplied
+     =open_edb_summary=, Marlin automatically attaches the live ASP Open EDB
+     summary to the outgoing gRPC =StepReview= payload.
+3. **Live Cross-Process gRPC + Quint ITF + ASCENT Repro Witness E2E**:
+   - Rebuilt and installed standalone zero-=GERBIL_LOADPATH= =~/.local/bin/aitia=
+     from =lambda-aitia@67b8c4f=.
+   - Added =live_cross_process_aitia_grpc_e2e_asp_open_edb_itf_and_repro_witnesses=
+     in =crates/marlin-agent-tooling/tests/aitia_review_tool_test.rs=, verifying
+     end-to-end across real OS processes:
+     - Negative Bearer token rejection (gRPC status =16/UNAUTHENTICATED=,
+       =actionAuthorized=false=);
+     - Live =GetToolSchema= advertising =openEdbSummary= and =reproWitnesses=;
+     - Turn 1: live ASP Open EDB auto-enrichment recommending
+       =mvcc-ssi-write-skew= and =federated-arbitration-liveness=, plus live
+       =quint run --out-itf= capturing a multi-step TOCTOU counterexample trace,
+       =sha256:= =itfTraceDigest=, and archived =*.itf.json= in the external
+       sidecar vault;
+     - Turn 2: live =:gerbil-ascent= bucketing of 4 concrete repro witnesses into
+       =confirmed_repro_witnesses=, =unconfirmed_repro_witnesses=,
+       =failed_repro_patches=, and =g2_dirty_repro_patches= inside
+       =AitiaMagitReviewSnapshot= with =action_authorized == false=;
+     - Live =VerifyFormalEvidence= gRPC admitting the clean witness
+       (=verified=true=, =epistemicStatus=Proven=) and failing closed when
+       =patchG2Findings > 0=.
+
+* Verification Results
+
+- =marlin-agent-core@6fc81530= (=origin/sync/agentic-ai-lab-rust=):
+  - =rustfmt --edition 2024 --check= across all 4 modified Rust files:
+    =RUSTFMT_CHECK_OK=.
+  - =@deterministic-engineering/agent-defense-audit= across all 3 modified
+    production files (=aitia_review_tool.rs=, =projection.rs=, =lib.rs=):
+    =Summary: audited=3 findings=0=.
+  - =cargo test -p marlin-agent-tooling --test aitia_review_tool_test -- --nocapture=
+    (against live =~/.local/bin/aitia= + Quint 0.33):
+    **7 passed; 0 failed; 0 ignored** (10.41s).
