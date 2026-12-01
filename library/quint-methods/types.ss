@@ -8,9 +8,19 @@
   :clan/poo/object
   (only-in :clan/poo/type define-type Any Object Function Type Type. Bool
            Record Symbol String List Exactly Or element?)
-  (only-in :deterministic-engineering/types LibraryNonemptyString))
+  (only-in :deterministic-engineering/types
+           LibraryNonemptyString
+           LibraryRenderScopeKind
+           LibraryRenderArtifactContract
+           LibraryGalleryProfileContract
+           LibraryRenderObligationContract))
 (export QuintTimeout QuintDepth QuintSeed QuintStepKind QuintExpectedExit
         QuintRuleRow QuintDepRow
+        LibraryRenderScopeKind
+        LibraryRenderArtifactContract
+        LibraryGalleryProfileContract
+        LibraryRenderObligationContract
+        QuintGalleryRenderObligationType
         QuintDomainModelShape QuintDomainModelType
         ThreatDomainModelType EngineeringDomainModelType
         EngineeringCatalogConfigContract ThreatCatalogConfigContract
@@ -68,8 +78,12 @@
            rules: [(List QuintRuleRow)]
            dependencies: [(List QuintDepRow)]
            invariant: [LibraryNonemptyString]
-           limits: [LibraryNonemptyString]))
+           limits: [LibraryNonemptyString]
+           gallery-profile: [LibraryGalleryProfileContract optional: #t]))
   sealed: #t)
+
+;; Alias of universal LibraryRenderObligationContract for Quint cases (10.223).
+(def QuintGalleryRenderObligationType LibraryRenderObligationContract)
 
 (define-type (QuintDomainModelType @ QuintDomainModelShape)
   identity: 'quint/domain-model

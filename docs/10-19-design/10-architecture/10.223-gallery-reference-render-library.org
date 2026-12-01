@@ -1,0 +1,135 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+#
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: 10.223 Gallery Reference Render Library and Multi-Model Bitmap Pipeline
+#+LANGUAGE: en
+#+PROPERTY: JD_ID 10.223
+
+* Problem and design intent
+=@deterministic-engineering/render= currently owns deterministic model capture
+(D2 / OpenSysML), Design briefs, Taste selection/review, and browser-measured
+ELK.js + SVG/PNG export. While that pipeline enforces strict semantic closure
+and geometry checks, its visual variability is bounded by layered box-and-arrow
+ELK layouts and a small fixed set of handwritten theme layers.
+
+To unlock top-conference-grade visual diversity (multi-panel narrative layouts,
+conceptual metaphors, rich architectural compositions) without losing model
+truthfulness or source traceability, this ADR decouples the renderer into four
+explicit boundaries:
+
+1. *Deterministic semantic frontend (retained)*: D2 / OpenSysML compilation,
+   =FigureInput=, =Design= (=audience=, =medium=, =message=, =questionRefs=,
+   =requiredSubjects=, =requiredRelations=, =focalSubjects=), and
+   =EvidenceProjection=.
+2. *Gallery Reference Library (P0, =./gallery=)*: Indexes and retrieves curated
+   top-conference Figure 1 / Teaser exemplars from
+   [[https://github.com/qwdwqfwq/topconf-paper-figure-gallery][qwdwqfwq/topconf-paper-figure-gallery]]
+   (ICLR, ICML, NeurIPS, CVPR, ACL, AAAI) by venue, admission tier, visual
+   pattern, license policy, and hybrid BM25 / embedding relevance, producing an
+   immutable =ReferencePack= bound to the captured =FigureInput=.
+3. *Agent-Native Style Induction and Bitmap Rendering (P1, =./generative=)*:
+   Because daily workflows already execute inside a multimodal LLM/Agent
+   environment, =./generative= embeds *no* OpenAI/vendor SDKs, HTTP clients, or
+   API keys. Instead, it exposes a pure, protocol-first pipeline:
+   - =prepareInductionPacket= bundles the locked =FigureInput= semantics +
+     materialized reference image paths for the host Agent to inspect natively
+     and emit a strict =StyleGrammar= (cached locally for reuse).
+   - =compileBitmapPrompt= deterministically compiles =SemanticSpec= +
+     =StyleGrammar= + reference image bindings into a hashed =BitmapRenderBrief=.
+   - =finalizeGenerativeBitmap= (or callback wrapper =renderGenerativeBitmap=)
+     accepts image bytes produced by the host Agent's native image generator (or
+     any host callback), encodes PNG/WebP via pinned Sharp, and emits a
+     =GenerativeReceipt=.
+   - P1 prioritizes the *Bitmap Image Backend* for maximum visual diversity,
+     while keeping room for an *SVG LLM Backend* and the existing *Deterministic
+     ELK Backend*.
+4. *Post-Render Semantic Fidelity Audit, Comparison and Two-Layer Dispatch (P2)*:
+   - *Semantic Fidelity Audit* (=prepareAuditPacket= / =recordFidelityAudit=):
+     Verifies rendered bitmap candidates against =Design.requiredSubjects=,
+     =Design.requiredRelations=, exact text labels, and =EvidenceProjection=
+     honesty invariants. Fail-closed: an audit cannot emit
+     =verdict: 'acceptable-candidate'= if any required subject/relation is
+     missing or any evidence-honesty violation is recorded. Audit authority
+     remains =candidate-audit-only= (never issued C, accepted Q, or review R).
+   - *Multi-Style Comparison Sheet* (=composeComparisonSheet=): Composites 2--6
+     candidates from distinct conference/pattern presets side-by-side via pinned
+     Sharp with preset, style-grammar, generator, and audit verdict banners,
+     returning PNG/WebP plus a =ComparisonReceipt=.
+   - *Two-Layer Runtime Dispatch* (=defineRenderGalleryProfile= /
+     =createDispatchEnvelope=):
+     1. *Layer 1 — AR-Native Default (=runtimeMode: 'ar-native'=)*: Each DE
+        mechanism or module declares its =RenderGalleryProfile= (in its Scheme
+        =interface.ss= or projected JSON manifest, specifying target venues,
+        tiers, visual patterns, license filter, and candidate presets). When
+        invoked inside an active LLM/Agent environment, the host Agent runs
+        style induction, bitmap generation, and fidelity audit natively with
+        zero external API keys.
+     2. *Layer 2 — Marlin Agent Core Bridge (=runtimeMode: 'marlin-agent-core'=)*:
+        Emits a strict, typed =MarlinRenderDispatchEnvelope= (carrying Marlin
+        =activeModel= / route alias, =InductionPacket= / =BitmapRenderBrief= /
+        =AuditPacket=, and binding hashes) so =marlin-agent-core= executes the
+        stage using its already-configured TOML model routes without =packages/render=
+        ever owning API credentials or HTTP vendor SDKs.
+
+* Package placement and upstream asset acquisition
+The new modules live inside =packages/render= (starting with the =./gallery=
+subpath export) rather than creating a separate workspace package or adding the
+upstream gallery directly as a Bun Git dependency in =node_modules=.
+
+Measured reasons against a direct Bun Git dependency into =node_modules=:
+- Upstream =qwdwqfwq/topconf-paper-figure-gallery= has no =package.json= (HTTP
+  404), so =bun add git+...= cannot resolve it without maintaining a separate
+  fork.
+- The full upstream Git repository is ~600 MiB (=614,292 KiB= on GitHub) due to
+  3,449 full-resolution JPEGs and binary assets. Pulling it during
+  =bun install --frozen-lockfile= would bloat CI, local setup, and downstream
+  consumers of =@deterministic-engineering/render=.
+
+Instead, =@deterministic-engineering/render/gallery= ships pure TypeScript code
+with zero additional npm dependencies and reads any local gallery checkout
+directory (=galleryRoot=). Its explicit =syncGalleryIndex= helper performs a
+pinned, blobless sparse Git checkout (=--filter=blob:none --depth 1 --sparse=)
+into a gitignored cache directory (default =.cache/figure-gallery=), fetching
+only =forge/data/= (~20 MiB) plus license/policy notices upfront. Individual
+reference images (typically 4--10 per figure) are materialized lazily via
+=materializeReferenceImages= from the same pinned commit SHA.
+
+* Licensing, attribution and REUSE compliance
+Upstream code and retrieval scripts are licensed under MIT (compatible with
+=LGPL-2.1-or-later=). However, per upstream =IMAGES_POLICY.md=, the paper
+figures under =images/= retain the copyright and licenses of their original
+authors and publishers (commonly CC BY 4.0 for ICLR, ICML, NeurIPS >= 2023,
+CVPR CVF Open Access, and ACL Anthology; academic fair use for AAAI; mixed
+terms for arXiv mirrors), subject to a 72-hour takedown policy.
+
+Controls enforced by this architecture:
+- Paper images and gallery index binaries are never committed to this Git
+  repository; they live only in gitignored local cache paths (=.cache/=).
+- Every retrieved =ReferenceItem= preserves full original attribution (=id=,
+  =venue=, =year=, =title=, =authors=, =paper=, =pdfSource=) and an explicit
+  license classification (=cc-by-4.0=, =arxiv-check-required=, or
+  =fair-use-only=).
+- =GalleryQuery.licenseFilter= defaults to =all= for internal layout
+  inspiration/reference retrieval, and supports =cc-by-only= when stricter
+  upstream filtering is required.
+
+* Determinism and trust boundary
+- *P0 retrieval is deterministic*: given the same pinned gallery index and
+  =GalleryQuery= (or =FigureInput=), =queryGallery= and =queryGalleryFromFigure=
+  produce an identical, deeply frozen =ReferencePack= with deterministic
+  tie-breaking and SHA-256 index/input bindings.
+- *P1 generative rendering is explicitly non-deterministic*: bitmap/LLM outputs
+  will carry a =GenerativeReceipt= (source hashes, =Design=, pinned gallery
+  commit, reference figure IDs, induced =StyleGrammar= hash, model/provider ID,
+  prompt hash, output hashes) and must never be conflated with deterministic
+  =RenderReceipt= or formal verification evidence (issued C, accepted Q, or
+  review R).
+
+* Priority roadmap
+| Phase | Scope | Primary deliverable |
+|-------+-------+---------------------|
+| P0 | Architecture contract + Gallery Reference Library | ADR 10.223, =@deterministic-engineering/render/gallery= (types, license classifier, BM25/concept/embedding ranker, =FigureInput= bridge, pinned sparse-git sync + lazy image materializer), unit tests, real 3,449-figure smoke test |
+| P1 | Two-stage Style Grammar Induction + Bitmap Image Backend | =@deterministic-engineering/render/generative= (=StyleGrammar= schema + cache, vision-LLM induction, pluggable Bitmap image provider adapters, =GenerativeReceipt=) |
+| P2 | Post-Render Fidelity Audit + Multi-Template Comparison | VLM/OCR semantic audit against =Design= + =EvidenceProjection=, batch multi-venue/multi-model comparison sheets |
+| P3 | Universal Scheme/TS Explanatory Render Contracts & CI Closure | Root =types.ss= sealed =LibraryRenderScopeKind= (=project= / =module= / =directory= / =subdomain= / =case=), open =render-kind= =LibraryRenderArtifactContract=, =LibraryGalleryProfileContract=, =LibraryRenderObligationContract=; 4th orthogonal =render.*= axis in =QuintProfiles=; live =gallery-profile:= on =BftQuorumLockModel=; TS =evaluateRenderCoverage= + progressive LLM entrypoints; README & full Scheme/TS/consumer verification |

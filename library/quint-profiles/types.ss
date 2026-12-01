@@ -7,7 +7,7 @@
         (only-in :clan/poo/type
                  define-type Object Type Bool Function Record Symbol List Any)
         (only-in :deterministic-engineering/library/quint-methods/types
-                 QuintTimeout QuintProfileType))
+                 QuintTimeout QuintProfileType QuintGalleryRenderObligationType))
 (export QuintLanguageSettings
         QuintLanguageConfig
         QuintConfigType
@@ -59,7 +59,9 @@
             assurance: [Object]
             bound: [Object]
             governance: [Object]
+            render: [Object]
             registry: [Object]
             converge: [Any]
-            model->profile: [(Function (list Object) (list QuintProfileType))])
+            model->profile: [(Function (list Object) (list QuintProfileType))]
+            model->gallery-obligation: [(Function (list Object) (list QuintGalleryRenderObligationType))])
     'identity 'quint-profiles/scope))

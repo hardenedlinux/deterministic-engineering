@@ -6,7 +6,7 @@
 (import
   :clan/poo/object
   (only-in :clan/poo/type Type Type. Object define-type element? raise-type-error)
-  (only-in :clan/poo/type Symbol String List Record Pair Exactly)
+  (only-in :clan/poo/type Symbol String Bool List Record Pair Exactly)
   (only-in :clan/poo/recursive/validation close-validation closed? closed-ref)
   (only-in :clan/poo/types/object-contract ObjectContract. refine)
   (only-in :tao3k/yuanxu/types/contracts YuanxuContract. yuanxu-predicate-type))
@@ -27,6 +27,20 @@
   LibrarySymbolPair
   LibrarySymbolTriple
   LibraryScopeBinding
+  LibraryRenderScopeKind
+  LibraryGalleryVenue
+  LibraryGalleryPattern
+  LibraryGalleryTier
+  LibraryGalleryLicenseFilter
+  LibraryGalleryRuntimeMode
+  LibraryVisualStyle
+  LibraryTextDensity
+  LibraryMetaphorMode
+  LibraryColorMood
+  LibraryVisualOptionsContract
+  LibraryRenderArtifactContract
+  LibraryGalleryProfileContract
+  LibraryRenderObligationContract
   LibraryRuleCatalogShape
   LibraryCatalogConfigContract
   library-catalog-scope-contract
@@ -96,6 +110,120 @@
      language-validation
      correspondence
      research-hypothesis)))
+(def LibraryRenderScopeKind
+  (finite-type
+   'library/render-scope-kind
+   '(project module directory subdomain case)))
+(def LibraryGalleryVenue
+  (finite-type
+   'library/gallery-venue
+   '(iclr icml neurips cvpr acl aaai)))
+(def LibraryGalleryPattern
+  (finite-type
+   'library/gallery-pattern
+   '(architecture comparison conceptual framework pipeline results taxonomy teaser)))
+(def LibraryGalleryTier
+  (finite-type
+   'library/gallery-tier
+   '(oral spotlight)))
+(def LibraryGalleryLicenseFilter
+  (finite-type
+   'library/gallery-license-filter
+   '(all cc-by-only)))
+(def LibraryGalleryRuntimeMode
+  (finite-type
+   'library/gallery-runtime-mode
+   '(ar-native marlin-agent-core)))
+(def LibraryVisualStyle
+  (finite-type
+   'library/visual-style
+   '(schematic editorial-illustrated isometric-3d hand-drawn-academic story-storyboard)))
+(def LibraryTextDensity
+  (finite-type
+   'library/text-density
+   '(minimal concise detailed)))
+(def LibraryMetaphorMode
+  (finite-type
+   'library/metaphor-mode
+   '(literal symbolic-icons narrative-scene)))
+(def LibraryColorMood
+  (finite-type
+   'library/color-mood
+   '(academic-pastel vibrant-editorial blueprint-technical high-contrast-vivid)))
+;; Visual expressiveness & text-relief options so LLMs render vivid, lively mechanism
+;; illustrations instead of text-heavy box-and-arrow walls (10.223).
+(define-type
+  (LibraryVisualOptionsContract
+   @
+   (Record
+     style: [LibraryVisualStyle optional: #t]
+     text-density: [LibraryTextDensity optional: #t]
+     metaphor-mode: [LibraryMetaphorMode optional: #t]
+     color-mood: [LibraryColorMood optional: #t]
+     max-words-per-label: [(yuanxu-predicate-type
+                            'library/max-words-per-label
+                            (lambda (n) (and (exact-integer? n) (>= n 1) (<= n 16))))
+                           optional: #t]
+     vivid-motifs: [(List LibraryNonemptyString) optional: #t]))
+  sealed:
+  #t)
+;; Open-extensible explanatory figure/illustration artifact for any project, module,
+;; directory, subdomain, or case (10.223). render-kind is intentionally open text
+;; (e.g. "architecture-overview", "directory-map", "workflow", "protocol-diagram",
+;; "threat-surface", "implementation-walkthrough").
+(define-type
+  (LibraryRenderArtifactContract
+   @
+   (Record
+     id: [LibraryNonemptyString]
+     render-kind: [LibraryNonemptyString]
+     title: [LibraryNonemptyString optional: #t]
+     purpose: [LibraryNonemptyString optional: #t]
+     target-image: [LibraryNonemptyString]
+     preset-id: [LibraryNonemptyString optional: #t]
+     venues: [(List LibraryGalleryVenue) optional: #t]
+     patterns: [(List LibraryGalleryPattern) optional: #t]
+     tiers: [(List LibraryGalleryTier) optional: #t]
+     visual: [LibraryVisualOptionsContract optional: #t]
+     prompt-hint: [LibraryNonemptyString optional: #t]))
+  sealed:
+  #t)
+;; Universal declarative Gallery Profile value attachable to ANY project, module,
+;; directory, subdomain, or case contract (10.223). Sealed to reject API keys or
+;; uncontracted slots while keeping explanatory render kinds open.
+(define-type
+  (LibraryGalleryProfileContract
+   @
+   (Record
+     scope-kind: [LibraryRenderScopeKind optional: #t]
+     subject-path: [LibraryNonemptyString optional: #t]
+     preset-id: [LibraryNonemptyString]
+     venues: [(List LibraryGalleryVenue)]
+     patterns: [(List LibraryGalleryPattern)]
+     tiers: [(List LibraryGalleryTier) optional: #t]
+     license-filter: [LibraryGalleryLicenseFilter optional: #t]
+     runtime-mode: [LibraryGalleryRuntimeMode optional: #t]
+     target-image: [LibraryNonemptyString optional: #t]
+     artifacts: [(List LibraryRenderArtifactContract) optional: #t]
+     visual: [LibraryVisualOptionsContract optional: #t]
+     prompt-hint: [LibraryNonemptyString optional: #t]))
+  sealed:
+  #t)
+;; Universal render obligation projected for any project, module, directory, subdomain,
+;; or case so LLMs receive a progressive natural-language entry without omissions.
+(define-type
+  (LibraryRenderObligationContract
+   @
+   (Record
+     identity: [Symbol]
+     scope-kind: [LibraryRenderScopeKind]
+     subject-path: [LibraryNonemptyString]
+     declared?: [Bool]
+     gallery-profile: [LibraryGalleryProfileContract optional: #t]
+     suggested-preset-id: [LibraryNonemptyString]
+     progressive-entry: [LibraryNonemptyString]))
+  sealed:
+  #t)
 (define-type
   (LibraryReferenceContract
    @

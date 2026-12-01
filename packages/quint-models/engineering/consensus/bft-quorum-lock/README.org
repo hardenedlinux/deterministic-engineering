@@ -11,8 +11,11 @@
 - *Model Identity*: =engineering.consensus.bft-quorum-lock=
 - *Subdomain*: =quint.engineering.consensus=
 - *Quint Module*: =consensus_bft_quorum_lock= (=[[file:BftQuorumLock.qnt][BftQuorumLock.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/consensus/bft-quorum-lock/BftQuorumLock=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=9=
+
+[[file:figure.png]]
 
 * Emergent Safety Invariant
 

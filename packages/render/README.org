@@ -344,3 +344,47 @@ it is not silently substituted into the raster interface based on size alone.
 for actual repository figures under =.cache/render/raster-comparison/=. It also
 reports existing SVG sizes separately. Hosts choose which artifact to publish, avoiding duplicate
 committed assets and retaining existing source/publication checks.
+
+* Top-conference Gallery Reference Library and Agent-Native Generative Rendering
+=@deterministic-engineering/render/gallery= and
+=@deterministic-engineering/render/generative= decouple semantic truth (=FigureInput=,
+=Design=, =EvidenceProjection=) from visual style diversity by using
+[[https://github.com/qwdwqfwq/topconf-paper-figure-gallery][qwdwqfwq/topconf-paper-figure-gallery]]
+as a pinned, external reference library.
+
+- *Sparse-Git index & lazy materialization* (=./gallery=): =syncGalleryIndex=
+  checks out only =forge/data/= (~12 MiB vs ~600 MiB upstream) at a pinned commit
+  SHA into a gitignored cache (default =.cache/figure-gallery=); paper images are
+  never committed to Git. =queryGallery= / =queryGalleryFromFigure= filter by
+  venue, admission tier, visual pattern, aspect ratio and =licenseFilter=
+  (=all= default or =cc-by-only=), and =materializeReferenceImages= lazily fetches
+  only the selected reference JPEGs with SHA-256 verification and full attribution.
+- *Zero-API-Key Two-Layer Execution* (=./generative=):
+  1. =ar-native= (default): =prepareInductionPacket=, =defineStyleGrammar=,
+     =compileBitmapPrompt=, =finalizeGenerativeBitmap=, =prepareAuditPacket= and
+     =recordFidelityAudit= run natively inside the host LLM/Agent environment with
+     no embedded vendor SDKs or credentials.
+  2. =marlin-agent-core=: =createDispatchEnvelope= emits credential-free
+     =de.render.dispatch.v1= envelopes carrying only Marlin TOML model aliases.
+- *Vivid Visual & Text-Relief Options* (=VisualOptions=, =VIVID_VISUAL_PRESETS=,
+  Scheme =LibraryVisualOptionsContract=): configure =style=
+  (=schematic= / =editorial-illustrated= / =isometric-3d= / =hand-drawn-academic= /
+  =story-storyboard=), =textDensity= (=minimal= / =concise= / =detailed=),
+  =metaphorMode= (=literal= / =symbolic-icons= / =narrative-scene=), =colorMood=,
+  =maxWordsPerLabel=, and domain =vividMotifs= to replace walls of text with
+  expressive mechanism storytelling.
+- *Fail-closed audit & multi-style comparison*: =recordFidelityAudit= refuses
+  =acceptable-candidate= if any required subject/relation is missing or any
+  =missing=/=counter=/=conflict= evidence is depicted as verified.
+  =composeComparisonSheet= stitches 2--6 style candidates via Sharp with audit
+  badges and receipts.
+- *Universal project/module/directory/subdomain/case coverage*:
+  =evaluateRenderCoverage=, =scanDirectoryModulesRenderCoverage= and
+  =scanQuintModelsGalleryCoverage= pair with the sealed Scheme
+  =LibraryGalleryProfileContract= / =LibraryRenderArtifactContract= /
+  =LibraryRenderObligationContract= in root =types.ss= so every project, module,
+  directory, subdomain or case declares its explanatory diagrams (open
+  =render-kind=) and emits progressive natural-language LLM entrypoints whenever
+  a =gallery-profile:= or target image is missing.
+
+See [[../../docs/10-19-design/10-architecture/10.223-gallery-reference-render-library.org][10.223 Gallery Reference Render Library]].

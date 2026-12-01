@@ -20,6 +20,8 @@
                  ZeroTrustPepPdpModel)
         (only-in :deterministic-engineering/packages/quint-models/threat/identity/oauth-token-lifecycle/objects
                  OAuthTokenLifecycleModel)
+        (only-in :deterministic-engineering/packages/quint-models/engineering/consensus/bft-quorum-lock/objects
+                 BftQuorumLockModel)
         (only-in :deterministic-engineering/packages/quint-models/engineering/gc/tricolor-write-barrier/objects
                  TricolorWriteBarrierModel)
         (only-in :deterministic-engineering/packages/quint-models/engineering/parallel/hazard-pointers-tso/objects
@@ -32,7 +34,9 @@
         :deterministic-engineering/library/quint-methods/grammar
         (only-in :deterministic-engineering/library/quint-profiles/types QuintConfigType)
         (only-in :deterministic-engineering/library/quint-profiles/objects
-                 quint-model->verification-profile)
+                 QuintRenderProfiles
+                 quint-model->verification-profile
+                 quint-model->gallery-obligation)
         (only-in "../../../support/quint-model-qualification.ss" read-quint-model-source))
 (export quint-methods-projection-contracts-test)
 
@@ -222,4 +226,78 @@
                 (.o deterministic-engineering:
                     (.o languages:
                         (.o quint: (.o settings: (.o timeout: 999))))))))
+        TypeError?))
+
+    (yuanxu-test-case "sealed LibraryGalleryProfileContract & progressive render obligation across Subdomain Cases (10.223)"
+      ;; Case with explicit gallery-profile passes EngineeringDomainModelType and projects declared?: #t
+      (validate EngineeringDomainModelType BftQuorumLockModel)
+      (def bft-ob (quint-model->gallery-obligation BftQuorumLockModel))
+      (validate QuintGalleryRenderObligationType bft-ob)
+      (check-equal? (.get bft-ob declared?) #t)
+      (check-equal? (.get bft-ob suggested-preset-id) "iclr-framework")
+      (check-equal? (.get bft-ob gallery-profile preset-id) "iclr-framework")
+      (check-equal? (.get bft-ob gallery-profile runtime-mode) 'ar-native)
+      (check-equal? (.get bft-ob gallery-profile visual style) 'editorial-illustrated)
+      (check-equal? (.get bft-ob gallery-profile visual text-density) 'minimal)
+      (check-equal? (.get bft-ob gallery-profile visual max-words-per-label) 4)
+      ;; Case without explicit gallery-profile projects declared?: #f + subdomain-tailored progressive LLM prompt
+      (def gc-ob (quint-model->gallery-obligation TricolorWriteBarrierModel))
+      (validate QuintGalleryRenderObligationType gc-ob)
+      (check-equal? (.get gc-ob declared?) #f)
+      (check-equal? (.get gc-ob suggested-preset-id) "cvpr-pipeline")
+      (check-equal? (and (string-contains (.get gc-ob progressive-entry) "gallery-profile:") #t) #t)
+      ;; Converged render.* profile slot satisfies obligation declaratively
+      (def gc-with-slot
+        (quint-model->gallery-obligation
+          TricolorWriteBarrierModel
+          (.o gallery-profile: (.get QuintRenderProfiles cvpr-pipeline values gallery-profile))))
+      (check-equal? (.get gc-with-slot declared?) #t)
+      (check-equal? (.get gc-with-slot gallery-profile preset-id) "cvpr-pipeline")
+      ;; Universal project/module/directory explanatory gallery-profile with open render-kind & multi-artifacts
+      (def project-render-profile
+        (validate LibraryGalleryProfileContract
+          (.o scope-kind: 'project
+              subject-path: "packages/render"
+              preset-id: "iclr-framework"
+              venues: '(iclr neurips cvpr)
+              patterns: '(architecture framework pipeline)
+              runtime-mode: 'ar-native
+              artifacts:
+              (list
+                (.o id: "module-map"
+                    render-kind: "directory-and-module-map"
+                    title: "Render Package Directory & Responsibility Map"
+                    purpose: "Explain packages/render source layout, gallery sparse cache, and generative pipeline."
+                    target-image: "docs/render-module-map.png")
+                (.o id: "workflow-explainer"
+                    render-kind: "two-layer-execution-flow"
+                    target-image: "docs/render-workflow.png")))))
+      (check-equal? (.get project-render-profile scope-kind) 'project)
+      (check-equal? (length (.get project-render-profile artifacts)) 2)
+      ;; Sealed contract mechanically rejects API keys, invalid scope-kind, invalid venues, and invalid patterns
+      (check-exception
+        (validate LibraryGalleryProfileContract
+          (.o preset-id: "bad-key"
+              venues: '(iclr)
+              patterns: '(framework)
+              api-key: "sk-forbidden"))
+        TypeError?)
+      (check-exception
+        (validate LibraryGalleryProfileContract
+          (.o preset-id: "bad-venue"
+              venues: '(unknown-conf)
+              patterns: '(framework)))
+        TypeError?)
+      (check-exception
+        (validate LibraryGalleryProfileContract
+          (.o preset-id: "bad-pattern"
+              venues: '(neurips)
+              patterns: '(unknown-style)))
+        TypeError?)
+      (check-exception
+        (validate LibraryGalleryProfileContract
+          (.o preset-id: "bad-visual"
+              venues: '(iclr)
+              patterns: '(framework)
+              visual: (.o style: 'unknown-visual-style)))
         TypeError?))))

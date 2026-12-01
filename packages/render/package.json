@@ -54,6 +54,8 @@
     "./layouts": "./src/layouts.ts",
     "./design": "./src/design.ts",
     "./taste": "./src/taste.ts",
+    "./gallery": "./src/gallery.ts",
+    "./generative": "./src/generative.ts",
     "./package.json": "./package.json"
   },
   "files": [

@@ -13,6 +13,8 @@
         (only-in :tao3k/yuanxu/module-system/convergence/bridge
                  converge-selected-graph apply-graph-runtime-overlay)
         (only-in :deterministic-engineering/library/quint-methods/types
+                 LibraryGalleryProfileContract
+                 QuintGalleryRenderObligationType
                  QuintProfileType))
 (export QuintModelSlotSpecs
         QuintModelDefaultSlots
@@ -21,10 +23,12 @@
         QuintAssuranceProfiles
         QuintBoundProfiles
         QuintGovernanceProfiles
+        QuintRenderProfiles
         QuintProfileRegistry
         converge-quint-graph
         apply-quint-runtime-profile
-        quint-model->verification-profile)
+        quint-model->verification-profile
+        quint-model->gallery-obligation)
 
 ;; Monotonic boolean meet: once #t is demanded (e.g. by Band 5 GovernanceFloor),
 ;; no peer or override can weaken it back to #f.
@@ -60,7 +64,11 @@
     (make-slot-spec 'seed
       stage: 'runtime
       combiner: 'exclusive
-      default: 7)))
+      default: 7)
+    (make-slot-spec 'gallery-profile
+      stage: 'assembly
+      combiner: 'exclusive
+      default: #f)))
 
 (def QuintModelDefaultSlots
   (.o verify-depth: 12
@@ -135,10 +143,56 @@
       (.o require-countermodels?: #t
           require-emergent-invariants?: #t))))
 
+;; ── Axis 4: render.* (Top-conference Gallery Profile values for declarative rendering, 10.223) ──
+(def QuintRenderProfiles
+  (.o
+    iclr-framework:
+    (make-global-profile 'render.iclr-framework
+      (list (by-tag 'quint.model))
+      (.o gallery-profile:
+          (validate LibraryGalleryProfileContract
+            (.o preset-id: "iclr-framework"
+                venues: '(iclr neurips)
+                patterns: '(framework architecture)
+                tiers: '(oral spotlight)
+                license-filter: 'cc-by-only
+                runtime-mode: 'ar-native
+                target-image: "figure.png"
+                visual: (.o style: 'editorial-illustrated
+                            text-density: 'minimal
+                            metaphor-mode: 'narrative-scene
+                            color-mood: 'vibrant-editorial
+                            max-words-per-label: 4)
+                prompt-hint: "Two-zone ICLR/NeurIPS architectural overview separating reusable formal invariants from bounded state transitions."))))
+    cvpr-pipeline:
+    (make-global-profile 'render.cvpr-pipeline
+      (list (by-tag 'quint.model))
+      (.o gallery-profile:
+          (validate LibraryGalleryProfileContract
+            (.o preset-id: "cvpr-pipeline"
+                venues: '(cvpr icml)
+                patterns: '(pipeline architecture)
+                license-filter: 'all
+                runtime-mode: 'ar-native
+                target-image: "figure.png"
+                prompt-hint: "Three-stage ICML/CVPR technical pipeline illustrating sequential phases, state handoffs, and safety boundaries."))))
+    neurips-conceptual:
+    (make-global-profile 'render.neurips-conceptual
+      (list (by-tag 'quint.model))
+      (.o gallery-profile:
+          (validate LibraryGalleryProfileContract
+            (.o preset-id: "neurips-conceptual"
+                venues: '(neurips acl iclr)
+                patterns: '(conceptual teaser)
+                license-filter: 'all
+                runtime-mode: 'ar-native
+                target-image: "figure.png"
+                prompt-hint: "Conceptual NeurIPS/ACL visual narrative contrasting safe transitions against adversarial countermodel failure modes."))))))
+
 ;; Canonical dotted-namespace registry auto-discovered via profile-catalog: on QuintProfiles.
 ;; Uses object<-alist so dotted symbols ('assurance.bounded-proof) are flat keys,
-;; while QuintAssuranceProfiles / QuintBoundProfiles / QuintGovernanceProfiles remain
-;; clean nested POO objects for direct Scheme callers.
+;; while QuintAssuranceProfiles / QuintBoundProfiles / QuintGovernanceProfiles / QuintRenderProfiles
+;; remain clean nested POO objects for direct Scheme callers.
 (def QuintProfileRegistry
   (object<-alist
     (list
@@ -152,7 +206,10 @@
       (cons 'bound.extended-counterexample (.get QuintBoundProfiles extended-counterexample))
       (cons 'bound.deep-counterexample (.get QuintBoundProfiles deep-counterexample))
       (cons 'governance.mandatory-countermodels (.get QuintGovernanceProfiles mandatory-countermodels))
-      (cons 'governance.zero-trust-assurance (.get QuintGovernanceProfiles zero-trust-assurance)))))
+      (cons 'governance.zero-trust-assurance (.get QuintGovernanceProfiles zero-trust-assurance))
+      (cons 'render.iclr-framework (.get QuintRenderProfiles iclr-framework))
+      (cons 'render.cvpr-pipeline (.get QuintRenderProfiles cvpr-pipeline))
+      (cons 'render.neurips-conceptual (.get QuintRenderProfiles neurips-conceptual)))))
 
 (def (converge-quint-graph graph (extra-registry #f))
   (converge-selected-graph graph
@@ -187,3 +244,57 @@
         positive-depth: pos-depth
         negative-depth: neg-depth
         require-countermodels?: req-cm?)))
+
+(def (suggest-preset-for-domain-dir dir)
+  (cond
+    ((or (string-prefix? "engineering/concurrency/" dir)
+         (string-prefix? "engineering/parallel/" dir)
+         (string-prefix? "engineering/gc/" dir))
+     "cvpr-pipeline")
+    ((string-prefix? "threat/" dir)
+     "neurips-conceptual")
+    (else "iclr-framework")))
+
+;; Project a sealed QuintGalleryRenderObligationType from any Subdomain / Sub-subdomain / Case
+;; model + optional converged slots, giving LLMs a progressive natural-language entry (10.223).
+(def (quint-model->gallery-obligation target-model (effective-slots #f))
+  (def dir (.get target-model domain-dir))
+  (def id-sym (.get target-model identity))
+  (def explicit-profile
+    (and (.slot? target-model 'gallery-profile)
+         (.ref target-model 'gallery-profile)))
+  (def slot-profile
+    (and effective-slots
+         (.slot? effective-slots 'gallery-profile)
+         (.ref effective-slots 'gallery-profile)))
+  (def chosen (or explicit-profile slot-profile))
+  (def suggested (suggest-preset-for-domain-dir dir))
+  (if chosen
+      (let* ((validated (validate LibraryGalleryProfileContract chosen))
+             (preset (.get validated preset-id))
+             (target (if (.slot? validated 'target-image) (.ref validated 'target-image) "figure.png")))
+        (validate QuintGalleryRenderObligationType
+          (.o identity: id-sym
+              scope-kind: 'case
+              subject-path: dir
+              declared?: #t
+              gallery-profile: validated
+              suggested-preset-id: preset
+              progressive-entry:
+              (string-append
+                "Case `" (symbol->string id-sym) "` (" dir ") declares gallery-profile preset `"
+                preset "` targeting `" target "`. If `" target "` is missing, run "
+                "@deterministic-engineering/render (/gallery + /generative) in AR-native or Marlin mode "
+                "to retrieve top-conference references, induce StyleGrammar, generate the explanatory diagram, and record its FidelityAuditReport."))))
+      (validate QuintGalleryRenderObligationType
+        (.o identity: id-sym
+            scope-kind: 'case
+            subject-path: dir
+            declared?: #f
+            suggested-preset-id: suggested
+            progressive-entry:
+            (string-append
+              "Case `" (symbol->string id-sym) "` (" dir ") has no declared `gallery-profile:` yet. "
+              "Step 1: add a `gallery-profile:` value (LibraryGalleryProfileContract, suggested preset `"
+              suggested "`) to `" dir "/objects.ss` (or select `render." suggested "` in init.ss). "
+              "Step 2: invoke @deterministic-engineering/render (/gallery + /generative) to generate and audit its explanatory diagram(s) so this mechanism is never undocumented.")))))

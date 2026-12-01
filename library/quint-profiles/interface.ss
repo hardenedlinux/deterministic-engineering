@@ -29,7 +29,9 @@
         assurance: QuintAssuranceProfiles
         bound: QuintBoundProfiles
         governance: QuintGovernanceProfiles
+        render: QuintRenderProfiles
         registry: QuintProfileRegistry
         converge: converge-quint-graph
-        model->profile: quint-model->verification-profile))
+        model->profile: quint-model->verification-profile
+        model->gallery-obligation: quint-model->gallery-obligation))
   features: (.o))
