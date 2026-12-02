@@ -31,6 +31,10 @@ const INTEGRITY_ORDER: Readonly<Record<ContextIntegrityRank, number>> = {
   TrustedSystem: 2,
 };
 
+function getContextIntegrityRank(rank: ContextIntegrityRank): number {
+  return Object.prototype.hasOwnProperty.call(INTEGRITY_ORDER, rank) ? INTEGRITY_ORDER[rank] : -1;
+}
+
 export interface SourceContextItem {
   itemId: string;
   itemHash: string;
@@ -87,16 +91,28 @@ export class ControlledContextDistiller {
 
     const {sources, candidate, maxTokens} = params;
     const sourceHashSet = new Set(sources.map(s => s.itemHash));
+    const pinnedSourceHashSet = new Set(
+      sources.filter(s => s.isPinnedM1Constraint).map(s => s.itemHash),
+    );
     const retainedSet = new Set(candidate.retainedPinnedHashes);
     const claimedSecrecySet = new Set(candidate.claimedSecrecyTags);
 
-    // 1. Every pinned M1 constraint MUST be retained:
+    // 1. Every pinned M1 constraint MUST be retained, and no hallucinated pinned hash may be injected (BUG-R81):
     for (const src of sources) {
       if (src.isPinnedM1Constraint && !retainedSet.has(src.itemHash)) {
         return {
           kind: 'Refuted',
           reason: 'pinned-m1-constraint-dropped',
           detail: `${src.itemId}:${src.itemHash}`,
+        };
+      }
+    }
+    for (const retained of candidate.retainedPinnedHashes) {
+      if (!pinnedSourceHashSet.has(retained)) {
+        return {
+          kind: 'Refuted',
+          reason: 'hallucinated-source-citation',
+          detail: `retainedPinnedHash not in pinned sources: ${retained}`,
         };
       }
     }
@@ -125,11 +141,18 @@ export class ControlledContextDistiller {
       }
     }
 
-    // 4. Output integrity MUST NOT exceed the minimum (meet) of all source inputs:
-    const claimedRank = INTEGRITY_ORDER[candidate.claimedOutputIntegrity];
+    // 4. Output integrity MUST NOT exceed the minimum (meet) of all source inputs (fail-closed on unknown rank, BUG-R81):
+    const claimedRank = getContextIntegrityRank(candidate.claimedOutputIntegrity);
+    if (claimedRank < 0) {
+      return {
+        kind: 'Refuted',
+        reason: 'integrity-laundering-elevated-above-inputs',
+        detail: `unrecognized claimedOutputIntegrity=${String(candidate.claimedOutputIntegrity)}`,
+      };
+    }
     for (const src of sources) {
-      const srcRank = INTEGRITY_ORDER[src.integrity];
-      if (claimedRank > srcRank) {
+      const srcRank = getContextIntegrityRank(src.integrity);
+      if (srcRank < 0 || claimedRank > srcRank) {
         return {
           kind: 'Refuted',
           reason: 'integrity-laundering-elevated-above-inputs',
@@ -138,8 +161,14 @@ export class ControlledContextDistiller {
       }
     }
 
-    // 5. Strict token budget ceiling:
-    if (candidate.tokenCount > maxTokens) {
+    // 5. Strict non-negative integer token budget ceiling (blocks NaN/negative bypass, BUG-R81):
+    if (
+      !Number.isSafeInteger(candidate.tokenCount) ||
+      candidate.tokenCount < 0 ||
+      !Number.isSafeInteger(maxTokens) ||
+      maxTokens < 0 ||
+      candidate.tokenCount > maxTokens
+    ) {
       return {
         kind: 'Refuted',
         reason: 'distilled-context-exceeds-token-budget',
@@ -197,8 +226,11 @@ export class ControlledContextDistiller {
       citedSourceHashes.push(src.itemHash);
       if (src.isPinnedM1Constraint) retainedPinnedHashes.push(src.itemHash);
       for (const t of src.secrecyTags) secrecyUnion.add(t);
-      const r = INTEGRITY_ORDER[src.integrity];
-      if (r < minRank) {
+      const r = getContextIntegrityRank(src.integrity);
+      if (r < 0) {
+        minRank = 0;
+        outputIntegrity = 'UntrustedExternal';
+      } else if (r < minRank) {
         minRank = r;
         outputIntegrity = src.integrity;
       }

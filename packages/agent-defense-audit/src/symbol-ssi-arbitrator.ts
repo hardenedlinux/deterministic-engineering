@@ -109,7 +109,31 @@ export interface MultiAgentArbitrationResult {
 // ── Path Normalization & Cross-File Import Resolution ──
 
 function normFile(p: string): string {
-  return posix.normalize(p.replace(/\\/g, '/')).replace(/^\.\//, '');
+  const normalized = posix.normalize(p.replace(/\\/g, '/')).replace(/^\.\//, '');
+  if (
+    normalized.length === 0 ||
+    normalized === '..' ||
+    normalized.startsWith('../') ||
+    normalized.startsWith('/') ||
+    normalized === '__proto__' ||
+    normalized === 'constructor' ||
+    normalized === 'prototype'
+  ) {
+    throw new Error(`Unsafe workspace-relative file path in SSI arbitrator: '${p}'`);
+  }
+  return normalized;
+}
+
+function normalizeModifiedFilesMap(modifiedFiles: Record<string, string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [rawPath, content] of Object.entries(modifiedFiles)) {
+    const file = normFile(rawPath);
+    if (out.has(file) && out.get(file) !== content) {
+      throw new Error(`Conflicting duplicate path aliases for '${file}' in single agent proposal`);
+    }
+    out.set(file, content);
+  }
+  return out;
 }
 
 function resolveRelativeImport(
@@ -558,24 +582,25 @@ export function extractFileSymbolProfile(
 
 function computeAgentSymbolSets(
   baseFiles: Record<string, string>,
-  modifiedFiles: Record<string, string>,
+  normalizedModified: Map<string, string>,
 ): {
   changedFiles: Set<string>;
   writes: Map<string, SymbolWriteRecord>;
   reads: Set<string>;
 } {
   const knownFiles = new Set<string>([
-    ...Object.keys(baseFiles).map(normFile),
-    ...Object.keys(modifiedFiles).map(normFile),
+    ...Object.keys(baseFiles),
+    ...normalizedModified.keys(),
   ]);
 
   const changedFiles = new Set<string>();
   const writes = new Map<string, SymbolWriteRecord>();
   const reads = new Set<string>();
 
-  for (const [rawPath, newSrc] of Object.entries(modifiedFiles)) {
-    const file = normFile(rawPath);
-    const oldSrc = baseFiles[file] ?? baseFiles[rawPath];
+  for (const [file, newSrc] of normalizedModified.entries()) {
+    const oldSrc = Object.prototype.hasOwnProperty.call(baseFiles, file)
+      ? baseFiles[file]
+      : undefined;
     if (oldSrc === newSrc) continue;
     changedFiles.add(file);
 
@@ -667,38 +692,54 @@ export function arbitrateConcurrentWorkspaces(params: {
   activeLeaseEpoch: number;
   kv: ContentAddressedKvStore;
 }): MultiAgentArbitrationResult {
+  if (!Number.isSafeInteger(params.activeLeaseEpoch) || params.activeLeaseEpoch < 0) {
+    throw new Error(`Invalid activeLeaseEpoch: ${params.activeLeaseEpoch}`);
+  }
   const normalizedBase: Record<string, string> = {};
   for (const [k, v] of Object.entries(params.baseFiles)) {
     normalizedBase[normFile(k)] = v;
   }
 
+  // Reject duplicate agentId proposals so one proposal cannot silently overwrite another's ReadSet/WriteSet (BUG-R82):
+  const seenAgentIds = new Set<string>();
+  for (const p of params.proposals) {
+    if (p.agentId.trim().length === 0) {
+      throw new Error('Proposal agentId must be non-empty');
+    }
+    if (seenAgentIds.has(p.agentId)) {
+      throw new Error(`Duplicate concurrent proposal for agentId '${p.agentId}'`);
+    }
+    seenAgentIds.add(p.agentId);
+  }
+
   // 1. M3 Monotonic Lease Fencing: isolate stalled agents immediately.
   const fencedAgents: FencedAgentRecord[] = [];
-  const liveProposals: ConcurrentAgentWorkspace[] = [];
+  const liveProposals: Array<{proposal: ConcurrentAgentWorkspace; modifiedMap: Map<string, string>}> =
+    [];
   for (const p of params.proposals) {
-    if (p.fencingEpoch !== params.activeLeaseEpoch) {
+    if (!Number.isSafeInteger(p.fencingEpoch) || p.fencingEpoch !== params.activeLeaseEpoch) {
       fencedAgents.push({
         agentId: p.agentId,
         expectedEpoch: params.activeLeaseEpoch,
         actualEpoch: p.fencingEpoch,
       });
     } else {
-      liveProposals.push(p);
+      liveProposals.push({proposal: p, modifiedMap: normalizeModifiedFilesMap(p.modifiedFiles)});
     }
   }
 
-  // 2. Automatic AST Symbol ReadSet / WriteSet extraction per live agent.
+  // 2. Automatic AST Symbol ReadSet / WriteSet extraction per live agent (using canonical normalized maps, BUG-R82).
   const extracted = new Map<
     string,
     {changedFiles: Set<string>; writes: Map<string, SymbolWriteRecord>; reads: Set<string>}
   >();
   const fileWriters = new Map<string, Array<{agentId: string; content: string}>>();
 
-  for (const p of liveProposals) {
-    const sets = computeAgentSymbolSets(normalizedBase, p.modifiedFiles);
+  for (const {proposal: p, modifiedMap} of liveProposals) {
+    const sets = computeAgentSymbolSets(normalizedBase, modifiedMap);
     extracted.set(p.agentId, sets);
     for (const file of sets.changedFiles) {
-      const content = p.modifiedFiles[file] ?? p.modifiedFiles[`./${file}`] ?? '';
+      const content = modifiedMap.get(file)!;
       const arr = fileWriters.get(file) ?? [];
       arr.push({agentId: p.agentId, content});
       fileWriters.set(file, arr);
@@ -723,9 +764,9 @@ export function arbitrateConcurrentWorkspaces(params: {
   const rawEdges: Omit<SymbolRwAntidependency, 'cyclic'>[] = [];
   const rwAdj = new Map<string, Set<string>>();
 
-  for (const reader of liveProposals) {
+  for (const {proposal: reader} of liveProposals) {
     const readerSets = extracted.get(reader.agentId)!;
-    for (const writer of liveProposals) {
+    for (const {proposal: writer} of liveProposals) {
       if (reader.agentId === writer.agentId) continue;
       const writerSets = extracted.get(writer.agentId)!;
 
@@ -789,7 +830,7 @@ export function arbitrateConcurrentWorkspaces(params: {
   const revalidationPackets: BoundedRevalidationPacket[] = [];
   const mergedFiles: Record<string, string> = {...normalizedBase};
 
-  for (const p of liveProposals) {
+  for (const {proposal: p, modifiedMap} of liveProposals) {
     const id = p.agentId;
     if (wwBlockedAgents.has(id)) continue;
 
@@ -819,8 +860,8 @@ export function arbitrateConcurrentWorkspaces(params: {
     }
 
     admittedAgents.push(id);
-    for (const [rawPath, content] of Object.entries(p.modifiedFiles)) {
-      mergedFiles[normFile(rawPath)] = content;
+    for (const [file, content] of modifiedMap.entries()) {
+      mergedFiles[file] = content;
     }
   }
 

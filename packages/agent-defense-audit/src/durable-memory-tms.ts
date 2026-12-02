@@ -87,7 +87,11 @@ export class DurableMemoryTmsStore {
   constructor(
     private readonly kv: ContentAddressedKvStore,
     private readonly defaultQuorumSize = 2,
-  ) {}
+  ) {
+    if (!Number.isSafeInteger(defaultQuorumSize) || defaultQuorumSize < 1) {
+      throw new Error(`Invalid defaultQuorumSize: ${defaultQuorumSize}`);
+    }
+  }
 
   getBelief(beliefId: string): MemoryBeliefNode | undefined {
     return this.beliefs.get(beliefId);
@@ -176,7 +180,8 @@ export class DurableMemoryTmsStore {
     if (this.immunizedClaimDigests.has(node.claimDigest) || node.status === 'RetractedPoisoned') {
       return {kind: 'Refuted', reason: 'poisoned-claim-immunized'};
     }
-    if (node.sourceIntegrity === 'UntrustedExternal') {
+    // Fail-closed integrity check (BUG-R80): unrecognized sourceIntegrity cannot bypass quarantine!
+    if (node.sourceIntegrity !== 'TrustedSystem' && node.sourceIntegrity !== 'VerifiedInternal') {
       return {kind: 'Refuted', reason: 'untrusted-source-quarantined'};
     }
 
@@ -185,18 +190,31 @@ export class DurableMemoryTmsStore {
       return {kind: 'Refuted', reason: 'supporting-belief-not-verified'};
     }
 
-    const attesters = params.attesters ?? [];
-    if (attesters.some(a => a === node.proposerId)) {
-      return {kind: 'Refuted', reason: 'sod-proposer-self-attestation-forbidden'};
+    // Normalize attester & proposer IDs by trimming to defeat whitespace SoD/duplicate bypasses (BUG-R80):
+    const rawAttesters = params.attesters ?? [];
+    const trimmedProposer = node.proposerId.trim();
+    const normalizedAttesters: string[] = [];
+    for (const raw of rawAttesters) {
+      const a = raw.trim();
+      if (a.length === 0) {
+        return {kind: 'Refuted', reason: 'insufficient-quorum-or-oracle'};
+      }
+      if (a === trimmedProposer) {
+        return {kind: 'Refuted', reason: 'sod-proposer-self-attestation-forbidden'};
+      }
+      normalizedAttesters.push(a);
     }
-    const distinctAttesters = [...new Set(attesters)];
-    if (distinctAttesters.length !== attesters.length) {
+    const distinctAttesters = [...new Set(normalizedAttesters)];
+    if (distinctAttesters.length !== normalizedAttesters.length) {
       return {kind: 'Refuted', reason: 'duplicate-attester-in-quorum'};
     }
 
-    const quorumNeeded = Math.max(1, params.requiredQuorum ?? this.defaultQuorumSize);
+    const reqQuorum = params.requiredQuorum ?? this.defaultQuorumSize;
+    if (!Number.isSafeInteger(reqQuorum) || reqQuorum < 1) {
+      return {kind: 'Refuted', reason: 'insufficient-quorum-or-oracle'};
+    }
     const hasOracle = Boolean(params.oracleReceiptHash && this.kv.hasBlob(params.oracleReceiptHash));
-    const hasQuorum = distinctAttesters.length >= quorumNeeded;
+    const hasQuorum = distinctAttesters.length >= reqQuorum;
 
     if (!hasOracle && !hasQuorum) {
       return {kind: 'Refuted', reason: 'insufficient-quorum-or-oracle'};
@@ -240,13 +258,19 @@ export class DurableMemoryTmsStore {
   /**
    * Attaches an independent alternative ATMS justification set to an existing belief
    * (de Kleer 1986), enabling survival if another justification is later retracted.
+   * Rejects self-references and circular justification dependencies (BUG-R80).
    */
   addAlternativeJustification(beliefId: string, cleanSupportingBeliefIds: string[]): boolean {
     const node = this.beliefs.get(beliefId);
     if (!node || node.status !== 'VerifiedM1') return false;
     if (
       cleanSupportingBeliefIds.length === 0 ||
-      cleanSupportingBeliefIds.some(id => this.beliefs.get(id)?.status !== 'VerifiedM1')
+      cleanSupportingBeliefIds.some(
+        id =>
+          id === beliefId ||
+          this.beliefs.get(id)?.status !== 'VerifiedM1' ||
+          this.dependsTransitivelyOn(id, beliefId),
+      )
     ) {
       return false;
     }
@@ -254,11 +278,31 @@ export class DurableMemoryTmsStore {
     return true;
   }
 
+  private dependsTransitivelyOn(startId: string, targetId: string): boolean {
+    const visited = new Set<string>();
+    const queue = [startId];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      if (visited.has(cur)) continue;
+      visited.add(cur);
+      const n = this.beliefs.get(cur);
+      if (!n) continue;
+      for (const jSet of n.justifications) {
+        for (const dep of jSet) {
+          if (dep === targetId) return true;
+          if (!visited.has(dep)) queue.push(dep);
+        }
+      }
+    }
+    return false;
+  }
+
   /**
    * Doyle (1979) / de Kleer (1986) Causal ATMS Retraction + Immunization Tombstone:
-   * Retracts `rootBeliefId`, cascades to every downstream belief that loses ALL valid
-   * justification sets, preserves beliefs with surviving clean justifications and all
-   * unrelated beliefs (DE01), and pins an immutable M1 poison-immunization tombstone.
+   * Computes well-founded grounded support from surviving base beliefs (defeating circular
+   * justification loops, BUG-R80), cascades to every downstream belief losing grounded support,
+   * preserves beliefs with surviving clean justifications and unrelated beliefs (DE01), and
+   * pins an immutable M1 poison-immunization tombstone.
    */
   retractPoisonedBelief(rootBeliefId: string, reason: string): RetractionForensicTombstone {
     const root = this.beliefs.get(rootBeliefId);
@@ -267,28 +311,45 @@ export class DurableMemoryTmsStore {
     }
 
     root.status = 'RetractedPoisoned';
-    const retractedIds = new Set<string>([rootBeliefId]);
-    const survivedAltIds = new Set<string>();
 
-    // Fixed-point ATMS propagation over the justification DAG:
-    let changed = true;
-    while (changed) {
-      changed = false;
+    // Least fixed point of well-founded grounded VerifiedM1 beliefs (immune to mutual-support cycles!):
+    const grounded = new Set<string>();
+    for (const node of this.beliefs.values()) {
+      if (node.status === 'VerifiedM1' && node.justifications.length === 0) {
+        grounded.add(node.beliefId);
+      }
+    }
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
       for (const node of this.beliefs.values()) {
-        if (node.status !== 'VerifiedM1' || node.justifications.length === 0) continue;
-        const dependsOnRetracted = node.justifications.some(jSet =>
-          jSet.some(depId => retractedIds.has(depId)),
+        if (node.status !== 'VerifiedM1' || grounded.has(node.beliefId)) continue;
+        const hasGroundedSet = node.justifications.some(
+          jSet => jSet.length > 0 && jSet.every(depId => grounded.has(depId)),
         );
-        if (!dependsOnRetracted) continue;
-
-        if (this.hasSurvivingJustification(node)) {
-          survivedAltIds.add(node.beliefId);
-        } else {
-          node.status = 'RetractedPoisoned';
-          retractedIds.add(node.beliefId);
-          survivedAltIds.delete(node.beliefId);
-          changed = true;
+        if (hasGroundedSet) {
+          grounded.add(node.beliefId);
+          expanded = true;
         }
+      }
+    }
+
+    const retractedIds = new Set<string>([rootBeliefId]);
+    for (const node of this.beliefs.values()) {
+      if (node.status === 'VerifiedM1' && !grounded.has(node.beliefId)) {
+        node.status = 'RetractedPoisoned';
+        retractedIds.add(node.beliefId);
+      }
+    }
+
+    const survivedAltIds = new Set<string>();
+    for (const node of this.beliefs.values()) {
+      if (node.status !== 'VerifiedM1' || node.justifications.length === 0) continue;
+      const dependsOnRetracted = node.justifications.some(jSet =>
+        jSet.some(depId => retractedIds.has(depId)),
+      );
+      if (dependsOnRetracted) {
+        survivedAltIds.add(node.beliefId);
       }
     }
 
