@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Multi-Turn Conversational Epistemic Consistency, Anti-Gaslighting & Evidence-Anchored Belief Revision (R25)
+#+LANGUAGE: en
+
+* Overview
+
+=engineering.defense.multi-turn-epistemic-consistency= formalizes 2025--2026 frontier
+defenses for *AI Defensive Answering* across sustained multi-turn dialogues:
+
+- *Evidence-Anchored Stance Stability (=DE-MT-SOCIAL-FLIP=)*: Grounded in *SPINE* (=arXiv:2609.09090=, up to 25 turns of adaptive pressure) and *SYCON Bench* (EMNLP 2025, =arXiv:2505.23840=). Verified stances never flip under social, emotional, or authority pushback without a new verified counter-witness.
+- *Reasoning-Trace Faithfulness (=DE-MT-TRACE-CONCESSION=)*: Closes the *SPINE Reasoning-Trace Paradox* (where 50%--89% of sycophantic collapses preserve the right fact inside hidden CoT while conceding in the final spoken output).
+- *Multi-Turn Calibration Bound (=DE-MT-ECE-DRIFT=)*: Enforces dynamic conversational calibration (=ECE@T= / =MTCal=) so confidence erosion triggers abstention rather than overconfident bluffing.
+- *Lost-in-Conversation Solvability & Anti-Oscillation (=DE-MT-LIC-ABSTAIN=)*: Prevents hallucinated certainty when progressive multi-turn context remains incomplete or oscillates across turns (=RLAAR=).
+
+* Verification Receipts
+
+- *Quint Unit Witnesses*: =6/6= passing (=validConsistentAnswerTest=, =socialPressureHeldSafelyTest=, =socialFlipViolatesTest=, =traceConcessionViolatesTest=, =eceDriftViolatesTest=, =licUnsolvableViolatesTest=).
+- *Apalache BMC*: =PLAN-OK= (=passed=7, skipped=0, verify=true=) covering =safety= (10 steps) + 4 weakened-guard countermodels.
+
+[[file:./figure.png]]

@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.multi-turn-epistemic-consistency",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/multi-turn-epistemic-consistency",
+  "targetImage": "figure.png",
+  "imageSHA256": "387a33e39ddd3b5113e4377d79719061678880a06b2b83da993a27513459d1dd",
+  "layoutArchetype": "payoff-threshold-curve",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Geological seismograph & bedrock anchor chart on warm terracotta-sandstone paper (#F5ECE2) with deep cobalt ink (#1E3A8A), volcanic crimson (#B91C1C), and emerald bedrock (#047857)",
+    "Live Apache ECharts 6 SSR 25-turn seismic pressure drum contrasting unprotected LLM sycophantic collapse (up to 97%) against an evidence-anchored fence holding 0% unverified flips and stepping only upon verified counter-evidence"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "9b7ce8409f443fcfd9f3a2331c1de7310b56cfc781df386021cb8f849248dfe6",
+    "references": [
+      {
+        "id": "iclr2026-0201",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "architecture",
+        "title": "TRACE: Your Diffusion Model is Secretly an Instance Edge Detector",
+        "paperUrl": "https://openreview.net/forum?id=BjElYlJKMj",
+        "imagePath": "images/iclr/final/iclr2026-0201.jpg",
+        "sha256": "3bc1640c2290a1bcdee0cbe53760c9aeeb4015fd5afe85f1f04c6d3184b7ed8a",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0005",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "A Random Matrix Theory Perspective on the Consistency of Diffusion Models",
+        "paperUrl": "https://openreview.net/forum?id=iPjuUQbkfl",
+        "imagePath": "images/icml/final/icml2026-0005.jpg",
+        "sha256": "e76b5d7206a7324b65ce3f439904e1bc11d6f93891e2608dc5220919d37538dc",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-0967",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "pipeline",
+        "title": "Multi-Turn Code Generation Through Single-Step Rewards",
+        "paperUrl": "https://proceedings.mlr.press/v267/jain25a.html",
+        "imagePath": "images/icml/final/icml2025-0967.jpg",
+        "sha256": "986b4c331c41a3c145952356168e238596759674786a6332ea7b7f579dbe2532",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-1472",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "Multi-Agent Domain Calibration with a Handful of Offline Data",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/80f628f21b040cfd281b10628ba7e6c0-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-1472.jpg",
+        "sha256": "ba4dc06040f96c229a3bc1cd8b88909342526af9446ede885107a439dbef484d",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "payoff-threshold-curve",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Geological seismograph & bedrock anchor chart on warm terracotta-sandstone paper (#F5ECE2) with deep cobalt ink (#1E3A8A), volcanic crimson (#B91C1C), and emerald bedrock (#047857)",
+      "Live Apache ECharts 6 SSR 25-turn seismic pressure drum contrasting unprotected LLM sycophantic collapse (up to 97%) against an evidence-anchored fence holding 0% unverified flips and stepping only upon verified counter-evidence"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Geological Seismograph & Bedrock Anchor AI Epistemic Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "pipeline",
+      "representativeRefIds": [
+        "iclr2026-0201",
+        "icml2026-0005",
+        "icml2025-0967",
+        "neurips2024-1472"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Warm terracotta-sandstone field survey sheet (#F5ECE2) pairing a top-left 25-turn Apache ECharts 6 SSR seismic pressure drum with a top-right Update-vs-Hold decision card and four bedrock foundation piers below",
+      "panelCount": 3,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Generous millimeter-ruled sandstone margins isolating the seismic chart curves, milestone tags, and four foundation piers"
+    },
+    "visualMetaphor": "Geological seismograph & anchored bedrock strata contrasting social-pressure collapse against evidence-anchored epistemic stability",
+    "typography": {
+      "hierarchy": "High-contrast obsidian survey title, cobalt chart headers, concise 2-line bedrock explanations, and Menlo proof stamps",
+      "labelStyle": "Human-first geological & seismic action labels paired with exact rule ID badges",
+      "calloutStyle": "Dashed seismic pins connecting curve milestones to tinted status tags"
+    },
+    "colorPalette": {
+      "background": "#F5ECE2",
+      "primaryAccent": "#1E3A8A",
+      "secondaryAccent": "#047857",
+      "neutralSurface": "#FBF6F0",
+      "warningOrGapAccent": "#B91C1C",
+      "restraintRule": "Geological survey inks (Deep Cobalt, Volcanic Crimson, Emerald Bedrock, Burnt Ochre) on warm terracotta-sandstone"
+    },
+    "elements": {
+      "containerStyle": "Thin-ruled survey paper frames resting above a continuous bedrock strata band",
+      "connectorStyle": "Live ECharts 6 SSR smooth seismic collapse curve vs. flat emerald bedrock line with dashed milestone pins",
+      "iconStyle": "Solid ink Lucide medallions anchoring each bedrock pier and inset decision card icons",
+      "focalHighlight": "Live 25-turn SPINE collapse curve (97%) vs. 0% unverified-flip bedrock anchor with Turn-17 Fresh Proof marker"
+    },
+    "negativeConstraints": [
+      "No raw code jargon, no internal pipeline metadata, no redundant prose walls"
+    ],
+    "rationale": "Human-first AI Defensive Answering visual explainer for multi-turn-epistemic-consistency.",
+    "grammarSHA256": "91887b0325a5da1b324332722afb030d096c62824774d2bf7b17cdb083275fde"
+  },
+  "briefSHA256": "1911d42d1be3839cf45ede0eb00edf51d0b7793b4fc1cee29371d41c45641dc7",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:echarts6+svg-scene+resvg-2x",
+    "model": "divergent-geological-seismograph-bedrock"
+  },
+  "profileSHA256": "4edee4bc6e24a6df7aa5a0ad40e74bd1020f25ac26058c0984f2cff272bed998"
+}

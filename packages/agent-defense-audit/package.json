@@ -43,6 +43,7 @@
     "./cot-monitorability-control-protocol": "./src/cot-monitorability-control-protocol.ts",
     "./a2a-verifiable-authorization-fence": "./src/a2a-verifiable-authorization-fence.ts",
     "./slopsquatting-dependency-fence": "./src/slopsquatting-dependency-fence.ts",
+    "./multi-turn-epistemic-consistency": "./src/multi-turn-epistemic-consistency.ts",
     "./package.json": "./package.json"
   },
   "files": [
