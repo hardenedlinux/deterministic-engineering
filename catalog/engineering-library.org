@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: Deterministic Engineering — Dynamic Modular Verification Catalog
+#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-library.v1
+#+PROPERTY: OWNER deterministic-engineering
+#+DESCRIPTION: Declarative Emacs Org-mode verification catalog loaded dynamically at runtime by lambda-aitia from a pinned Git REV (DE_LIBRARY_ROOT / DE_LIBRARY_REV). Zero aitia recompilation is needed when adding or refining modules, natural-language triggers, ASP lenses, or Quint/Lean model references.
+
+* Bounded Cache & Capacity Contract Validation
+:PROPERTIES:
+:ID: de-mod:bounded-cache-invariants
+:DE_MODULE: bounded-cache-invariants
+:LANGUAGES: python, rust, go, c, cpp, ts
+:NL_TRIGGERS: cache, lru, evict, eviction, capacity, max_size, max_entries, negative capacity, bounded cache, pop missing key, KeyError, sentinel default
+:PATH_TOKENS: cache, lru, bounded_cache, evict, quota, capacity, pool
+:ASP_LENSES: unbounded-buffer-alloc, toctou-check-mutate
+:QUINT_MODEL_ID: engineering.concurrency.bounded-projection-eviction
+:QUINT_MODULE: concurrency_bounded_projection_eviction
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/bounded-projection-eviction/BoundedProjectionEviction
+:LEAN_MODULE: DeterministicEngineering.Core.Budget
+:INVARIANTS: safety
+:ORACLE_PROFILE: negative-or-zero-capacity, atomic-rejection-no-partial-clear, missing-key-contract
+:END:
+Verify that bounded caches and resource pools validate capacity boundaries (`<= 0`, negative) atomically before mutating stored entries, maintain strict occupancy bounds (`len <= max_size`), and preserve map/dict API contracts on missing keys (e.g., `pop(k)` without default raises `KeyError` rather than returning `None`).
+
+* C/C++ Memory Lifecycle & Aliasing Safety
+:PROPERTIES:
+:ID: de-mod:c-memory-lifecycle
+:DE_MODULE: c-memory-lifecycle
+:LANGUAGES: c, cpp
+:NL_TRIGGERS: malloc, calloc, realloc, free, self-assignment, alias, aliasing, lifetime, ownership, dangling pointer, memory leak, bounds check, string ownership, cjson
+:PATH_TOKENS: cjson, alloc, mem, pool, arena, heap, buffer, string
+:ASP_LENSES: unbounded-buffer-alloc, resource-lease-unbounded, unsync-shared-mutation
+:QUINT_MODEL_ID: engineering.concurrency.quiescence-resource-drain
+:QUINT_MODULE: concurrency_quiescence_drain
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/quiescence-resource-drain/QuiescenceResourceDrain
+:LEAN_MODULE: DeterministicEngineering.Core.Conservation
+:INVARIANTS: safety
+:ORACLE_PROFILE: self-assignment-aliasing, asan-ubsan-clean, allocation-failure-atomicity
+:END:
+Verify C/C++ heap ownership transitions across `malloc`/`realloc`/`free`, self-assignment (`dst == src`) aliasing before `free`, allocation-failure cleanup without dangling pointers, and bounds-checked writes using `cc-test -fsanitize=address,undefined` or `c++-test -fsanitize=address,undefined`.
+
+* Parser Boundedness, Escaping & Truncation Contracts
+:PROPERTIES:
+:ID: de-mod:parser-boundedness-and-truncation
+:DE_MODULE: parser-boundedness-and-truncation
+:LANGUAGES: rust, go, c, cpp, python, ts
+:NL_TRIGGERS: parser, parse, diff parser, hunk, truncation, silent truncation, escape, unescape, codec, lexer, tokenizer, malformed input, slice bounds, utf8 boundary, doc contract drift
+:PATH_TOKENS: parse, parser, diff_parser, escape, lexer, token, decode, codec, format, syntax
+:ASP_LENSES: unbounded-buffer-alloc, defensive-swallow-candidate
+:QUINT_MODEL_ID: engineering.concurrency.streaming-output-budget-envelope
+:QUINT_MODULE: concurrency_streaming_output_budget_envelope
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/streaming-output-budget-envelope/StreamingOutputBudgetEnvelope
+:LEAN_MODULE: DeterministicEngineering.Engineering.BoundaryConservation
+:INVARIANTS: safety
+:ORACLE_PROFILE: explicit-truncation-flag, roundtrip-escape-contract, oversized-input-rejection
+:END:
+Verify that parsers, diff hunks, and codecs never silently drop or truncate data without an explicit status flag or error, maintain documented escaping/roundtrip contracts, and bound memory/line consumption cleanly.
+
+* API Contract & Boundary Validation
+:PROPERTIES:
+:ID: de-mod:api-contract-and-boundary-validation
+:DE_MODULE: api-contract-and-boundary-validation
+:LANGUAGES: python, rust, go, ts, c, cpp
+:NL_TRIGGERS: api contract, boundary validation, off-by-one, integer overflow, underflow, invalid argument, precondition, postcondition, sentinel, default argument, invariant violation, state corruption
+:PATH_TOKENS: utils, api, contract, validate, schema, config, option, boundary
+:ASP_LENSES: defensive-swallow-candidate, storage-state-mutation
+:QUINT_MODEL_ID: engineering.defense.epistemic-state-lattice
+:QUINT_MODULE: epistemic_state_lattice
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice
+:LEAN_MODULE: DeterministicEngineering.Engineering.InformationFlowAndTms
+:INVARIANTS: safety
+:ORACLE_PROFILE: fail-closed-invalid-input, no-partial-state-mutation-on-error, documented-exception-contract
+:END:
+Verify that public APIs check preconditions before mutating internal state, fail closed on invalid arguments without partial corruption, and distinguish omitted arguments from explicit `None`/`null`/zero values.
+
+* Async Cancellation, Permits & Backpressure Safety
+:PROPERTIES:
+:ID: de-mod:async-cancellation-and-backpressure
+:DE_MODULE: async-cancellation-and-backpressure
+:LANGUAGES: rust, go, python, ts
+:NL_TRIGGERS: async, await, tokio, semaphore, permit leak, cancellation, cancel safety, drop, backpressure, channel, unbounded channel, deadlock, lock across await, starvation, poll
+:PATH_TOKENS: async, sync, tokio, semaphore, channel, mailbox, queue, scheduler, stream, simplex
+:ASP_LENSES: holds-lock-across-await, unbounded-channel, blocking-in-async, concurrent-entry
+:QUINT_MODEL_ID: engineering.concurrency.structured-cancellation
+:QUINT_MODULE: concurrency_structured_cancel
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/structured-cancellation/StructuredCancellation
+:LEAN_MODULE: DeterministicEngineering.Core.Containment
+:INVARIANTS: safety
+:ORACLE_PROFILE: drop-cancellation-permit-conservation, bounded-queue-admission, nonblocking-poll
+:END:
+Verify that async state machines, semaphores, and channels conserve permits across cancellation/Drop, avoid holding mutexes across `.await` points, and enforce explicit bounded backpressure.
+
+* Concurrency, Check-Then-Act & Fencing Consistency
+:PROPERTIES:
+:ID: de-mod:state-machine-concurrency-toctou
+:DE_MODULE: state-machine-concurrency-toctou
+:LANGUAGES: rust, go, c, cpp, python, ts
+:NL_TRIGGERS: toctou, race condition, data race, write skew, mvcc, ssi, check then act, atomic, mutex, rwlock, fencing, epoch, stale lease, concurrent mutation, aba
+:PATH_TOKENS: lock, mutex, atomic, race, mvcc, ssi, lease, fence, epoch, tx, store
+:ASP_LENSES: toctou-check-mutate, unsync-shared-mutation, concurrent-entry, storage-state-mutation
+:QUINT_MODEL_ID: engineering.storage.mvcc-ssi-write-skew
+:QUINT_MODULE: storage_mvcc_ssi
+:QUINT_IMPORT_PATH: ./de-library/engineering/storage/mvcc-ssi-write-skew/MvccSsiWriteSkew
+:LEAN_MODULE: DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback
+:INVARIANTS: safety
+:ORACLE_PROFILE: race-detector-enabled, atomic-cas-or-lock, monotonic-fencing-epoch
+:END:
+Verify that concurrent check-then-act state transitions and shared mutable structures are serialized or fenced with monotonic epochs, verified under `-race`, `loom`/`shuttle`, or `-fsanitize=thread`.
+
+* Subprocess, Path & Sandbox Confinement
+:PROPERTIES:
+:ID: de-mod:subprocess-and-path-confinement
+:DE_MODULE: subprocess-and-path-confinement
+:LANGUAGES: rust, go, python, c, cpp, ts, scheme
+:NL_TRIGGERS: subprocess, command execution, option delimiter, canonical path, symlink boundary, sandbox, confinement, worktree, git ops, process leak, orphan process
+:PATH_TOKENS: git, gitops, subprocess, exec, cmd, sandbox, path, fs, worktree
+:ASP_LENSES: subprocess-exec, auth-boundary-check, resource-lease-unbounded
+:QUINT_MODEL_ID: engineering.concurrency.process-tree-reclamation
+:QUINT_MODULE: concurrency_process_tree_reclamation
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/process-tree-reclamation/ProcessTreeReclamation
+:LEAN_MODULE: DeterministicEngineering.Engineering.GitopsSubprocessConfinementAndArgInjection
+:INVARIANTS: safety
+:ORACLE_PROFILE: canonical-path-confinement, option-delimiter-quoting, child-process-reclamation
+:END:
+Verify that filesystem and subprocess wrappers canonicalize paths within the intended workspace root, insert `--` option delimiters before user-supplied paths, and reclaim child process trees deterministically.
+
+* Error Propagation & Buffer Reclamation Hygiene
+:PROPERTIES:
+:ID: de-mod:error-propagation-and-buffer-hygiene
+:DE_MODULE: error-propagation-and-buffer-hygiene
+:LANGUAGES: rust, go, python, c, cpp, ts
+:NL_TRIGGERS: silent fallback, swallowed error, unwrap_or_default, error propagation, buffer ratchet, memory growth, high water mark, shrink_to_fit, silent ignore
+:PATH_TOKENS: error, fallback, buffer, ring, ratchet, transport, handler
+:ASP_LENSES: defensive-swallow-candidate, unbounded-buffer-alloc
+:QUINT_MODEL_ID: engineering.concurrency.buffer-ratchet-reclamation
+:QUINT_MODULE: concurrency_buffer_ratchet
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/buffer-ratchet-reclamation/BufferRatchetReclamation
+:LEAN_MODULE: DeterministicEngineering.Engineering.BoundaryConservation
+:INVARIANTS: safety
+:ORACLE_PROFILE: explicit-error-propagation, no-silent-default-masking, bounded-buffer-reclamation
+:END:
+Verify that errors are propagated explicitly without silent default fallbacks (`unwrap_or_default`, bare `except: pass`) and that reusable buffers reclaim high-water-mark spikes cleanly.
