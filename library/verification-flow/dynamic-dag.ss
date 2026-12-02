@@ -191,8 +191,14 @@
 (def (evaluate-dynamic-verification-dag dag-datum)
   (def subject-raw (tok->str (dag-ref dag-datum 'subject "")))
   (def subject (if (non-empty-str? subject-raw) subject-raw "unspecified-subject"))
-  (def de-modules (normalize-str-list (dag-ref dag-datum 'deModules '())))
-  (def raw-factors (normalize-str-list (dag-ref dag-datum 'factors '())))
+  (def de-modules
+    (normalize-str-list (dag-ref dag-datum 'deModules (dag-ref dag-datum 'de-modules '()))))
+  (def raw-factors
+    (delete-duplicates/hash
+      (append
+        (normalize-str-list (dag-ref dag-datum 'factors '()))
+        (normalize-str-list (dag-ref dag-datum 'subjectFactors '()))
+        (normalize-str-list (dag-ref dag-datum 'subject-factors '())))))
   ;; Fail-closed AR01 floor: every AI-authored DAG carries `ai-authored-change`.
   (def factors (delete-duplicates/hash (cons "ai-authored-change" raw-factors)))
   (def raw-steps (let ((xs (dag-ref dag-datum 'steps (dag-ref dag-datum 'nodes '())))) (if (list? xs) xs '())))
@@ -232,8 +238,9 @@
                                         (and stateful-raw #t)))
                    countermodels: cm))))
       raw-steps))
+  (def raw-obligations (dag-ref dag-datum 'obligations '()))
   (def obligations-from-dag
-    (normalize-pair-rows (dag-ref dag-datum 'obligations '()) 'id 'claimKind))
+    (normalize-pair-rows raw-obligations 'id 'claimKind))
   (def obligation-rows
     (delete-duplicates/hash
       (append
@@ -244,7 +251,8 @@
     (map (lambda (st)
            (list (.get st step-id) subject (.get st obligation) (.get st method) (.get st claim-kind)))
          parsed-steps))
-  (def dag-edges (normalize-pair-rows (dag-ref dag-datum 'dagEdges (dag-ref dag-datum 'edges (dag-ref dag-datum 'dag-edges '()))) 'from 'to))
+  (def raw-edges (dag-ref dag-datum 'dagEdges (dag-ref dag-datum 'edges (dag-ref dag-datum 'dag-edges '()))))
+  (def dag-edges (normalize-pair-rows raw-edges 'from 'to))
   (def step-produces-rows
     (append-map (lambda (st) (map (lambda (a) (list (.get st step-id) a)) (.get st produces))) parsed-steps))
   (def step-consumes-rows
@@ -253,27 +261,24 @@
     (append-map (lambda (st) (map (lambda (p) (list (.get st step-id) p)) (.get st requires-premises))) parsed-steps))
   (def step-sup-prem-rows
     (append-map (lambda (st) (map (lambda (p) (list (.get st step-id) p)) (.get st supports-premises))) parsed-steps))
+  (def raw-bridges (dag-ref dag-datum 'correspondenceBridges (dag-ref dag-datum 'correspondence-bridges '())))
   (def bridge-rows
-    (normalize-triple-rows
-      (dag-ref dag-datum 'correspondenceBridges (dag-ref dag-datum 'correspondence-bridges '()))
-      'obligation 'methodA 'methodB))
+    (normalize-triple-rows raw-bridges 'obligation 'methodA 'methodB))
   (def stateful-quint-rows
     (filter-map (lambda (st) (and (.get st stateful-quint?) (list (.get st step-id)))) parsed-steps))
   (def step-countermodel-rows
     (append-map (lambda (st) (map (lambda (g) (list (.get st step-id) g)) (.get st countermodels))) parsed-steps))
+  (def raw-os-containment (dag-ref dag-datum 'osContainment (dag-ref dag-datum 'os-containment '())))
   (def os-containment-rows
     (map (lambda (p) (list subject (car p) (cadr p)))
-         (normalize-pair-rows
-           (dag-ref dag-datum 'osContainment (dag-ref dag-datum 'os-containment '()))
-           'platform 'strategy)))
+         (normalize-pair-rows raw-os-containment 'platform 'strategy)))
   (def ai-control-rows
     (map (lambda (c) (list subject c))
          (normalize-str-list (dag-ref dag-datum 'aiControls (dag-ref dag-datum 'ai-controls '())))))
+  (def raw-role-bindings (dag-ref dag-datum 'roleBindings (dag-ref dag-datum 'role-bindings '())))
+  (def parsed-role-bindings (normalize-pair-rows raw-role-bindings 'role 'authority))
   (def role-binding-rows
-    (map (lambda (p) (list subject (car p) (cadr p)))
-         (normalize-pair-rows
-           (dag-ref dag-datum 'roleBindings (dag-ref dag-datum 'role-bindings '()))
-           'role 'authority)))
+    (map (lambda (p) (list subject (car p) (cadr p))) parsed-role-bindings))
   ;; Run Phase 1 ASCENT (MR01-MR08)
   (def mr-res
     (run-dag-ascent-program
@@ -297,15 +302,15 @@
   (def mr-rows-of (.get mr-res rows-of))
   (def mr-findings (mr-rows-of 'mr_finding))
   (def mr-open-premises (mr-rows-of 'mr03_open_premise))
+  (def raw-touched-deps
+    (dag-ref dag-datum 'aiPatchTouchesDep (dag-ref dag-datum 'ai-patch-touches-dep '())))
+  (def parsed-touched-deps (normalize-pair-rows raw-touched-deps 'step 'depKey))
   (def ai-patch-touches-dep-rows
-    (map (lambda (p) (list subject (car p) (cadr p)))
-         (normalize-pair-rows
-           (dag-ref dag-datum 'aiPatchTouchesDep (dag-ref dag-datum 'ai-patch-touches-dep '()))
-           'step 'depKey)))
+    (map (lambda (p) (list subject (car p) (cadr p))) parsed-touched-deps))
+  (def raw-sec-deps
+    (dag-ref dag-datum 'stepSecurityDeps (dag-ref dag-datum 'step-security-deps '())))
   (def step-security-dep-rows
-    (normalize-pair-rows
-      (dag-ref dag-datum 'stepSecurityDeps (dag-ref dag-datum 'step-security-deps '()))
-      'step 'depKey))
+    (normalize-pair-rows raw-sec-deps 'step 'depKey))
   (def ai-claimed-proof-reuse-rows
     (map (lambda (st) (list subject st))
          (normalize-str-list
@@ -349,6 +354,8 @@
       #f))
   (def wave-cycle?
     (and (pair? parsed-steps) (not has-duplicate-steps?) (null? dangling-edges) (not computed-waves)))
+  (def (malformed-rows? raw parsed)
+    (or (not (list? raw)) (< (length parsed) (length raw))))
   (def schema-errors
     (append
       (if (non-empty-str? subject-raw) '() '("verificationDag missing non-empty `subject`"))
@@ -356,6 +363,24 @@
       (if (= (length parsed-steps) (length raw-steps))
         '()
         '("one or more verificationDag `nodes`/`steps` entries missed required fields (`step`/`id`, `obligation`, `method`, `claimKind`)"))
+      (if (malformed-rows? raw-obligations obligations-from-dag)
+        '("verificationDag contains malformed `obligations` entry")
+        '())
+      (if (malformed-rows? raw-edges dag-edges)
+        '("verificationDag contains malformed `dagEdges`/`edges` entry")
+        '())
+      (if (malformed-rows? raw-bridges bridge-rows)
+        '("verificationDag contains malformed `correspondenceBridges` entry")
+        '())
+      (if (malformed-rows? raw-role-bindings parsed-role-bindings)
+        '("verificationDag contains malformed `roleBindings` entry")
+        '())
+      (if (malformed-rows? raw-touched-deps parsed-touched-deps)
+        '("verificationDag contains malformed `aiPatchTouchesDep` entry")
+        '())
+      (if (malformed-rows? raw-sec-deps step-security-dep-rows)
+        '("verificationDag contains malformed `stepSecurityDeps` entry")
+        '())
       (if has-duplicate-steps?
         '("verificationDag contains duplicate step/node identifiers")
         '())

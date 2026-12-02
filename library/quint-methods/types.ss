@@ -85,15 +85,44 @@
 ;; Alias of universal LibraryRenderObligationContract for Quint cases (10.223).
 (def QuintGalleryRenderObligationType LibraryRenderObligationContract)
 
+(def (safe-quint-basename? f)
+  (and (string? f)
+       (> (string-length f) 4)
+       (string-ends-with? f ".qnt")
+       (not (char=? (string-ref f 0) #\-))
+       (not (ormap (lambda (c)
+                     (or (char=? c #\/) (char=? c #\\) (char=? c #\nul)))
+                   (string->list f)))
+       (not (let ((len (string-length f)))
+              (let loop ((i 0))
+                (cond
+                 ((>= (+ i 1) len) #f)
+                 ((and (char=? (string-ref f i) #\.)
+                       (char=? (string-ref f (+ i 1)) #\.))
+                  #t)
+                 (else (loop (+ i 1)))))))))
+
+(def (safe-quint-domain-dir? dir)
+  (and (string? dir)
+       (or (string-starts-with? dir "threat/")
+           (string-starts-with? dir "engineering/"))
+       (not (ormap (lambda (c) (or (char=? c #\\) (char=? c #\nul)))
+                   (string->list dir)))
+       (let ((segs (string-split dir #\/)))
+         (and (>= (length segs) 2)
+              (andmap (lambda (seg)
+                        (and (> (string-length seg) 0)
+                             (not (string=? seg "."))
+                             (not (string=? seg ".."))))
+                      segs)))))
+
 (define-type (QuintDomainModelType @ QuintDomainModelShape)
   identity: 'quint/domain-model
   .element?:
   (lambda (m)
     (and (element? QuintDomainModelShape m)
-         (string-ends-with? (.get m quint-file) ".qnt")
-         (let ((dir (.get m domain-dir)))
-           (or (string-starts-with? dir "threat/")
-               (string-starts-with? dir "engineering/"))))))
+         (safe-quint-basename? (.get m quint-file))
+         (safe-quint-domain-dir? (.get m domain-dir)))))
 
 (define-type (ThreatDomainModelType @ QuintDomainModelType)
   identity: 'quint/threat-domain-model

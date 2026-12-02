@@ -368,11 +368,18 @@
       (def ov-qnt "module ov_m {\n  const foo: int\n}\n")
       (check-exception (quint-span-compose-overlay base-qnt ov-qnt) true)
 
-      ;; 3. quint-plan rejects CLI flag injection ('-....qnt') even when .qnt suffix passes Record validation
+      ;; 3. BUG-R54: QuintDomainModelType rejects CLI flag injection & path traversal at contract layer,
+      ;;    and quint-plan / quint-model-readme still fail closed on raw unvalidated objects
       (def simple-qnt "module m {\n  var x: int\n  action init = x' = 0\n  action step = x' = x\n  val safety = x >= 0\n}\n")
-      (def flag-model (.cc BftQuorumLockModel 'identity 'm 'quint-module "m" 'quint-file "--backend=evil.qnt"))
-      (def flag-profile (quint-model->verification-profile flag-model (.o require-countermodels?: #f)))
-      (check-exception (quint-plan flag-model simple-qnt flag-profile DefaultQuintPolicy) true)
+      (def valid-m (.cc BftQuorumLockModel 'identity 'm 'quint-module "m" 'quint-file "M.qnt"))
+      (def flag-model (.cc valid-m 'quint-file "--backend=evil.qnt"))
+      (def trav-file-model (.cc valid-m 'quint-file "../evil.qnt"))
+      (def trav-dir-model (.cc valid-m 'domain-dir "threat/../../etc"))
+      (check-exception (validate QuintDomainModelType flag-model) TypeError?)
+      (check-exception (validate QuintDomainModelType trav-file-model) TypeError?)
+      (check-exception (validate QuintDomainModelType trav-dir-model) TypeError?)
+      (def valid-m-profile (quint-model->verification-profile valid-m (.o require-countermodels?: #f)))
+      (check-exception (quint-plan flag-model simple-qnt valid-m-profile DefaultQuintPolicy) true)
       (check-exception (quint-model-readme flag-model simple-qnt) true)
 
       ;; 4. converge-quint-graph blocks hostile extra-registry from shadowing governance.mandatory-countermodels

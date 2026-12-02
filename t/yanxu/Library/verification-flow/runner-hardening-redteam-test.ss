@@ -529,4 +529,13 @@
           touched-dep-rows: '(("other-sub" "s-q" "sec-dep"))
           step-security-dep-rows: '(("s-q" "sec-dep"))))
       (check-equal? (.get patch-other-sub admitted?) #t)
-      (check-equal? (.get patch-other-sub requires-human-stepup?) #f))))
+      (check-equal? (.get patch-other-sub requires-human-stepup?) #f)
+      ;; 7. BUG-R54: adapter-result->raw-receipt fails closed when adapter-result-status is non-'ok
+      ;;    even if a stale exit-code: 0 VerificationRawReceiptType is attached as value!
+      (def stale-pass-receipt
+        (.o step: 's-q exit-code: 0 artifacts: '() summary: "stale-pass"))
+      (def errored-adapter
+        (make-adapter-result "req-r54" 'error stale-pass-receipt #f "adapter timed out"))
+      (def unwrapped-err (adapter-result->raw-receipt errored-adapter))
+      (check-equal? (.get unwrapped-err exit-code) 1)
+      (check-equal? (.get unwrapped-err step) 'adapter-error))))

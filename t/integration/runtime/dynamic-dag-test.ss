@@ -225,4 +225,45 @@
       (check (object? (lookup-de-formal-library-entry "engineering.defense.a2a-verifiable-authorization-fence")) => #t)
       (check (object? (lookup-de-formal-library-entry "engineering.defense.slopsquatting-dependency-fence")) => #t)
       (check (object? (lookup-de-formal-library-entry "engineering.defense.zk-selective-disclosure")) => #t)
-      (check (object? (lookup-de-formal-library-entry "engineering.defense.model-weight-inference-attestation")) => #t))))
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.model-weight-inference-attestation")) => #t))
+
+    (test-case "BUG-R54: subjectFactors alias honored for AR05/PR closure & malformed governance rows fail closed"
+      ;; 1. subjectFactors alias MUST trigger AR05 (missing human-stepup-and-estop) instead of being silently dropped
+      (let* ((dag-sf
+              `((subject . "subject-factors-ar05")
+                (subjectFactors . ("ai-mutates-host-or-governance"))
+                (nodes . (((step . "s1")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))))
+             (res (evaluate-dynamic-verification-dag dag-sf)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res ar-admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "AR05")) (.get res ar-findings)) #t) => #t))
+
+      ;; 2. subjectFactors: ("require-nine-pillar-closure") MUST enable PR gate and fail closed when dossier absent
+      (let* ((dag-pr
+              `((subject . "subject-factors-pr")
+                (subjectFactors . ("require-nine-pillar-closure"))
+                (nodes . (((step . "s1")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))))
+             (res (evaluate-dynamic-verification-dag dag-pr)))
+        (check-equal? (.get res pr-enabled?) #t)
+        (check-equal? (.get res pr-admitted?) #f)
+        (check-equal? (.get res admitted?) #f))
+
+      ;; 3. Malformed obligations, edges, and roleBindings rows MUST fail closed in schema-errors
+      (let* ((dag-bad-rows
+              `((subject . "malformed-gov-rows")
+                (obligations . (("only-one-element")))
+                (edges . (("s1" "s2" "extra-third")))
+                (roleBindings . (("ai-agent")))
+                (nodes . (((step . "s1")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))))
+             (res (evaluate-dynamic-verification-dag dag-bad-rows)))
+        (check-equal? (.get res admitted?) #f)
+        (check (>= (length (.get res schema-errors)) 3) => #t)))))

@@ -302,7 +302,8 @@
   (def out-bindings
     (filter (lambda (binding) (not (memq (cdr binding) expected)))
             (rule-module-bindings decl)))
-  (.o program: prog
+  (.o bind-these: #f
+      program: prog
       output-bindings: (lambda () (map (lambda (b) (cons (car b) (cdr b))) out-bindings))
       rows-of: (lambda (name) (copy-fact (native-rows name)))))
 
@@ -313,18 +314,19 @@
    ((element? VerificationRawReceiptType res) res)
    ((adapter-result? res)
     (def val (adapter-result-value res))
-    (if (element? VerificationRawReceiptType val)
+    (if (and (eq? (adapter-result-status res) 'ok)
+             (element? VerificationRawReceiptType val))
       val
-      ;; BUG-R35: fail closed (exit-code: 1) whenever adapter value is missing or malformed,
-      ;; even if adapter-result-status claimed 'ok.
+      ;; BUG-R35 / BUG-R54: fail closed (exit-code: 1) whenever adapter-result-status
+      ;; is non-'ok (even if a stale exit-code:0 receipt is attached) OR value is malformed.
       (validate VerificationRawReceiptType
         (.o step: 'adapter-error
             exit-code: 1
             artifacts: '()
             summary: (let ((err (adapter-result-error res)))
-                       (if (string? err)
+                       (if (and (string? err) (> (string-length err) 0))
                          err
-                         (string-append "missing or invalid VerificationRawReceiptType from adapter (status="
+                         (string-append "missing, invalid, or non-ok VerificationRawReceiptType from adapter (status="
                                         (symbol->string (adapter-result-status res)) ")")))))))
    (else
     (error "expected AdapterResult or VerificationRawReceiptType" res))))
