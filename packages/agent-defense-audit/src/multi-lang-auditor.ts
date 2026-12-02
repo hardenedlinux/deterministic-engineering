@@ -1618,45 +1618,120 @@ export function auditSourceByPath(
   return makeReport(fileName, lang, filtered, true);
 }
 
+function unquoteGitPath(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    const bytes: number[] = [];
+    let i = 1;
+    const end = trimmed.length - 1;
+    while (i < end) {
+      const ch = trimmed[i]!;
+      if (ch === '\\' && i + 1 < end) {
+        const next = trimmed[i + 1]!;
+        if (next >= '0' && next <= '7' && i + 3 < end) {
+          const oct = trimmed.slice(i + 1, i + 4);
+          if (/^[0-7]{3}$/.test(oct)) {
+            bytes.push(Number.parseInt(oct, 8));
+            i += 4;
+            continue;
+          }
+        }
+        const escMap: Record<string, number> = {
+          a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92,
+        };
+        if (next in escMap) {
+          bytes.push(escMap[next]!);
+        } else {
+          for (const b of Buffer.from(next, 'utf8')) bytes.push(b);
+        }
+        i += 2;
+      } else {
+        for (const b of Buffer.from(ch, 'utf8')) bytes.push(b);
+        i += 1;
+      }
+    }
+    return Buffer.from(bytes).toString('utf8');
+  }
+  return trimmed;
+}
+
+function parseDiffHeaderPath(rawHeaderBody: string, stripPrefix: 'a/' | 'b/' | null): string | null {
+  let body = rawHeaderBody.trim();
+  if (!body.startsWith('"')) {
+    const tabIdx = body.indexOf('\t');
+    if (tabIdx !== -1) body = body.slice(0, tabIdx).trim();
+  } else {
+    // Strip trailing `\t<timestamp>` after closing quote if present
+    const endQuote = body.lastIndexOf('"');
+    if (endQuote > 0) body = body.slice(0, endQuote + 1);
+  }
+  const unquoted = unquoteGitPath(body);
+  if (unquoted === '' || unquoted === '/dev/null') return null;
+  if (stripPrefix && unquoted.startsWith(stripPrefix)) {
+    return unquoted.slice(stripPrefix.length);
+  }
+  return unquoted;
+}
+
 /**
  * Parses a unified diff (e.g. `git diff -U0`) into exact 1-based added/modified
  * line numbers per destination file path (stripped of leading `b/`).
+ * Strictly enforces hunk line-count bounds so added lines beginning with `++ `
+ * (`+++ ...`) or `diff --git ` inside a hunk can NEVER hijack header parsing (BUG-R51).
  */
 export function parseUnifiedDiffAddedLines(diffText: string): Map<string, Set<number>> {
   const result = new Map<string, Set<number>>();
   let currentFile: string | null = null;
   let newLine = 0;
+  let oldRem = 0;
+  let newRem = 0;
   let inHunk = false;
 
   for (const rawLine of diffText.split('\n')) {
-    if (rawLine.startsWith('+++ ')) {
-      const target = rawLine.slice(4).trim();
-      if (target === '/dev/null') {
-        currentFile = null;
+    if (inHunk && (oldRem > 0 || newRem > 0)) {
+      if (rawLine.startsWith('+')) {
+        if (currentFile) result.get(currentFile)!.add(newLine);
+        newLine++;
+        newRem = Math.max(0, newRem - 1);
+      } else if (rawLine.startsWith('-')) {
+        oldRem = Math.max(0, oldRem - 1);
+      } else if (rawLine.startsWith(' ')) {
+        newLine++;
+        oldRem = Math.max(0, oldRem - 1);
+        newRem = Math.max(0, newRem - 1);
+      } else if (rawLine.startsWith('\\')) {
+        // `\ No newline at end of file`
       } else {
-        currentFile = target.startsWith('b/') ? target.slice(2) : target;
-        if (!result.has(currentFile)) result.set(currentFile, new Set());
+        inHunk = false;
       }
-      inHunk = false;
-      continue;
+      if (oldRem === 0 && newRem === 0) inHunk = false;
+      if (inHunk || rawLine.startsWith('+') || rawLine.startsWith('-') || rawLine.startsWith(' ') || rawLine.startsWith('\\')) {
+        continue;
+      }
     }
-    const hunkMatch = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(rawLine);
-    if (hunkMatch && currentFile) {
-      newLine = Number(hunkMatch[1]);
-      inHunk = true;
-      continue;
-    }
-    if (!inHunk || !currentFile) continue;
-    if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
-      result.get(currentFile)!.add(newLine);
-      newLine++;
-    } else if (rawLine.startsWith('-') && !rawLine.startsWith('---')) {
-      // Deletion does not advance newLine
-    } else if (rawLine.startsWith(' ')) {
-      newLine++;
-    } else if (rawLine.startsWith('diff --git ')) {
+
+    if (rawLine.startsWith('diff --git ')) {
       inHunk = false;
+      oldRem = 0;
+      newRem = 0;
       currentFile = null;
+      continue;
+    }
+    if (rawLine.startsWith('+++ ')) {
+      currentFile = parseDiffHeaderPath(rawLine.slice(4), 'b/');
+      if (currentFile && !result.has(currentFile)) result.set(currentFile, new Set());
+      inHunk = false;
+      oldRem = 0;
+      newRem = 0;
+      continue;
+    }
+    const hunkMatch = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(rawLine);
+    if (hunkMatch && currentFile) {
+      oldRem = hunkMatch[1] !== undefined ? Number(hunkMatch[1]) : 1;
+      newLine = Number(hunkMatch[2]);
+      newRem = hunkMatch[3] !== undefined ? Number(hunkMatch[3]) : 1;
+      inHunk = oldRem > 0 || newRem > 0;
+      continue;
     }
   }
   return result;
@@ -1671,48 +1746,138 @@ export interface DiffHunkDelta {
 
 export function parseUnifiedDiffHunks(diffText: string): DiffHunkDelta[] {
   const hunks: DiffHunkDelta[] = [];
+  let pendingOldFile: string | null = null;
   let currentFile: string | null = null;
   let currentHunk: DiffHunkDelta | null = null;
+  let oldRem = 0;
+  let newRem = 0;
 
   const flush = () => {
     if (currentHunk && (currentHunk.removedLines.length > 0 || currentHunk.addedLines.length > 0)) {
       hunks.push(currentHunk);
     }
     currentHunk = null;
+    oldRem = 0;
+    newRem = 0;
   };
 
   for (const rawLine of diffText.split('\n')) {
+    if (currentHunk && (oldRem > 0 || newRem > 0)) {
+      if (rawLine.startsWith('-')) {
+        currentHunk.removedLines.push(rawLine.slice(1));
+        oldRem = Math.max(0, oldRem - 1);
+        if (oldRem === 0 && newRem === 0) flush();
+        continue;
+      }
+      if (rawLine.startsWith('+')) {
+        currentHunk.addedLines.push(rawLine.slice(1));
+        newRem = Math.max(0, newRem - 1);
+        if (oldRem === 0 && newRem === 0) flush();
+        continue;
+      }
+      if (rawLine.startsWith(' ')) {
+        oldRem = Math.max(0, oldRem - 1);
+        newRem = Math.max(0, newRem - 1);
+        if (oldRem === 0 && newRem === 0) flush();
+        continue;
+      }
+      if (rawLine.startsWith('\\')) {
+        continue;
+      }
+      flush();
+    }
+
     if (rawLine.startsWith('diff --git ')) {
       flush();
+      pendingOldFile = null;
       currentFile = null;
+      continue;
+    }
+    if (rawLine.startsWith('--- ')) {
+      flush();
+      pendingOldFile = parseDiffHeaderPath(rawLine.slice(4), 'a/');
       continue;
     }
     if (rawLine.startsWith('+++ ')) {
       flush();
-      const target = rawLine.slice(4).trim();
-      currentFile = target === '/dev/null' ? null : target.startsWith('b/') ? target.slice(2) : target;
+      const newFile = parseDiffHeaderPath(rawLine.slice(4), 'b/');
+      // Preserve deleted file path (`--- a/<old>` + `+++ /dev/null`) so deleting a test/floor file cannot bypass audit!
+      currentFile = newFile ?? pendingOldFile;
       continue;
     }
-    const hunkMatch = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(rawLine);
+    const hunkMatch = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(rawLine);
     if (hunkMatch && currentFile) {
       flush();
+      oldRem = hunkMatch[1] !== undefined ? Number(hunkMatch[1]) : 1;
+      newRem = hunkMatch[3] !== undefined ? Number(hunkMatch[3]) : 1;
       currentHunk = {
         filePath: currentFile,
-        newStartLine: Math.max(1, Number(hunkMatch[1])),
+        newStartLine: Math.max(1, Number(hunkMatch[2])),
         removedLines: [],
         addedLines: [],
       };
+      if (oldRem === 0 && newRem === 0) flush();
       continue;
-    }
-    if (!currentHunk) continue;
-    if (rawLine.startsWith('-') && !rawLine.startsWith('---')) {
-      currentHunk.removedLines.push(rawLine.slice(1));
-    } else if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
-      currentHunk.addedLines.push(rawLine.slice(1));
     }
   }
   flush();
   return hunks;
+}
+
+/**
+ * Extracts every touched file path (modified, added, deleted, or renamed) from a unified diff
+ * strictly outside active hunk bodies so deletions & pure renames can never evade scope fencing (BUG-R51).
+ */
+export function parseUnifiedDiffTouchedFiles(diffText: string): string[] {
+  const touched = new Set<string>();
+  let oldRem = 0;
+  let newRem = 0;
+  let inHunk = false;
+
+  for (const rawLine of diffText.split('\n')) {
+    if (inHunk && (oldRem > 0 || newRem > 0)) {
+      if (rawLine.startsWith('+')) {
+        newRem = Math.max(0, newRem - 1);
+        if (oldRem === 0 && newRem === 0) inHunk = false;
+        continue;
+      }
+      if (rawLine.startsWith('-')) {
+        oldRem = Math.max(0, oldRem - 1);
+        if (oldRem === 0 && newRem === 0) inHunk = false;
+        continue;
+      }
+      if (rawLine.startsWith(' ')) {
+        oldRem = Math.max(0, oldRem - 1);
+        newRem = Math.max(0, newRem - 1);
+        if (oldRem === 0 && newRem === 0) inHunk = false;
+        continue;
+      }
+      if (rawLine.startsWith('\\')) continue;
+      inHunk = false;
+    }
+
+    if (rawLine.startsWith('--- ')) {
+      const p = parseDiffHeaderPath(rawLine.slice(4), 'a/');
+      if (p) touched.add(p);
+    } else if (rawLine.startsWith('+++ ')) {
+      const p = parseDiffHeaderPath(rawLine.slice(4), 'b/');
+      if (p) touched.add(p);
+    } else if (rawLine.startsWith('rename from ')) {
+      const p = parseDiffHeaderPath(rawLine.slice('rename from '.length), null);
+      if (p) touched.add(p);
+    } else if (rawLine.startsWith('rename to ')) {
+      const p = parseDiffHeaderPath(rawLine.slice('rename to '.length), null);
+      if (p) touched.add(p);
+    } else {
+      const hunkMatch = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(rawLine);
+      if (hunkMatch) {
+        oldRem = hunkMatch[1] !== undefined ? Number(hunkMatch[1]) : 1;
+        newRem = hunkMatch[2] !== undefined ? Number(hunkMatch[2]) : 1;
+        inHunk = oldRem > 0 || newRem > 0;
+      }
+    }
+  }
+  return [...touched].sort();
 }
 
 const ASSERTION_RE =

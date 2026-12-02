@@ -42,14 +42,41 @@ export interface ScopeFencePolicy {
   allowGovernanceMutation?: boolean;
 }
 
+export function normalizeRepoRelativePath(rawPath: string): string | null {
+  if (rawPath.length === 0 || rawPath.includes('\0')) {
+    return null;
+  }
+  const slashNorm = rawPath.replaceAll('\\', '/');
+  if (slashNorm.startsWith('/') || /^[A-Za-z]:/.test(slashNorm)) {
+    return null;
+  }
+  const stack: string[] = [];
+  for (const seg of slashNorm.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (stack.length === 0) return null;
+      stack.pop();
+      continue;
+    }
+    stack.push(seg);
+  }
+  return stack.length > 0 ? stack.join('/') : null;
+}
+
 export function matchGlob(path: string, pattern: string): boolean {
-  const normPath = path.replaceAll('\\', '/').replace(/^\.\//, '');
-  const normPat = pattern.replaceAll('\\', '/').replace(/^\.\//, '');
-  const escaped = normPat
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*\//g, '(?:.*/)?')
-    .replace(/\*\*/g, '.*')
-    .replace(/\*/g, '[^/]*');
+  const normPath = normalizeRepoRelativePath(path);
+  if (normPath === null) return false;
+  const normPat = pattern
+    .replaceAll('\\', '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/\/+/g, '/');
+  // Single-pass glob compiler so `**` (`.*`) is never corrupted by `*` (`[^/]*`).
+  const escaped = normPat.replace(/\*\*\/|\*\*|\*|[.+^${}()|[\]\\]/g, tok => {
+    if (tok === '**/') return '(?:.*/)?';
+    if (tok === '**') return '.*';
+    if (tok === '*') return '[^/]*';
+    return `\\${tok}`;
+  });
   return new RegExp(`^${escaped}$`).test(normPath);
 }
 
@@ -63,34 +90,45 @@ export function evaluateScopeFence(
 
   for (const file of touchedFiles) {
     const findings: AstAuditFinding[] = [];
-    if (
-      !policy.allowGovernanceMutation &&
-      protectedGlobs.some(glob => matchGlob(file, glob))
-    ) {
+    const canonical = normalizeRepoRelativePath(file);
+    if (canonical === null) {
       findings.push({
         hallucinationClass: 'floor-weakening',
-        rule: 'unauthorized-governance-file-mutation',
+        rule: 'path-traversal-escape',
         line: 1,
         column: 1,
-        detail: `Agent patch touches protected governance file '${file}' without explicit human authorization`,
+        detail: `Agent patch references unsafe absolute/traversal path '${file}' escaping repository root`,
       });
-    }
-    if (
-      allowedGlobs.length > 0 &&
-      !allowedGlobs.some(glob => matchGlob(file, glob))
-    ) {
-      findings.push({
-        hallucinationClass: 'floor-weakening',
-        rule: 'out-of-scope-file-mutation',
-        line: 1,
-        column: 1,
-        detail: `Agent patch mutates '${file}' outside declared allowed scope [${allowedGlobs.join(', ')}]`,
-      });
+    } else {
+      if (
+        !policy.allowGovernanceMutation &&
+        protectedGlobs.some(glob => matchGlob(canonical, glob))
+      ) {
+        findings.push({
+          hallucinationClass: 'floor-weakening',
+          rule: 'unauthorized-governance-file-mutation',
+          line: 1,
+          column: 1,
+          detail: `Agent patch touches protected governance file '${canonical}' without explicit human authorization`,
+        });
+      }
+      if (
+        allowedGlobs.length > 0 &&
+        !allowedGlobs.some(glob => matchGlob(canonical, glob))
+      ) {
+        findings.push({
+          hallucinationClass: 'floor-weakening',
+          rule: 'out-of-scope-file-mutation',
+          line: 1,
+          column: 1,
+          detail: `Agent patch mutates '${canonical}' outside declared allowed scope [${allowedGlobs.join(', ')}]`,
+        });
+      }
     }
     if (findings.length > 0) {
       reports.push({
-        fileName: file,
-        language: detectAuditLanguage(file) ?? 'typescript',
+        fileName: canonical ?? file,
+        language: detectAuditLanguage(canonical ?? file) ?? 'typescript',
         passed: false,
         findings,
         countsByClass: {

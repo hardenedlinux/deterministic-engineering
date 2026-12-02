@@ -18,18 +18,19 @@
  *   2 -> Invalid CLI usage / unreadable input
  */
 
-import {existsSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
+import {existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {dirname, join, relative, resolve} from 'node:path';
 import {
   auditSourceByPath,
   auditUnifiedDiff,
   detectAuditLanguage,
-  parseUnifiedDiffHunks,
+  parseUnifiedDiffTouchedFiles,
   type MultiLangAuditReport,
   type SupportedAuditLanguage,
 } from './multi-lang-auditor.ts';
 import {
   evaluateScopeFence,
+  normalizeRepoRelativePath,
 } from './governance-harness.ts';
 import {
   formatAgentRepairPacket,
@@ -119,7 +120,34 @@ export function collectAuditFilesFromDirs(
   return [...new Set(collected)].sort();
 }
 
-function parseArgs(argv: string[]): CliOptions {
+/**
+ * POSIX lstat segment-by-segment containment guard (BUG-R49): ensures an untrusted
+ * path from `--diff-file` headers can NEVER traverse above `cwd` or follow symlinks.
+ * Uses native Node/Bun `lstatSync(..., {throwIfNoEntry: false})` with zero silent catch fallbacks.
+ */
+export function resolveContainedWorktreeFile(cwd: string, relPath: string): string | null {
+  const norm = normalizeRepoRelativePath(relPath);
+  if (norm === null || !existsSync(cwd)) return null;
+  const root = realpathSync(cwd);
+  const segs = norm.split('/');
+  let acc = root;
+  for (let i = 0; i < segs.length; i += 1) {
+    acc = join(acc, segs[i]!);
+    const st = lstatSync(acc, {throwIfNoEntry: false});
+    if (!st || st.isSymbolicLink()) return null;
+    if (i === segs.length - 1) {
+      return st.isFile() ? acc : null;
+    }
+    if (!st.isDirectory()) return null;
+  }
+  return null;
+}
+
+export type ParseArgsOutcome =
+  | {kind: 'Proven'; opts: CliOptions}
+  | {kind: 'Refuted'; reason: string};
+
+export function parseArgsResult(argv: string[]): ParseArgsOutcome {
   const opts: CliOptions = {
     mode: 'files',
     files: [],
@@ -152,25 +180,35 @@ function parseArgs(argv: string[]): CliOptions {
       opts.mode = 'dir';
     } else if (a.startsWith('--lang=')) {
       const raw = a.slice('--lang='.length).split(',').filter(Boolean);
+      if (raw.length === 0) {
+        return {kind: 'Refuted', reason: 'Empty --lang= value'};
+      }
       for (const l of raw) {
         const norm = l === 'ts' || l === 'js' ? 'typescript' : l === 'c' || l === 'cpp' ? 'c-cpp' : l;
         if (norm === 'typescript' || norm === 'c-cpp' || norm === 'rust' || norm === 'go' || norm === 'scheme') {
           opts.langs.push(norm);
         } else {
-          console.error(`Unsupported --lang value: ${l}`);
-          process.exit(2);
+          return {kind: 'Refuted', reason: `Unsupported --lang value: ${l}`};
         }
       }
     } else if (a === '--diff-file') {
+      const next = argv[++i];
+      if (!next || next.startsWith('-')) {
+        return {kind: 'Refuted', reason: '--diff-file requires a patch file path argument'};
+      }
       opts.mode = 'diff-file';
-      opts.diffFile = argv[++i];
+      opts.diffFile = next;
     } else if (a.startsWith('--scope=')) {
       opts.scopeGlobs.push(...a.slice('--scope='.length).split(',').filter(Boolean));
     } else if (a.startsWith('--forbid-paths=')) {
       opts.forbidGlobs.push(...a.slice('--forbid-paths='.length).split(',').filter(Boolean));
     } else if (a === '--probe-quint') {
+      const next = argv[++i];
+      if (!next || next.startsWith('-')) {
+        return {kind: 'Refuted', reason: '--probe-quint requires a Quint file path argument'};
+      }
       opts.mode = 'probe-quint';
-      opts.quintFile = argv[++i];
+      opts.quintFile = next;
     } else if (a.startsWith('--action=')) {
       opts.quintAction = a.slice('--action='.length);
     } else if (a.startsWith('--guard=')) {
@@ -179,7 +217,12 @@ function parseArgs(argv: string[]): CliOptions {
       opts.quintMaxSteps = a.slice('--max-steps='.length);
     } else if (a === '--files') {
       opts.mode = 'files';
-    } else if (!a.startsWith('--')) {
+    } else if (a.startsWith('-')) {
+      return {
+        kind: 'Refuted',
+        reason: `Unknown agent-defense-audit CLI option (fail-closed typo guard): ${a}`,
+      };
+    } else {
       if (opts.mode === 'dir') {
         opts.dirs.push(a);
       } else {
@@ -187,7 +230,15 @@ function parseArgs(argv: string[]): CliOptions {
       }
     }
   }
-  return opts;
+  return {kind: 'Proven', opts};
+}
+
+export function parseArgs(argv: string[]): CliOptions {
+  const res = parseArgsResult(argv);
+  if (res.kind === 'Refuted') {
+    throw new Error(res.reason);
+  }
+  return res.opts;
 }
 
 function formatTextReports(reports: MultiLangAuditReport[]): string {
@@ -212,7 +263,12 @@ function formatTextReports(reports: MultiLangAuditReport[]): string {
 }
 
 function main(): void {
-  const opts = parseArgs(process.argv.slice(2));
+  const parsedArgs = parseArgsResult(process.argv.slice(2));
+  if (parsedArgs.kind === 'Refuted') {
+    console.error(parsedArgs.reason);
+    process.exit(2);
+  }
+  const opts = parsedArgs.opts;
 
   if (opts.mode === 'probe-quint') {
     if (!opts.quintFile || !opts.quintAction || !opts.quintGuard) {
@@ -237,8 +293,17 @@ function main(): void {
     if (out) process.stdout.write(out);
     if (err) process.stderr.write(err);
     if (proc.exitCode !== 0) process.exit(2);
-    // Refuse if redundant-or-under-modeled
-    if (out.includes('redundant-or-under-modeled')) process.exit(1);
+    // Fail-closed: require explicit `essential` classification rather than only rejecting one negative string.
+    if (opts.outputFormat !== 'text') {
+      try {
+        const parsed = JSON.parse(out) as {classification?: unknown; verdict?: unknown};
+        const cls = parsed.classification ?? parsed.verdict;
+        process.exit(cls === 'essential' ? 0 : 1);
+      } catch {
+        process.exit(1);
+      }
+    }
+    if (out.includes('redundant-or-under-modeled') || !out.includes('essential')) process.exit(1);
     process.exit(0);
   }
 
@@ -253,7 +318,7 @@ function main(): void {
       }
       diffText = readFileSync(opts.diffFile, 'utf8');
     } else {
-      const gitArgs = ['git', 'diff', '-U0'];
+      const gitArgs = ['git', '-c', 'core.quotepath=false', 'diff', '-U0'];
       if (opts.staged) gitArgs.push('--cached');
       const proc = Bun.spawnSync(gitArgs, {cwd: process.cwd(), stdout: 'pipe', stderr: 'pipe'});
       if (proc.exitCode !== 0) {
@@ -263,13 +328,13 @@ function main(): void {
       diffText = proc.stdout.toString();
     }
     const rawDiffReports = auditUnifiedDiff(diffText, relPath => {
-      const full = resolve(process.cwd(), relPath);
-      return existsSync(full) ? readFileSync(full, 'utf8') : null;
+      const contained = resolveContainedWorktreeFile(process.cwd(), relPath);
+      return contained ? readFileSync(contained, 'utf8') : null;
     });
     const diffReports = opts.excludeNegativeFixtures
       ? rawDiffReports.filter(r => !NEGATIVE_FIXTURE_RE.test(r.fileName))
       : rawDiffReports;
-    const touchedFiles = [...new Set(parseUnifiedDiffHunks(diffText).map(h => h.filePath))];
+    const touchedFiles = parseUnifiedDiffTouchedFiles(diffText);
     const scopeReports =
       opts.scopeGlobs.length > 0 || opts.forbidGlobs.length > 0
         ? evaluateScopeFence(touchedFiles, {

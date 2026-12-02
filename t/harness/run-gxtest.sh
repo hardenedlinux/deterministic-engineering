@@ -62,6 +62,18 @@ run_with_darwin_env() {
   fi
 }
 
+run_with_timeout() {
+  local timeout_s="$1"
+  shift
+  local tbin=""
+  tbin="$(command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null || true)"
+  if [[ -n "$tbin" ]]; then
+    run_with_darwin_env "$tbin" --foreground --signal=TERM --kill-after=5s "$timeout_s" "$@"
+  else
+    run_with_darwin_env "$@"
+  fi
+}
+
 exec_gxtest_file() {
   local path="$1"
   local pattern="${2:-.*}"
@@ -72,17 +84,17 @@ exec_gxtest_file() {
   local log
   log="$(mktemp .data/test-logs/test-XXXXXX)"
 
-  run_with_darwin_env timeout --foreground --signal=TERM --kill-after=5s "$timeout_s" \
+  run_with_timeout "$timeout_s" \
     gerbil -:max-heap=2G,debug=q env gxtest -v 5 -r "$pattern" "$path" 2>&1 | tee "$log"
 
-  if rg -q 'ERROR (MODULE|CHECK|CASE|HARNESS)|Heap overflow|Stack overflow' "$log"; then
+  if rg -q -- 'ERROR (MODULE|CHECK|CASE|HARNESS)|Heap overflow|Stack overflow' "$log"; then
     exit 1
   fi
-  rg -F -x "MODULE-OK $path" "$log" >/dev/null
-  rg -F 'HARNESS-OK' "$log" >/dev/null
-  rg '^SUITE-OK ' "$log" >/dev/null
-  rg '^CASE-OK ' "$log" >/dev/null
-  rg -x 'OK' "$log" >/dev/null
+  rg -F -x -- "MODULE-OK $path" "$log" >/dev/null
+  rg -F -- 'HARNESS-OK' "$log" >/dev/null
+  rg -- '^SUITE-OK ' "$log" >/dev/null
+  rg -- '^CASE-OK ' "$log" >/dev/null
+  rg -x -- 'OK' "$log" >/dev/null
 }
 
 exec_gxi_script() {
@@ -95,7 +107,7 @@ exec_gxi_script() {
   if [[ "$timeout_s" == "none" ]]; then
     run_with_darwin_env gerbil -:max-heap=2G,debug=q env gxi -:max-heap=2G,debug=q "$script" "$@"
   else
-    run_with_darwin_env timeout --foreground --signal=TERM --kill-after=5s "$timeout_s" \
+    run_with_timeout "$timeout_s" \
       gerbil -:max-heap=2G,debug=q env gxi -:max-heap=2G,debug=q "$script" "$@" 2>&1 | tee "$log"
   fi
 }
@@ -137,13 +149,14 @@ case "$cmd" in
     target_dir="${1:?missing directory}"
     timeout_s="${2:-120s}"
     name_glob="${3:-*-test.ss}"
+    test -d "$target_dir"
     found=0
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
       found=1
       echo "=== [gxtest] $f ==="
       exec_gxtest_file "$f" ".*" "$timeout_s"
-    done < <(find "$target_dir" -type f -name "$name_glob" | LC_ALL=C sort)
+    done < <(find -- "$target_dir" -type f -name "$name_glob" | LC_ALL=C sort)
     if [[ "$found" -eq 0 ]]; then
       echo "ERROR: no Scheme test files matching '$name_glob' under '$target_dir'" >&2
       exit 1
