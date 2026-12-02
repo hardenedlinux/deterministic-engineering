@@ -183,5 +183,9 @@
             project-nine-pillar-monitoring: [Any]
             dossier->org-report: [Any]
             parse-nine-pillars-org-bindings: [Any]
+            trace-conformance-program: [Object]
+            evaluate-trace-conformance-closure: [Any]
+            evaluate-runtime-trace-transitions: [Any]
+            align-itf-and-runtime-traces-lcs: [Any]
             contracts: [Object])
     'identity 'verification-flow/scope))

@@ -15,6 +15,7 @@
         "dynamic-dag.ss"
         (rename-in "monitoring-projection.ss"
                    (project-nine-pillar-monitoring mp-project-nine-pillar-monitoring))
+        "trace-conformance.ss"
         (prefix-in "nine-pillars.ss" np-))
 (export VerificationFlow)
 
@@ -80,6 +81,10 @@
         project-nine-pillar-monitoring: mp-project-nine-pillar-monitoring
         dossier->org-report: np-dossier->org-report
         parse-nine-pillars-org-bindings: np-parse-nine-pillars-org-bindings
+        trace-conformance-program: TraceConformanceProgram
+        evaluate-trace-conformance-closure: evaluate-trace-conformance-closure
+        evaluate-runtime-trace-transitions: evaluate-runtime-trace-transitions
+        align-itf-and-runtime-traces-lcs: align-itf-and-runtime-traces-lcs
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId
                        method-family: VerificationMethodFamilyType

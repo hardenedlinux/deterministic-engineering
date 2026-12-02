@@ -25,7 +25,9 @@
   "formal-catalog.ss"
   (only-in "nine-pillars.ss"
            evaluate-nine-pillar-closure
-           project-nine-pillar-context-org))
+           project-nine-pillar-context-org)
+  (only-in "trace-conformance.ss"
+           evaluate-trace-conformance-closure))
 (export
   DeFormalLibraryEntry.
   DeFormalLibraryCatalog
@@ -414,9 +416,28 @@
       #f))
   (def pr-findings (if pr-eval (.get pr-eval pr-findings) '()))
   (def pr-admitted? (if pr-eval (.get pr-eval admitted?) #t))
+  ;; Optional Phase 6 ASCENT (TC01-TC08 Bidirectional Trace Conformance & R3/R4 Confinement):
+  ;; Activated whenever `traceConformanceDossier`/`trace-conformance-dossier` is supplied OR
+  ;; `subjectFactors` declares `"require-trace-conformance"` (100% backward compatible).
+  (def raw-tc-dossier
+    (dag-ref dag-datum 'traceConformanceDossier (dag-ref dag-datum 'trace-conformance-dossier #f)))
+  (def tc-enabled?
+    (or (and raw-tc-dossier #t)
+        (and (member "require-trace-conformance" factors) #t)))
+  (def tc-eval
+    (if tc-enabled?
+      (evaluate-trace-conformance-closure
+        (if (or (object? raw-tc-dossier)
+                (hash-table? raw-tc-dossier)
+                (pair? raw-tc-dossier))
+          raw-tc-dossier
+          (.o bind-these: #f subject: subject)))
+      #f))
+  (def tc-findings (if tc-eval (.get tc-eval tc-findings) '()))
+  (def tc-admitted? (if tc-eval (.get tc-eval admitted?) #t))
   (def mr-admitted? (and (null? schema-errors) (null? mr-findings) (pair? (mr-rows-of 'runnable_admitted))))
   (def ar-admitted? (and (null? schema-errors) (null? ar-findings) (pair? (ar-rows-of 'ai_governance_admitted))))
-  (def admitted? (and mr-admitted? ar-admitted? pr-admitted?))
+  (def admitted? (and mr-admitted? ar-admitted? pr-admitted? tc-admitted?))
   ;; Compile Fun-Flow parallel frontier waves ONLY when ASCENT admits the DAG and waves are acyclic.
   (def funflow-waves
     (if (and admitted? (list? computed-waves))
@@ -439,12 +460,15 @@
       ar-admitted?: ar-admitted?
       pr-enabled?: pr-enabled?
       pr-admitted?: pr-admitted?
+      tc-enabled?: tc-enabled?
+      tc-admitted?: tc-admitted?
       action-authorized?: #f
       schema-errors: schema-errors
       mr-findings: mr-findings
       mr-open-premises: mr-open-premises
       ar-findings: ar-findings
       pr-findings: pr-findings
+      tc-findings: tc-findings
       nine-pillar-context-org: pillar-context-org
       funflow-waves: funflow-waves
       de-modules: de-modules
