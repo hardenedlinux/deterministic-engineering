@@ -225,18 +225,36 @@
 
 ;; Zero-POO pure AI Self-Modification Guard predicate shared by both `rules.ss` and
 ;; standalone compiled `de-offline-verifier` (keeps offline binary free of ASCENT/FunFlow/POO).
+;; Case-insensitive and boundary-aware to defeat macOS/Windows case-alias bypasses
+;; (e.g., `JUSTFILE`, `Library/Verification-Flow/ascent-rules.ss`, or bare directory `library/verification-flow`).
+(def (strip-trailing-slashes s)
+  (let loop ((end (string-length s)))
+    (if (and (> end 0) (char=? (string-ref s (- end 1)) #\/))
+      (loop (- end 1))
+      (substring s 0 end))))
+
 (def (governance-core-path-match? raw-path
        (exact-paths +fallback-governance-core-exact-paths+)
        (path-prefixes +fallback-governance-core-path-prefixes+))
   (def p (canonicalize-repo-relative-path raw-path))
   (if (not p)
     #f
-    (and (or (ormap (lambda (ep)
-                      (or (equal? p ep)
-                          (string-prefix? (string-append ep "/") p)))
-                    exact-paths)
-             (ormap (lambda (pref) (string-prefix? pref p)) path-prefixes))
-         #t)))
+    (let ((p-lc (string-downcase (strip-trailing-slashes p))))
+      (and (or (ormap (lambda (ep)
+                        (let ((ep-c (canonicalize-repo-relative-path ep)))
+                          (and ep-c
+                               (let ((ep-lc (string-downcase (strip-trailing-slashes ep-c))))
+                                 (or (equal? p-lc ep-lc)
+                                     (string-prefix? (string-append ep-lc "/") p-lc))))))
+                      exact-paths)
+               (ormap (lambda (pref)
+                        (let ((pref-c (canonicalize-repo-relative-path pref)))
+                          (and pref-c
+                               (let ((pref-lc (string-downcase (strip-trailing-slashes pref-c))))
+                                 (or (equal? p-lc pref-lc)
+                                     (string-prefix? (string-append pref-lc "/") p-lc))))))
+                      path-prefixes))
+           #t))))
 
 ;; Pure deterministic anti-replay freshness window predicate for cached witnesses:
 ;; When `max-age-seconds` is `#f`, freshness window enforcement is disabled (returns `#t`).
@@ -264,7 +282,9 @@
 (def (canonical-witness-signing-payload step obligation method claim-kind outcome detail toolchain input-pairs (issued-at ""))
   (def sorted-inputs
     (sort-by (map (lambda (p) (cons (sym->str (car p)) (sym->str (cdr p)))) input-pairs)
-             (lambda (a b) (string<? (car a) (car b)))))
+             (lambda (a b)
+               (or (string<? (car a) (car b))
+                   (and (equal? (car a) (car b)) (string<? (cdr a) (cdr b)))))))
   (def issued-str (if (number? issued-at) (number->string issued-at) (sym->str issued-at)))
   (apply string-append
     (append
@@ -329,7 +349,7 @@
                           (if (list-ref e 3) "true" "false")
                           (if (list-ref e 4) "true" "false")))
                   subject-entries)
-             (lambda (a b) (string<? (car a) (car b)))))
+             lex-string-list<?))
   (apply string-append
     (append
       (list "de.verification-fleet-report.v1\n"

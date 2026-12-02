@@ -147,7 +147,8 @@
             (for-each
               (lambda (item)
                 (let ((parts (map string-trim (string-split item #\:))))
-                  (when (= (length parts) 2)
+                  (when (and (= (length parts) 2)
+                             (andmap (lambda (s) (> (string-length s) 0)) parts))
                     (set! auth-role-binding-rows (cons parts auth-role-binding-rows)))))
               (split-csv (part-attr pid "authorizedRoleBindings"))))))))
     elements)
@@ -221,14 +222,18 @@
     (filter-map
       (lambda (item)
         (let ((parts (map string-trim (string-split item #\:))))
-          (and (= (length parts) 3) parts)))
+          (and (= (length parts) 3)
+               (andmap (lambda (s) (> (string-length s) 0)) parts)
+               parts)))
       (split-csv raw)))
 
   (def (parse-role-binding-entries raw)
     (filter-map
       (lambda (item)
         (let ((parts (map string-trim (string-split item #\:))))
-          (and (= (length parts) 2) parts)))
+          (and (= (length parts) 2)
+               (andmap (lambda (s) (> (string-length s) 0)) parts)
+               parts)))
       (split-csv raw)))
 
   (for-each
@@ -236,9 +241,10 @@
       (when (and (hash-table? el) (equal? (hash-get el "@type") "PartUsage"))
         (let* ((pid (hash-get el "@id"))
                (pname (or (hash-get el "declaredName") pid))
-               (sid (part-attr pid "identity"))
+               (sid-raw (part-attr pid "identity"))
+               (sid (and (string? sid-raw) (string-trim sid-raw)))
                (facs (part-attr pid "factors")))
-          (when (and sid facs)
+          (when (and (string? sid) (> (string-length sid) 0) (string? facs))
             (let ((skey (or (part-attr pid "subjectKey") pname))
                   (fac-list (split-csv facs))
                   (subj-bridges (parse-bridge-entries (part-attr pid "correspondenceBridges")))
@@ -344,6 +350,12 @@
                                       attrs: cattrs)
                                   target-specs))))
                        (crate-p
+                        ;; Monotonic M3 boundary: empirical OS/native oracles can NEVER be downgraded to M1-immutable via SysML mutability override!
+                        (when (and (string? mut-override)
+                                   (> (string-length (string-trim mut-override)) 0)
+                                   (not (equal? (string-trim mut-override) "M3-mutable-root")))
+                          (error "SysML projection refusal: de-native-oracle cannot downgrade mutability from M3-mutable-root"
+                                 cname mut-override))
                         (let ((ocl (or (part-attr cid "oracleClaimKind") "os-sigkill-oracle"))
                               (oobl (or (part-attr cid "oracleObligation") "os-sigkill-leak-oracle")))
                           (set! subj-obls (cons (list sid oobl ocl) subj-obls))
@@ -356,7 +368,7 @@
                                       claim-kind: (string->symbol ocl)
                                       operation: 'run-contained-oracle
                                       stateful-quint?: #f
-                                      mutability: (or mut-override "M3-mutable-root")
+                                      mutability: "M3-mutable-root"
                                       produces: prods
                                       consumes: conss
                                       requires-premises: reqp

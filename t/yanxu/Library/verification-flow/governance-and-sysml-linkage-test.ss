@@ -22,6 +22,7 @@
                  +flow-dag-runtime-manifest-schema+)
         :deterministic-engineering/library/verification-flow/types
         :deterministic-engineering/library/verification-flow/objects
+        :deterministic-engineering/library/verification-flow/attestation
         :deterministic-engineering/library/verification-flow/func
         :deterministic-engineering/library/verification-flow/syntax
         :deterministic-engineering/library/verification-flow/rules
@@ -283,4 +284,61 @@
       (check (and (member '("threat.protocol.dpop-sender-constrain") admitted-subjs) #t) => #t)
       (check (and (member '("threat.identity.oauth-revocation-recovery") admitted-subjs) #t) => #t)
       (check (and (member '("threat.identity.webauthn-passkey-ceremony") admitted-subjs) #t) => #t)
-      (check-equal? (length (.get projected subject-specs)) 40))))
+      (check-equal? (length (.get projected subject-specs)) 40))
+
+    (yuanxu-test-case "Red-Team hardening: case-insensitive governance-core guard, total canonical tie-break, SysML M3 oracle downgrade refusal & symbol extra-role normalization"
+      ;; 1. Case-insensitive + bare-directory GovernanceCoreGuard defeats macOS/Windows case-alias bypasses
+      (check-equal? (governance-core-path-match? "JUSTFILE") #t)
+      (check-equal? (governance-core-path-match? "Library/Verification-Flow/ascent-rules.ss") #t)
+      (check-equal? (governance-core-path-match? "library/verification-flow") #t)
+      (check-equal? (governance-core-path-match? "docs/README.org") #f)
+
+      ;; 2. Total lexicographic tie-breaking on duplicate keys in witness & fleet signing payloads
+      (def w-a (canonical-witness-signing-payload "s1" "ob" "de-quint" "bounded-interleaving" "pass" "ok" "tc1"
+                 '(("a.qnt" . "222") ("a.qnt" . "111"))))
+      (def w-b (canonical-witness-signing-payload "s1" "ob" "de-quint" "bounded-interleaving" "pass" "ok" "tc1"
+                 '(("a.qnt" . "111") ("a.qnt" . "222"))))
+      (check-equal? w-a w-b)
+      (def f-a (canonical-fleet-signing-payload "f1" "sha"
+                 '(("sub" "id-b" "h2" #t #t) ("sub" "id-a" "h1" #t #t))))
+      (def f-b (canonical-fleet-signing-payload "f1" "sha"
+                 '(("sub" "id-a" "h1" #t #t) ("sub" "id-b" "h2" #t #t))))
+      (check-equal? f-a f-b)
+
+      ;; 3. SysML projection refuses M3->M1 downgrade on de-native-oracle, ignores blank identity & malformed role bindings
+      (def (mk-attr id owner name val)
+        (list (list->hash-table `(("@id" . ,id) ("@type" . "AttributeUsage") ("declaredName" . ,name) ("owner" . ,(list->hash-table `(("@id" . ,owner))))))
+              (list->hash-table `(("@id" . ,(string-append id "-lit")) ("@type" . "LiteralString") ("value" . ,val) ("owner" . ,(list->hash-table `(("@id" . ,id))))))))
+      (def bad-oracle-elems
+        (append
+          (list (list->hash-table '(("@id" . "p1") ("@type" . "PartUsage") ("declaredName" . "sub1")))
+                (list->hash-table `(("@id" . "c1") ("@type" . "PartUsage") ("declaredName" . "ora1") ("owner" . ,(list->hash-table '(("@id" . "p1")))))))
+          (mk-attr "a1" "p1" "identity" "eng.sub1")
+          (mk-attr "a2" "p1" "factors" "ai-authored-change")
+          (mk-attr "a3" "c1" "cratePath" "crates/test")
+          (mk-attr "a4" "c1" "mutability" "M1-immutable-proof")))
+      (check-exception (sysml-api-json->governance-facts bad-oracle-elems) true)
+
+      ;; Blank identity & malformed role bindings (":admin", "role:") are rejected/ignored cleanly
+      (def blank-and-malformed-elems
+        (append
+          (list (list->hash-table '(("@id" . "p-blank") ("@type" . "PartUsage") ("declaredName" . "blank")))
+                (list->hash-table '(("@id" . "p-ok") ("@type" . "PartUsage") ("declaredName" . "ok"))))
+          (mk-attr "ab1" "p-blank" "identity" "   ")
+          (mk-attr "ab2" "p-blank" "factors" "ai-authored-change")
+          (mk-attr "ao1" "p-ok" "identity" "eng.ok")
+          (mk-attr "ao2" "p-ok" "factors" "ai-authored-change")
+          (mk-attr "ao3" "p-ok" "aiRoleBindings" ":admin, role:, human-approver:human-approver")))
+      (def proj-clean (sysml-api-json->governance-facts blank-and-malformed-elems))
+      (check-equal? (length (.get proj-clean subject-specs)) 1)
+      (check-equal? (.get (car (.get proj-clean subject-specs)) ai-role-bindings)
+                    '(("human-approver" "human-approver")))
+
+      ;; 4. Symbol-typed hostile extra-role-bindings MUST NOT slip past evaluate-ai-changeset-admission
+      (def cs-res
+        (evaluate-ai-changeset-admission
+          proj-clean
+          '("src/app.rs")
+          extra-role-bindings: '((eng.ok ai-agent human-approver))))
+      (check-equal? (.get cs-res admitted?) #f)
+      (check-equal? (.get cs-res requires-human-stepup?) #t))))

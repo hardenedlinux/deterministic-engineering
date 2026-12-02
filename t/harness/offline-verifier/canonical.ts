@@ -218,7 +218,21 @@ export function canonicalFleetSigningPayload(
   sysmlSha256: string,
   subjectEntries: ReadonlyArray<readonly [string, string, string, boolean, boolean]>,
 ): string {
-  const sortedEntries = [...subjectEntries].sort((a, b) => codePointCompare(a[0], b[0]));
+  const sortedEntries = [...subjectEntries]
+    .map((e): readonly [string, string, string, string, string] => [
+      e[0],
+      e[1],
+      e[2],
+      e[3] ? 'true' : 'false',
+      e[4] ? 'true' : 'false',
+    ])
+    .sort((a, b) => {
+      for (let i = 0; i < 5; i += 1) {
+        const cmp = codePointCompare(a[i], b[i]);
+        if (cmp !== 0) return cmp;
+      }
+      return 0;
+    });
   const parts: string[] = [
     'de.verification-fleet-report.v1\n',
     frameCanonicalKv('fleetId', fleetId),
@@ -230,8 +244,8 @@ export function canonicalFleetSigningPayload(
       frameCanonicalKv('sub.key', e[0]),
       frameCanonicalKv('sub.id', e[1]),
       frameCanonicalKv('sub.reportSha256', e[2]),
-      frameCanonicalKv('sub.replayValid', e[3] ? 'true' : 'false'),
-      frameCanonicalKv('sub.admitted', e[4] ? 'true' : 'false'),
+      frameCanonicalKv('sub.replayValid', e[3]),
+      frameCanonicalKv('sub.admitted', e[4]),
     );
   }
   return parts.join('');

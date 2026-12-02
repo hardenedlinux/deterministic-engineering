@@ -2377,5 +2377,20 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
         }
       }
     }
+
+    // Control 81: Case-insensitive & bare-directory GovernanceCoreGuard + total fleet tie-break parity
+    expect(isGovernanceCorePath('JUSTFILE')).toBe(true);
+    expect(isGovernanceCorePath('Library/Verification-Flow/ascent-rules.ss')).toBe(true);
+    expect(isGovernanceCorePath('library/verification-flow')).toBe(true);
+    expect(isGovernanceCorePath('t/harness/offline-verifier')).toBe(true);
+    const fltA = canonicalFleetSigningPayload('f1', 'sha', [
+      ['sub', 'id-b', 'h2', true, true],
+      ['sub', 'id-a', 'h1', true, true],
+    ]);
+    const fltB = canonicalFleetSigningPayload('f1', 'sha', [
+      ['sub', 'id-a', 'h1', true, true],
+      ['sub', 'id-b', 'h2', true, true],
+    ]);
+    expect(fltA).toBe(fltB);
   });
 });

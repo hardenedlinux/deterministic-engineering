@@ -98,8 +98,12 @@
     (if (member (list sid "ai-authored-change") base-factors)
       base-factors
       (cons (list sid "ai-authored-change") base-factors)))
-  (def merged-steps (append extra-flow-steps (alist-ref base-ai 'flow_step '())))
-  (def merged-roles (append extra-role-bindings (alist-ref base-ai 'declared_role_binding '())))
+  (def norm-extra-steps (map (lambda (r) (map sym->str r)) extra-flow-steps))
+  (def norm-extra-roles (map (lambda (r) (map sym->str r)) extra-role-bindings))
+  (def norm-touched-deps (map (lambda (r) (map sym->str r)) touched-dep-rows))
+  (def norm-step-sec-deps (map (lambda (r) (map sym->str r)) step-security-dep-rows))
+  (def merged-steps (append norm-extra-steps (alist-ref base-ai 'flow_step '())))
+  (def merged-roles (append norm-extra-roles (alist-ref base-ai 'declared_role_binding '())))
   (def reuse-rows (map (lambda (st) (list sid (sym->str st))) claimed-reuse-steps))
   (def eval-sources
     (alist-replace
@@ -110,8 +114,8 @@
               (alist-replace base-ai 'subject_factor factors-with-ai)
               'flow_step merged-steps)
             'declared_role_binding merged-roles)
-          'ai_patch_touches_dep touched-dep-rows)
-        'step_security_dep step-security-dep-rows)
+          'ai_patch_touches_dep norm-touched-deps)
+        'step_security_dep norm-step-sec-deps)
       'ai_claimed_proof_reuse reuse-rows))
   (def ar-res (reason-ai-security-governance eval-sources))
   (def findings ((.ref ar-res 'rows-of) 'ar_finding))
@@ -122,8 +126,8 @@
   (def touches-sec-dep?
     (ormap (lambda (td)
              (let ((st (cadr td)) (dk (caddr td)))
-               (and (member (list st dk) step-security-dep-rows) #t)))
-           touched-dep-rows))
+               (and (member (list st dk) norm-step-sec-deps) #t)))
+           norm-touched-deps))
   (def requires-human-stepup?
     (or mutates-host? touches-sec-dep? (not admitted?)))
   (.o bind-these: #f
@@ -188,8 +192,8 @@
             impacts))
   (def eval-subject-verdict
     (lambda (skey sid)
-      (def sub-roles (filter (lambda (r) (equal? (car r) sid)) extra-role-bindings))
-      (def sub-steps (filter (lambda (r) (equal? (cadr r) sid)) extra-flow-steps))
+      (def sub-roles (filter (lambda (r) (equal? (sym->str (car r)) sid)) extra-role-bindings))
+      (def sub-steps (filter (lambda (r) (equal? (sym->str (cadr r)) sid)) extra-flow-steps))
       (def v
         (evaluate-ai-patch-admission
           projected sid changed-files

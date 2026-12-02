@@ -65,11 +65,28 @@ export function normalizeRepoRelativePath(rawPath: string): string {
   return canonicalizeRepoRelativePath(rawPath) ?? rawPath.replace(/\\/g, '/').trim();
 }
 
+function stripTrailingSlashes(p: string): string {
+  let end = p.length;
+  while (end > 0 && p.charCodeAt(end - 1) === 47 /* '/' */) end -= 1;
+  return p.slice(0, end);
+}
+
 export function isGovernanceCorePath(rawPath: string): boolean {
   const p = canonicalizeRepoRelativePath(rawPath);
   if (p === null) return false;
-  if (GOVERNANCE_CORE_EXACT_PATHS.some((ep) => p === ep || p.startsWith(`${ep}/`))) return true;
-  return GOVERNANCE_CORE_PREFIXES.some((prefix) => p.startsWith(prefix));
+  const pLc = stripTrailingSlashes(p).toLowerCase();
+  if (
+    GOVERNANCE_CORE_EXACT_PATHS.some((ep) => {
+      const epLc = stripTrailingSlashes(ep).toLowerCase();
+      return pLc === epLc || pLc.startsWith(`${epLc}/`);
+    })
+  ) {
+    return true;
+  }
+  return GOVERNANCE_CORE_PREFIXES.some((prefix) => {
+    const prefLc = stripTrailingSlashes(prefix).toLowerCase();
+    return pLc === prefLc || pLc.startsWith(`${prefLc}/`);
+  });
 }
 
 export interface GovernanceCoreDiffAudit {
