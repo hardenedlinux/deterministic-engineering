@@ -21,8 +21,9 @@
  *      while leaving the `M1` Merkle DAG structure and audit root 100% intact!
  */
 
-import {createCipheriv, createDecipheriv, randomBytes} from 'node:crypto';
+import {createCipheriv, createDecipheriv, randomBytes, timingSafeEqual} from 'node:crypto';
 import {
+  assertM1Persistable,
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
@@ -81,8 +82,20 @@ export interface CryptoShredTombstone {
   readonly tombstoneMerkleHash: string;
 }
 
+const STRICT_IV_HEX_RE = /^[0-9a-fA-F]{24}$/;
+const STRICT_AUTH_TAG_HEX_RE = /^[0-9a-fA-F]{32}$/;
+const STRICT_EVEN_HEX_RE = /^(?:[0-9a-fA-F]{2})*$/;
+const STRICT_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * Unambiguous length-prefixed AAD framing (BUG-R65): prevents delimiter injection
+ * between `tenantId` and `recordId` (e.g. `tenantId` containing `::epoch=1::rec=`).
+ */
 function buildAad(tenantId: string, keyEpoch: number, recordId: string): Buffer {
-  return Buffer.from(`b16-aead-v1::${tenantId}::epoch=${keyEpoch}::rec=${recordId}`, 'utf8');
+  return Buffer.from(
+    `b16-aead-v1|${tenantId.length}:${tenantId}|${keyEpoch}|${recordId.length}:${recordId}`,
+    'utf8',
+  );
 }
 
 /**
@@ -99,6 +112,9 @@ export class RotatableTenantAeadKeyRing {
   private readonly shreddedEpochs = new Set<number>();
 
   constructor(readonly tenantId: string, initialEpoch = 1) {
+    if (tenantId.trim().length === 0) {
+      throw new Error('Invalid tenantId: must be non-empty');
+    }
     if (!Number.isInteger(initialEpoch) || initialEpoch < 1) {
       throw new Error(`Invalid initial key epoch: ${initialEpoch}`);
     }
@@ -128,7 +144,17 @@ export class RotatableTenantAeadKeyRing {
     plaintext: unknown;
     requestedWriteEpoch?: number;
   }): KeyRotationEncryptVerdict {
+    if (params.recordId.trim().length === 0) {
+      throw new Error('Invalid recordId: must be non-empty');
+    }
     const targetEpoch = params.requestedWriteEpoch ?? this.activeEpochValue;
+    if (!Number.isInteger(targetEpoch) || targetEpoch < 1) {
+      return {
+        kind: 'Refuted',
+        reason: 'stale-or-mismatched-write-epoch',
+        detail: `Invalid write epoch ${targetEpoch} (must be positive integer)`,
+      };
+    }
     if (this.shreddedEpochs.has(targetEpoch)) {
       return {
         kind: 'Refuted',
@@ -152,6 +178,12 @@ export class RotatableTenantAeadKeyRing {
       };
     }
 
+    // R3 reachability check BEFORE serialization so non-enumerable / Symbol-keyed M3
+    // capabilities or non-M1 containers (Map/Set/Promise/RegExp) can never leak (BUG-R65).
+    if (params.plaintext === undefined) {
+      throw new Error('Invalid plaintext: undefined is not JSON-serializable');
+    }
+    assertM1Persistable(params.plaintext, `encryptEnvelope(${params.recordId})`);
     const plaintextJson = JSON.stringify(params.plaintext);
     const plaintextDigestHex = sha256Digest(plaintextJson);
     const iv = randomBytes(12);
@@ -189,6 +221,13 @@ export class RotatableTenantAeadKeyRing {
         detail: `Envelope tenant '${envelope.tenantId}' != keyring tenant '${this.tenantId}'`,
       };
     }
+    if (!Number.isInteger(envelope.keyEpoch) || envelope.keyEpoch < 1) {
+      return {
+        kind: 'Refuted',
+        reason: 'unknown-key-epoch',
+        detail: `Invalid envelope keyEpoch ${envelope.keyEpoch}`,
+      };
+    }
     if (this.shreddedEpochs.has(envelope.keyEpoch)) {
       return {
         kind: 'Refuted',
@@ -202,6 +241,37 @@ export class RotatableTenantAeadKeyRing {
         kind: 'Refuted',
         reason: 'unknown-key-epoch',
         detail: `Epoch ${envelope.keyEpoch} not loaded in keyring '${this.tenantId}'`,
+      };
+    }
+
+    // Strict AES-256-GCM parameter validation (BUG-R65): blocks 4-byte OpenSSL GCM authTag
+    // truncation, non-96-bit IVs, dirty hex truncation, and malformed plaintext digest claims.
+    if (!STRICT_IV_HEX_RE.test(envelope.ivHex)) {
+      return {
+        kind: 'Refuted',
+        reason: 'aead-authentication-failed',
+        detail: 'Invalid AES-256-GCM IV: must be exactly 96 bits (24 hex chars)',
+      };
+    }
+    if (!STRICT_AUTH_TAG_HEX_RE.test(envelope.authTagHex)) {
+      return {
+        kind: 'Refuted',
+        reason: 'aead-authentication-failed',
+        detail: 'Invalid AES-256-GCM authTag: must be full 128 bits (32 hex chars)',
+      };
+    }
+    if (!STRICT_EVEN_HEX_RE.test(envelope.ciphertextHex)) {
+      return {
+        kind: 'Refuted',
+        reason: 'aead-authentication-failed',
+        detail: 'Invalid AES-256-GCM ciphertext: must be even-length hex',
+      };
+    }
+    if (!STRICT_SHA256_HEX_RE.test(envelope.plaintextDigestHex)) {
+      return {
+        kind: 'Refuted',
+        reason: 'aead-authentication-failed',
+        detail: 'Invalid envelope plaintextDigestHex: must be 64 lowercase hex chars',
       };
     }
 
@@ -228,6 +298,13 @@ export class RotatableTenantAeadKeyRing {
     }
 
     const digest = sha256Digest(plaintextJson);
+    if (!timingSafeEqual(Buffer.from(digest, 'hex'), Buffer.from(envelope.plaintextDigestHex, 'hex'))) {
+      return {
+        kind: 'Refuted',
+        reason: 'aead-authentication-failed',
+        detail: 'Decrypted plaintext SHA-256 digest does not match envelope plaintextDigestHex',
+      };
+    }
     return {
       kind: 'Proven',
       plaintextJson,
@@ -240,7 +317,11 @@ export class RotatableTenantAeadKeyRing {
     kv: ContentAddressedKvStore;
     envelope: RotatableAeadEnvelope;
   }): KeyRotationRewrapVerdict {
-    if (this.activeEpochValue <= params.envelope.keyEpoch) {
+    if (
+      !Number.isInteger(params.envelope.keyEpoch) ||
+      params.envelope.keyEpoch < 1 ||
+      this.activeEpochValue <= params.envelope.keyEpoch
+    ) {
       return {
         kind: 'Refuted',
         reason: 'rewrap-epoch-not-strictly-advancing',
@@ -304,6 +385,12 @@ export class RotatableTenantAeadKeyRing {
     epoch: number;
     reason: string;
   }): CryptoShredTombstone {
+    if (!Number.isInteger(params.epoch) || params.epoch < 1) {
+      throw new Error(`Invalid crypto-shred epoch: ${params.epoch}`);
+    }
+    if (params.reason.trim().length === 0) {
+      throw new Error('Invalid crypto-shred reason: must be non-empty');
+    }
     const existing = this.epochKeys.get(params.epoch);
     if (existing) {
       existing.fill(0); // Physical zeroization of transient M3 key bytes

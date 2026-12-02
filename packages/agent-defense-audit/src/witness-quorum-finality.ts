@@ -22,19 +22,23 @@
  */
 
 import {
-  createPublicKey,
   generateKeyPairSync,
   KeyObject,
   sign as cryptoSign,
-  verify as cryptoVerify,
+  timingSafeEqual,
 } from 'node:crypto';
 import {M3_NON_SERIALIZABLE_CAPABILITY, sha256Digest} from './durable-merkle-store.ts';
 import {
   EquivocationFraudProof,
+  parseEd25519PublicKey,
   SignedTreeHead,
+  verifyEd25519Base64Strict,
   verifySignedTreeHead,
   WitnessEquivocationMonitor,
 } from './transparency-log-equivocation.ts';
+
+const STRICT_SHA256_HEX_RE = /^[0-9a-fA-F]{64}$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 export interface WitnessCosignature {
   witnessId: string;
@@ -51,7 +55,11 @@ export interface ThresholdCosignedCheckpoint {
   checkpointDigest: string;
 }
 
-function canonicalCosignMessage(params: {
+/**
+ * Unambiguous length-prefixed cosignature payload (BUG-R66): prevents `|` delimiter
+ * collisions between `witnessId`, `logId`, and `rootHashHex`.
+ */
+export function canonicalCosignMessage(params: {
   witnessId: string;
   logId: string;
   treeSize: number;
@@ -59,7 +67,7 @@ function canonicalCosignMessage(params: {
   epoch: number;
 }): Buffer {
   return Buffer.from(
-    `COSIGN-STH|${params.witnessId}|${params.logId}|${params.treeSize}|${params.rootHashHex}|${params.epoch}`,
+    `COSIGN-STH|${params.witnessId.length}:${params.witnessId}|${params.logId.length}:${params.logId}|${params.treeSize}|${params.rootHashHex.length}:${params.rootHashHex}|${params.epoch}`,
     'utf8',
   );
 }
@@ -75,6 +83,9 @@ export class WitnessCosigningKey {
   private readonly privateKey: KeyObject;
 
   constructor(readonly witnessId: string) {
+    if (witnessId.trim().length === 0) {
+      throw new Error('Invalid witnessId: must be non-empty');
+    }
     this.capabilityId = `ed25519-witness-key:${witnessId}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -82,6 +93,16 @@ export class WitnessCosigningKey {
   }
 
   cosignTreeHead(sth: SignedTreeHead): WitnessCosignature {
+    if (
+      sth.logId.trim().length === 0 ||
+      !Number.isSafeInteger(sth.treeSize) ||
+      sth.treeSize < 0 ||
+      !Number.isSafeInteger(sth.epoch) ||
+      sth.epoch < 0 ||
+      !STRICT_SHA256_HEX_RE.test(sth.rootHashHex)
+    ) {
+      throw new Error('Invalid SignedTreeHead fields for witness cosigning');
+    }
     const msg = canonicalCosignMessage({
       witnessId: this.witnessId,
       logId: sth.logId,
@@ -113,6 +134,17 @@ export function verifyWitnessCosignature(
   witnessPublicKeyPem: string,
 ): boolean {
   if (
+    cosig.witnessId.trim().length === 0 ||
+    sth.logId.trim().length === 0 ||
+    !Number.isSafeInteger(sth.treeSize) ||
+    sth.treeSize < 0 ||
+    !Number.isSafeInteger(sth.epoch) ||
+    sth.epoch < 0 ||
+    !STRICT_SHA256_HEX_RE.test(sth.rootHashHex)
+  ) {
+    return false;
+  }
+  if (
     cosig.logId !== sth.logId ||
     cosig.treeSize !== sth.treeSize ||
     cosig.rootHashHex !== sth.rootHashHex ||
@@ -120,8 +152,6 @@ export function verifyWitnessCosignature(
   ) {
     return false;
   }
-  const pubKey = createPublicKey(witnessPublicKeyPem);
-  const sig = Buffer.from(cosig.cosignatureBase64, 'base64');
   const msg = canonicalCosignMessage({
     witnessId: cosig.witnessId,
     logId: sth.logId,
@@ -129,7 +159,7 @@ export function verifyWitnessCosignature(
     rootHashHex: sth.rootHashHex,
     epoch: sth.epoch,
   });
-  return cryptoVerify(null, msg, pubKey, sig);
+  return verifyEd25519Base64Strict(witnessPublicKeyPem, msg, cosig.cosignatureBase64).kind === 'Proven';
 }
 
 export type WitnessCosignVerdict =
@@ -220,6 +250,7 @@ export type CheckpointFinalityVerdict =
       reason:
         | 'unsafe-quorum-parameters'
         | 'invalid-coordinator-signature'
+        | 'checkpoint-digest-mismatch'
         | 'duplicate-witness-cosignature'
         | 'unregistered-witness'
         | 'invalid-witness-signature'
@@ -240,9 +271,9 @@ export function verifyThresholdCosignedCheckpoint(params: {
   maxByzantineFaults: number;
   threshold: number;
 }): CheckpointFinalityVerdict {
-  const rosterIds = Object.keys(params.witnessRosterPublicKeys);
+  const rosterEntries = Object.entries(params.witnessRosterPublicKeys);
   const paramCheck = validateBftQuorumParameters({
-    totalWitnesses: rosterIds.length,
+    totalWitnesses: rosterEntries.length,
     maxByzantineFaults: params.maxByzantineFaults,
     threshold: params.threshold,
   });
@@ -250,8 +281,73 @@ export function verifyThresholdCosignedCheckpoint(params: {
     return {kind: 'Refuted', reason: 'unsafe-quorum-parameters'};
   }
 
+  const coordKeyParsed = parseEd25519PublicKey(params.coordinatorPublicKeyPem);
+  if (coordKeyParsed.kind !== 'Proven') {
+    return {
+      kind: 'Refuted',
+      reason: 'invalid-coordinator-signature',
+      detail: coordKeyParsed.reason,
+    };
+  }
+
+  // Enforce witness independence across the entire roster using canonical SPKI DER bytes
+  // (BUG-R66): defeats Sybil duplicate public keys (including PEM whitespace variants),
+  // non-Ed25519 keys, and Coordinator-Witness key collusion!
+  const seenRosterKeyDers = new Set<string>();
+  for (const [witnessId, pubPem] of rosterEntries) {
+    if (witnessId.trim().length === 0) {
+      return {
+        kind: 'Refuted',
+        reason: 'unsafe-quorum-parameters',
+        detail: 'empty-witness-id',
+      };
+    }
+    const parsedWitnessKey = parseEd25519PublicKey(pubPem);
+    if (parsedWitnessKey.kind !== 'Proven') {
+      return {
+        kind: 'Refuted',
+        reason: 'unsafe-quorum-parameters',
+        detail: `invalid-witness-public-key:${witnessId}:${parsedWitnessKey.reason}`,
+      };
+    }
+    if (parsedWitnessKey.derHex === coordKeyParsed.derHex) {
+      return {
+        kind: 'Refuted',
+        reason: 'unsafe-quorum-parameters',
+        detail: `coordinator-witness-key-collusion:${witnessId}`,
+      };
+    }
+    if (seenRosterKeyDers.has(parsedWitnessKey.derHex)) {
+      return {
+        kind: 'Refuted',
+        reason: 'unsafe-quorum-parameters',
+        detail: `duplicate-witness-public-key:${witnessId}`,
+      };
+    }
+    seenRosterKeyDers.add(parsedWitnessKey.derHex);
+  }
+
   if (!verifySignedTreeHead(params.checkpoint.sth, params.coordinatorPublicKeyPem)) {
     return {kind: 'Refuted', reason: 'invalid-coordinator-signature'};
+  }
+
+  // Verify checkpointDigest cryptographically binds (sth, cosignatures) (BUG-R66):
+  const expectedDigest = buildThresholdCheckpoint(
+    params.checkpoint.sth,
+    params.checkpoint.cosignatures,
+  ).checkpointDigest;
+  if (
+    !STRICT_LOWER_SHA256_HEX_RE.test(params.checkpoint.checkpointDigest) ||
+    !timingSafeEqual(
+      Buffer.from(params.checkpoint.checkpointDigest, 'hex'),
+      Buffer.from(expectedDigest, 'hex'),
+    )
+  ) {
+    return {
+      kind: 'Refuted',
+      reason: 'checkpoint-digest-mismatch',
+      detail: `expected=${expectedDigest}`,
+    };
   }
 
   const seenWitnesses = new Set<string>();
@@ -267,14 +363,14 @@ export function verifyThresholdCosignedCheckpoint(params: {
     }
     seenWitnesses.add(cosig.witnessId);
 
-    const pubPem = params.witnessRosterPublicKeys[cosig.witnessId];
-    if (!pubPem) {
+    if (!Object.prototype.hasOwnProperty.call(params.witnessRosterPublicKeys, cosig.witnessId)) {
       return {
         kind: 'Refuted',
         reason: 'unregistered-witness',
         detail: cosig.witnessId,
       };
     }
+    const pubPem = params.witnessRosterPublicKeys[cosig.witnessId]!;
     if (!verifyWitnessCosignature(cosig, params.checkpoint.sth, pubPem)) {
       return {
         kind: 'Refuted',
@@ -295,7 +391,7 @@ export function verifyThresholdCosignedCheckpoint(params: {
 
   return {
     kind: 'Finalized',
-    checkpointDigest: params.checkpoint.checkpointDigest,
+    checkpointDigest: expectedDigest,
     verifiedWitnessIds: verifiedWitnessIds.sort(),
     quorumThreshold: params.threshold,
   };

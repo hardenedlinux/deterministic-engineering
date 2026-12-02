@@ -34,10 +34,55 @@ import {
   timingSafeEqual,
   verify as cryptoVerify,
 } from 'node:crypto';
-import {M3_NON_SERIALIZABLE_CAPABILITY} from './durable-merkle-store.ts';
+import {
+  assertM1Persistable,
+  M3_NON_SERIALIZABLE_CAPABILITY,
+} from './durable-merkle-store.ts';
 
 const LEAF_PREFIX = Buffer.from([0x00]);
 const NODE_PREFIX = Buffer.from([0x01]);
+const EMPTY_RFC6962_ROOT = createHash('sha256').update(Buffer.alloc(0)).digest();
+const STRICT_SHA256_HEX_RE = /^[0-9a-fA-F]{64}$/;
+const STRICT_ED25519_SIG_B64_RE = /^[A-Za-z0-9+/]{86}==$/;
+
+export type ParsedEd25519PublicKey =
+  | {kind: 'Proven'; keyObj: KeyObject; derHex: string}
+  | {kind: 'Refuted'; reason: string};
+
+export function parseEd25519PublicKey(publicKeyPem: string): ParsedEd25519PublicKey {
+  const trimmed = publicKeyPem.trim();
+  if (!trimmed.startsWith('-----BEGIN PUBLIC KEY-----')) {
+    return {kind: 'Refuted', reason: 'malformed-public-key-pem'};
+  }
+  try {
+    const keyObj = createPublicKey(trimmed);
+    if (keyObj.asymmetricKeyType !== 'ed25519') {
+      return {kind: 'Refuted', reason: `non-ed25519-key:${String(keyObj.asymmetricKeyType)}`};
+    }
+    const derHex = keyObj.export({type: 'spki', format: 'der'}).toString('hex');
+    return {kind: 'Proven', keyObj, derHex};
+  } catch (err) {
+    return {kind: 'Refuted', reason: err instanceof Error ? err.message : String(err)};
+  }
+}
+
+export function verifyEd25519Base64Strict(
+  publicKeyPem: string,
+  message: Buffer,
+  signatureBase64: string,
+): {kind: 'Proven'} | {kind: 'Refuted'; reason: string} {
+  if (!STRICT_ED25519_SIG_B64_RE.test(signatureBase64)) {
+    return {kind: 'Refuted', reason: 'malformed-signature-base64'};
+  }
+  const sig = Buffer.from(signatureBase64, 'base64');
+  if (sig.length !== 64 || sig.toString('base64') !== signatureBase64) {
+    return {kind: 'Refuted', reason: 'non-canonical-signature-base64'};
+  }
+  const parsed = parseEd25519PublicKey(publicKeyPem);
+  if (parsed.kind !== 'Proven') return parsed;
+  const ok = cryptoVerify(null, message, parsed.keyObj, sig);
+  return ok ? {kind: 'Proven'} : {kind: 'Refuted', reason: 'signature-mismatch'};
+}
 
 export function rfc6962HashLeaf(data: Buffer): Buffer {
   return createHash('sha256').update(LEAF_PREFIX).update(data).digest();
@@ -67,7 +112,7 @@ export function computeRfc6962Root(leaves: readonly Buffer[]): Buffer {
 /** RFC 6962 Section 2.1.1 Inclusion Proof PATH(m, D[n]) */
 export function generateInclusionProof(index: number, leaves: readonly Buffer[]): string[] {
   const n = leaves.length;
-  if (index < 0 || index >= n) {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= n) {
     throw new Error(`Leaf index ${index} out of bounds for tree size ${n}`);
   }
   const recurse = (m: number, sub: readonly Buffer[]): Buffer[] => {
@@ -90,33 +135,41 @@ export function verifyInclusionProof(params: {
   expectedRootHex: string;
 }): boolean {
   const {leafBytes, index, treeSize, proofHex, expectedRootHex} = params;
-  if (treeSize <= 0 || index < 0 || index >= treeSize) return false;
+  if (
+    !Number.isSafeInteger(treeSize) ||
+    !Number.isSafeInteger(index) ||
+    treeSize <= 0 ||
+    index < 0 ||
+    index >= treeSize
+  ) {
+    return false;
+  }
+  if (!STRICT_SHA256_HEX_RE.test(expectedRootHex)) return false;
   const expectedRoot = Buffer.from(expectedRootHex, 'hex');
-  if (expectedRoot.length !== 32) return false;
 
-  let fn = index;
-  let sn = treeSize - 1;
+  let fn = BigInt(index);
+  let sn = BigInt(treeSize - 1);
   let r = rfc6962HashLeaf(leafBytes);
 
   for (const hex of proofHex) {
-    if (sn === 0) return false;
+    if (sn === 0n) return false;
+    if (!STRICT_SHA256_HEX_RE.test(hex)) return false;
     const p = Buffer.from(hex, 'hex');
-    if (p.length !== 32) return false;
 
-    if ((fn & 1) === 1 || fn === sn) {
+    if ((fn & 1n) === 1n || fn === sn) {
       r = rfc6962HashNode(p, r);
-      while ((fn & 1) === 0 && fn !== 0) {
-        fn >>= 1;
-        sn >>= 1;
+      while ((fn & 1n) === 0n && fn !== 0n) {
+        fn >>= 1n;
+        sn >>= 1n;
       }
     } else {
       r = rfc6962HashNode(r, p);
     }
-    fn >>= 1;
-    sn >>= 1;
+    fn >>= 1n;
+    sn >>= 1n;
   }
 
-  return sn === 0 && timingSafeEqual(r, expectedRoot);
+  return sn === 0n && timingSafeEqual(r, expectedRoot);
 }
 
 /** RFC 6962 Section 2.1.2 Append-Only Consistency Proof SUBPROOF(m, D[n], b) */
@@ -125,7 +178,13 @@ export function generateConsistencyProof(
   secondSize: number,
   leaves: readonly Buffer[],
 ): string[] {
-  if (firstSize < 0 || secondSize < firstSize || secondSize > leaves.length) {
+  if (
+    !Number.isSafeInteger(firstSize) ||
+    !Number.isSafeInteger(secondSize) ||
+    firstSize < 0 ||
+    secondSize < firstSize ||
+    secondSize > leaves.length
+  ) {
     throw new Error(
       `Invalid consistency bounds: first=${firstSize}, second=${secondSize}, len=${leaves.length}`,
     );
@@ -155,58 +214,71 @@ export function verifyConsistencyProof(params: {
   proofHex: readonly string[];
 }): boolean {
   const {firstSize, secondSize, firstRootHex, secondRootHex, proofHex} = params;
-  if (firstSize < 0 || secondSize < firstSize) return false;
+  if (
+    !Number.isSafeInteger(firstSize) ||
+    !Number.isSafeInteger(secondSize) ||
+    firstSize < 0 ||
+    secondSize < firstSize
+  ) {
+    return false;
+  }
+  if (!STRICT_SHA256_HEX_RE.test(firstRootHex) || !STRICT_SHA256_HEX_RE.test(secondRootHex)) {
+    return false;
+  }
   const firstRoot = Buffer.from(firstRootHex, 'hex');
   const secondRoot = Buffer.from(secondRootHex, 'hex');
-  if (firstRoot.length !== 32 || secondRoot.length !== 32) return false;
 
-  if (firstSize === 0) return proofHex.length === 0;
+  if (firstSize === 0) {
+    if (!timingSafeEqual(firstRoot, EMPTY_RFC6962_ROOT)) return false;
+    if (secondSize === 0 && !timingSafeEqual(secondRoot, EMPTY_RFC6962_ROOT)) return false;
+    return proofHex.length === 0;
+  }
   if (firstSize === secondSize) {
     return proofHex.length === 0 && timingSafeEqual(firstRoot, secondRoot);
   }
   if (proofHex.length === 0) return false;
 
-  let fn = firstSize - 1;
-  let sn = secondSize - 1;
-  while ((fn & 1) === 1) {
-    fn >>= 1;
-    sn >>= 1;
+  let fn = BigInt(firstSize - 1);
+  let sn = BigInt(secondSize - 1);
+  while ((fn & 1n) === 1n) {
+    fn >>= 1n;
+    sn >>= 1n;
   }
 
   let fr: Buffer;
   let sr: Buffer;
   let idx = 0;
-  if (fn === 0) {
+  if (fn === 0n) {
     fr = firstRoot;
     sr = firstRoot;
   } else {
+    if (!STRICT_SHA256_HEX_RE.test(proofHex[0]!)) return false;
     const firstNode = Buffer.from(proofHex[0]!, 'hex');
-    if (firstNode.length !== 32) return false;
     fr = firstNode;
     sr = firstNode;
     idx = 1;
   }
 
   for (let i = idx; i < proofHex.length; i++) {
-    if (sn === 0) return false;
+    if (sn === 0n) return false;
+    if (!STRICT_SHA256_HEX_RE.test(proofHex[i]!)) return false;
     const p = Buffer.from(proofHex[i]!, 'hex');
-    if (p.length !== 32) return false;
 
-    if ((fn & 1) === 1 || fn === sn) {
+    if ((fn & 1n) === 1n || fn === sn) {
       fr = rfc6962HashNode(p, fr);
       sr = rfc6962HashNode(p, sr);
-      while ((fn & 1) === 0 && fn !== 0) {
-        fn >>= 1;
-        sn >>= 1;
+      while ((fn & 1n) === 0n && fn !== 0n) {
+        fn >>= 1n;
+        sn >>= 1n;
       }
     } else {
       sr = rfc6962HashNode(sr, p);
     }
-    fn >>= 1;
-    sn >>= 1;
+    fn >>= 1n;
+    sn >>= 1n;
   }
 
-  return sn === 0 && timingSafeEqual(fr, firstRoot) && timingSafeEqual(sr, secondRoot);
+  return sn === 0n && timingSafeEqual(fr, firstRoot) && timingSafeEqual(sr, secondRoot);
 }
 
 // ── Asymmetric Ed25519 Signed Tree Heads (Non-Serializable M3 Private Key) ──
@@ -219,9 +291,13 @@ export interface SignedTreeHead {
   signatureBase64: string;
 }
 
+/**
+ * Unambiguous length-prefixed STH signing message (BUG-R67): prevents `|` delimiter
+ * collisions across `logId` / `rootHashHex`.
+ */
 function canonicalSthMessage(sth: Omit<SignedTreeHead, 'signatureBase64'>): Buffer {
   return Buffer.from(
-    `RFC6962-STH|${sth.logId}|${sth.treeSize}|${sth.rootHashHex}|${sth.epoch}`,
+    `RFC6962-STH|${sth.logId.length}:${sth.logId}|${sth.treeSize}|${sth.rootHashHex.length}:${sth.rootHashHex}|${sth.epoch}`,
     'utf8',
   );
 }
@@ -239,6 +315,9 @@ export class CoordinatorSigningKey {
   private readonly privateKey: KeyObject;
 
   constructor(readonly logId: string) {
+    if (logId.trim().length === 0) {
+      throw new Error('Invalid logId: must be non-empty');
+    }
     this.capabilityId = `ed25519-log-signing-key:${logId}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -246,6 +325,15 @@ export class CoordinatorSigningKey {
   }
 
   signTreeHead(treeSize: number, rootHashHex: string, epoch: number): SignedTreeHead {
+    if (!Number.isSafeInteger(treeSize) || treeSize < 0) {
+      throw new Error(`Invalid STH treeSize: ${treeSize}`);
+    }
+    if (!Number.isSafeInteger(epoch) || epoch < 0) {
+      throw new Error(`Invalid STH epoch: ${epoch}`);
+    }
+    if (!STRICT_SHA256_HEX_RE.test(rootHashHex)) {
+      throw new Error('Invalid STH rootHashHex: must be 64 hex chars');
+    }
     const unsigned = {logId: this.logId, treeSize, rootHashHex, epoch};
     const sig = cryptoSign(null, canonicalSthMessage(unsigned), this.privateKey);
     return {...unsigned, signatureBase64: sig.toString('base64')};
@@ -259,19 +347,23 @@ export class CoordinatorSigningKey {
 }
 
 export function verifySignedTreeHead(sth: SignedTreeHead, publicKeyPem: string): boolean {
-  const pubKey = createPublicKey(publicKeyPem);
-  const sig = Buffer.from(sth.signatureBase64, 'base64');
-  return cryptoVerify(
-    null,
-    canonicalSthMessage({
-      logId: sth.logId,
-      treeSize: sth.treeSize,
-      rootHashHex: sth.rootHashHex,
-      epoch: sth.epoch,
-    }),
-    pubKey,
-    sig,
-  );
+  if (
+    sth.logId.trim().length === 0 ||
+    !Number.isSafeInteger(sth.treeSize) ||
+    sth.treeSize < 0 ||
+    !Number.isSafeInteger(sth.epoch) ||
+    sth.epoch < 0 ||
+    !STRICT_SHA256_HEX_RE.test(sth.rootHashHex)
+  ) {
+    return false;
+  }
+  const msg = canonicalSthMessage({
+    logId: sth.logId,
+    treeSize: sth.treeSize,
+    rootHashHex: sth.rootHashHex,
+    epoch: sth.epoch,
+  });
+  return verifyEd25519Base64Strict(publicKeyPem, msg, sth.signatureBase64).kind === 'Proven';
 }
 
 export class VerifiableTransparencyLog {
@@ -288,6 +380,10 @@ export class VerifiableTransparencyLog {
   }
 
   appendEntry(payload: unknown): {leafIndex: number; leafBytes: Buffer} {
+    if (payload === undefined) {
+      throw new Error('Invalid log payload: undefined is not JSON-serializable');
+    }
+    assertM1Persistable(payload, 'VerifiableTransparencyLog.appendEntry');
     const leafBytes = Buffer.from(JSON.stringify(payload), 'utf8');
     const leafIndex = this.leaves.length;
     this.leaves.push(leafBytes);
@@ -357,7 +453,10 @@ export class WitnessEquivocationMonitor {
 
     // Check same-size split-view against EVERY historically observed size!
     const priorSameSize = this.observedBySize.get(candidateSth.treeSize);
-    if (priorSameSize && priorSameSize.rootHashHex !== candidateSth.rootHashHex) {
+    if (
+      priorSameSize &&
+      priorSameSize.rootHashHex.toLowerCase() !== candidateSth.rootHashHex.toLowerCase()
+    ) {
       return {
         kind: 'EquivocationDetected',
         fraudProof: {

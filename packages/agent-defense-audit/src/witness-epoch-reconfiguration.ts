@@ -37,6 +37,8 @@ import {
 } from './durable-merkle-store.ts';
 import {verifyConsistencyProof} from './transparency-log-equivocation.ts';
 import {
+  buildThresholdCheckpoint,
+  canonicalCosignMessage,
   ThresholdCosignedCheckpoint,
   validateBftQuorumParameters,
   verifyThresholdCosignedCheckpoint,
@@ -146,10 +148,7 @@ function canonicalCheckpointCosignMessage(params: {
   rootHashHex: string;
   epoch: number;
 }): Buffer {
-  return Buffer.from(
-    `COSIGN-STH|${params.witnessId}|${params.logId}|${params.treeSize}|${params.rootHashHex}|${params.epoch}`,
-    'utf8',
-  );
+  return canonicalCosignMessage(params);
 }
 
 /**
@@ -614,10 +613,19 @@ export class ForwardSealedEpochVerifier {
     if (unslashedCosigs.length < this.activeRoster.threshold) {
       return {kind: 'Refuted', reason: 'insufficient-unslashed-witness-quorum'};
     }
-    const filteredCheckpoint: ThresholdCosignedCheckpoint = {
-      ...params.checkpoint,
-      cosignatures: unslashedCosigs,
-    };
+    // Verify original checkpointDigest before stripping slashed cosigs, then recompute
+    // canonical digest over the unslashed subset so downstream verification stays bound (BUG-R66).
+    const expectedOrigDigest = buildThresholdCheckpoint(
+      sth,
+      params.checkpoint.cosignatures,
+    ).checkpointDigest;
+    if (params.checkpoint.checkpointDigest !== expectedOrigDigest) {
+      return {kind: 'Refuted', reason: 'checkpoint-digest-mismatch'};
+    }
+    const filteredCheckpoint: ThresholdCosignedCheckpoint =
+      unslashedCosigs.length === params.checkpoint.cosignatures.length
+        ? params.checkpoint
+        : buildThresholdCheckpoint(sth, unslashedCosigs);
 
     // Enforce RFC 6962 append-only continuity from the pinned epoch anchor:
     if (this.anchorTreeSize > 0) {
