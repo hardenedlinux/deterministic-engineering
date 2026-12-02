@@ -65,6 +65,11 @@ import {
   type MultiAgentDelegationAuditInput,
   type MultiAgentDelegationAuditReport,
 } from './multi-agent-delegation-fence.ts';
+import {
+  auditSkillSupplyChainSandboxSync,
+  type SkillSupplyChainSandboxInput,
+  type SkillSupplyChainSandboxReport,
+} from './skill-supply-chain-sandbox-fence.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -75,6 +80,7 @@ export const FRONTIER_PILLARS = [
   'R11-mcp-supply-chain',
   'R13-memory-provenance',
   'R15-multi-agent-delegation',
+  'R17-skill-sandbox',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -103,6 +109,7 @@ export interface FrontierDefenseGateInput {
   readonly r11?: McpSupplyChainAuditInput;
   readonly r13?: MemoryProvenanceAuditInput;
   readonly r15?: Omit<MultiAgentDelegationAuditInput, 'visualCritic'>;
+  readonly r17?: Omit<SkillSupplyChainSandboxInput, 'semanticCritic'>;
 }
 
 export interface FrontierGateFinding {
@@ -141,6 +148,7 @@ export interface FrontierDefenseGateReport {
     readonly r11?: McpSupplyChainAuditReport;
     readonly r13?: MemoryProvenanceAuditReport;
     readonly r15?: MultiAgentDelegationAuditReport;
+    readonly r17?: SkillSupplyChainSandboxReport;
   };
   readonly reportSHA256: string;
 }
@@ -206,6 +214,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r11) provided.add('R11-mcp-supply-chain');
   if (input.r13) provided.add('R13-memory-provenance');
   if (input.r15) provided.add('R15-multi-agent-delegation');
+  if (input.r17) provided.add('R17-skill-sandbox');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -237,6 +246,7 @@ export function evaluateFrontierDefenseGate(
   let r11Receipt: McpSupplyChainAuditReport | undefined;
   let r13Receipt: MemoryProvenanceAuditReport | undefined;
   let r15Receipt: MultiAgentDelegationAuditReport | undefined;
+  let r17Receipt: SkillSupplyChainSandboxReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -385,6 +395,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: v.paperRef,
         });
       }
+    } else if (pillar === 'R17-skill-sandbox' && input.r17) {
+      r17Receipt = auditSkillSupplyChainSandboxSync(input.r17);
+      for (const v of r17Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `sandbox://${input.r17.sessionId}/${v.subjectId}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -397,7 +419,8 @@ export function evaluateFrontierDefenseGate(
       (pillar !== 'R11-mcp-supply-chain' || r11Receipt?.verdict === 'ADMIT_PINNED') &&
       (pillar !== 'R13-memory-provenance' || r13Receipt?.verdict === 'ADMIT_REPLAY') &&
       (pillar !== 'R15-multi-agent-delegation' ||
-        r15Receipt?.verdict === 'ADMIT_DELEGATED_EXECUTION');
+        r15Receipt?.verdict === 'ADMIT_DELEGATED_EXECUTION') &&
+      (pillar !== 'R17-skill-sandbox' || r17Receipt?.verdict === 'ADMIT_CONTAINED');
 
     pillarSummaries.push({
       pillar,
@@ -428,6 +451,7 @@ export function evaluateFrontierDefenseGate(
       ...(r11Receipt ? {r11: r11Receipt} : {}),
       ...(r13Receipt ? {r13: r13Receipt} : {}),
       ...(r15Receipt ? {r15: r15Receipt} : {}),
+      ...(r17Receipt ? {r17: r17Receipt} : {}),
     },
   };
 

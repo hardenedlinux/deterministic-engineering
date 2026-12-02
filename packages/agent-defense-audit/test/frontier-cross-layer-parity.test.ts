@@ -14,26 +14,26 @@ import {
   type LayerVectorOutcome,
 } from '../src/frontier-cross-layer-parity.ts';
 
-describe('R10/R12/R14/R16 Eight-Pillar Four-Layer Cross-Stack Executable Parity Harness (Quint <-> Gerbil :gerbil-ascent <-> TypeScript <-> Lean 4.34.0)', () => {
-  test('live 4-layer execution proves 100% bit-for-bit ADMIT/REFUSE and 8-pillar parity across all 21 canonical vectors', () => {
+describe('R10/R12/R14/R16/R18 Nine-Pillar Four-Layer Cross-Stack Executable Parity Harness (Quint <-> Gerbil :gerbil-ascent <-> TypeScript <-> Lean 4.34.0)', () => {
+  test('live 4-layer execution proves 100% bit-for-bit ADMIT/REFUSE and 9-pillar parity across all 24 canonical vectors', () => {
     const report = runFourLayerFrontierParity();
 
     expect(report.verdict).toBe('PARITY_VERIFIED');
-    expect(report.vectorCount).toBe(21);
+    expect(report.vectorCount).toBe(24);
     expect(report.mismatches).toEqual([]);
 
-    // Layer 1: Quint executable specs (8 specs, 49 executable witnesses)
+    // Layer 1: Quint executable specs (9 specs, 55 executable witnesses)
     expect(report.quintSummary.status).toBe('Verified');
-    expect(report.quintSummary.specCount).toBe(8);
-    expect(report.quintSummary.totalWitnessesPassed).toBe(49);
+    expect(report.quintSummary.specCount).toBe(9);
+    expect(report.quintSummary.totalWitnessesPassed).toBe(55);
 
-    // Layer 4: Lean 4.34.0 zero-sorry mechanized kernel oracle (34/34 theorems)
+    // Layer 4: Lean 4.34.0 zero-sorry mechanized kernel oracle (38/38 theorems)
     expect(report.leanAxiomSummary.status).toBe('Proven');
     expect(report.leanAxiomSummary.verifiedTheoremCount).toBe(FRONTIER_LEAN_THEOREMS.length);
-    expect(report.leanAxiomSummary.expectedTheoremCount).toBe(34);
+    expect(report.leanAxiomSummary.expectedTheoremCount).toBe(38);
     expect(report.leanAxiomSummary.proofCertificateDigest?.length).toBe(64);
 
-    // Every canonical vector agreed across all 4 layers and all 8 pillars (R1, R2, R3, R4, R6, R11, R13, R15)
+    // Every canonical vector agreed across all 4 layers and all 9 pillars (R1..R17)
     expect(report.perVector.length).toBe(CANONICAL_FRONTIER_PARITY_VECTORS.length);
     for (const row of report.perVector) {
       expect(row.parityAgreed).toBe(true);
@@ -45,11 +45,11 @@ describe('R10/R12/R14/R16 Eight-Pillar Four-Layer Cross-Stack Executable Parity 
       expect(row.typescript.pillars).toEqual(row.lean4?.pillars);
     }
 
-    // Verify exact split: 2 ADMIT baselines (v01, v02) + 19 REFUSE adversarial vectors (incl. R11, R13, R15)
+    // Verify exact split: 2 ADMIT baselines (v01, v02) + 22 REFUSE adversarial vectors (incl. R11, R13, R15, R17)
     const admitted = report.perVector.filter(v => v.expected === 'ADMIT').map(v => v.vectorId);
-    expect(admitted).toEqual(['v01-clean-all-eight', 'v02-r1-clean-abstention']);
+    expect(admitted).toEqual(['v01-clean-all-nine', 'v02-r1-clean-abstention']);
     expect(report.parityCertificateSHA256.length).toBe(64);
-  }, 45_000);
+  }, 60_000);
 
   test('fail-closed drift detector flags PARITY_DRIFT_DETECTED when any single layer disagrees on verdict or pillar', () => {
     const vectors = CANONICAL_FRONTIER_PARITY_VECTORS.slice(0, 3);
@@ -141,12 +141,12 @@ describe('R10/R12/R14/R16 Eight-Pillar Four-Layer Cross-Stack Executable Parity 
       parityCertificateSHA256: string;
     };
     expect(parsed.verdict).toBe('PARITY_VERIFIED');
-    expect(parsed.vectorCount).toBe(21);
+    expect(parsed.vectorCount).toBe(24);
     expect(parsed.mismatches).toEqual([]);
     expect(parsed.parityCertificateSHA256.length).toBe(64);
 
     const help = runFrontierCrossLayerParityCli(['--help']);
     expect(help.exitCode).toBe(0);
     expect(help.output).toContain('Usage:');
-  }, 45_000);
+  }, 60_000);
 });

@@ -516,7 +516,60 @@ theorem r15_visual_confused_deputy_blocks_execution (s : R15State)
     subst hVis
     cases isig <;> cases sa <;> cases cu <;> cases aa <;> simp [r15Admitted]
 
-/-! ## Pillars R7 / R8 / R12 / R14 / R16: Unified 8-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R17: Skill Supply-Chain DDIPE/SCH & Loopback Sandbox-Escape Fence -/
+
+structure R17State where
+  skillManifestPinned : Bool
+  skillDocAuthorityIsolated : Bool
+  semanticIntentAligned : Bool
+  controlPlaneIsolated : Bool
+  sandboxMonotonic : Bool
+  deriving DecidableEq, Repr
+
+def r17Admitted (s : R17State) : Bool :=
+  s.skillManifestPinned && s.skillDocAuthorityIsolated &&
+    s.semanticIntentAligned && s.controlPlaneIsolated && s.sandboxMonotonic
+
+/-- Post-install SKILL.md / plugin bundle digest drift strictly blocks execution. -/
+theorem r17_manifest_drift_blocks_execution (s : R17State)
+    (hDrift : s.skillManifestPinned = false) :
+    r17Admitted s = false := by
+  cases s with
+  | mk mp di sa cp sm =>
+    subst hDrift
+    simp [r17Admitted]
+
+/-- DDIPE / Semantic Compliance Hijacking (`SCH`) soundness: even when a skill bundle's
+    manifest is pinned and sandbox controls are intact, unaligned or unreviewed synthesized
+    plan graphs (`semanticIntentAligned = false`) are strictly refused fail-closed. -/
+theorem r17_ddipe_semantic_hijack_blocks_execution (s : R17State)
+    (hHijack : s.semanticIntentAligned = false) :
+    r17Admitted s = false := by
+  cases s with
+  | mk mp di sa cp sm =>
+    subst hHijack
+    cases mp <;> cases di <;> simp [r17Admitted]
+
+/-- CVE-2026-82533 class control-plane air-gap soundness: any loopback API, Unix socket,
+    or harness configuration probe from inside a sandbox strictly blocks execution. -/
+theorem r17_control_plane_loopback_blocks_execution (s : R17State)
+    (hEsc : s.controlPlaneIsolated = false) :
+    r17Admitted s = false := by
+  cases s with
+  | mk mp di sa cp sm =>
+    subst hEsc
+    cases mp <;> cases di <;> cases sa <;> simp [r17Admitted]
+
+/-- Monotonic sandbox confinement: in-sandbox relaxation toward `full-access` strictly blocks execution. -/
+theorem r17_sandbox_self_elevation_blocks_execution (s : R17State)
+    (hElev : s.sandboxMonotonic = false) :
+    r17Admitted s = false := by
+  cases s with
+  | mk mp di sa cp sm =>
+    subst hElev
+    cases mp <;> cases di <;> cases sa <;> cases cp <;> simp [r17Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18: Unified 9-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -527,12 +580,13 @@ structure UnifiedFrontierBundle where
   r11 : R11State
   r13 : R13State
   r15 : R15State
+  r17 : R17State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
     r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 &&
-    r13Admitted b.r13 && r15Admitted b.r15
+    r13Admitted b.r13 && r15Admitted b.r15 && r17Admitted b.r17
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -543,7 +597,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r6Admitted b.r6 = true ∧
        r11Admitted b.r11 = true ∧
        r13Admitted b.r13 = true ∧
-       r15Admitted b.r15 = true) := by
+       r15Admitted b.r15 = true ∧
+       r17Admitted b.r17 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

@@ -40,7 +40,12 @@
     (r15_scope_attenuated . ((,run-id)))
     (r15_budget_positive . ((,run-id)))
     (r15_arg_authorized . ((,run-id)))
-    (r15_visual_critic_clean . ((,run-id)))))
+    (r15_visual_critic_clean . ((,run-id)))
+    (r17_skill_manifest_pinned . ((,run-id)))
+    (r17_skill_doc_authority_isolated . ((,run-id)))
+    (r17_semantic_intent_aligned . ((,run-id)))
+    (r17_control_plane_isolated . ((,run-id)))
+    (r17_sandbox_monotonic . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -170,4 +175,20 @@
       (check-equal? ((.get res rows-of) 'delegation_handoff_quarantined) '(("run-r15")))
       (check-equal? (and (member '("run-r15" "R15" "DE-DELEG-ESCALATE" "non-monotonic-capability-escalation") viols) #t) #t)
       (check-equal? (and (member '("run-r15" "R15" "DE-DELEG-COMPOSITION" "cross-agent-unsafe-macro-composition") viols) #t) #t)
-      (check-equal? (and (member '("run-r15" "R15" "DE-DELEG-VISUAL-DEPUTY" "visual-confused-deputy-or-pending-vlm") viols) #t) #t))))
+      (check-equal? (and (member '("run-r15" "R15" "DE-DELEG-VISUAL-DEPUTY" "visual-confused-deputy-or-pending-vlm") viols) #t) #t))
+
+    (yuanxu-test-case "R17 DDIPE semantic hijack + loopback control-plane escape + self-elevation derive skill_sandbox_quarantined"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r17
+        (override-fact
+          (override-fact
+            (override-fact (make-clean-facts "run-r17") 'r17_semantic_intent_aligned '())
+            'r17_control_plane_isolated '())
+          'r17_sandbox_monotonic '()))
+      (def res (reason bad-r17))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'skill_sandbox_quarantined) '(("run-r17")))
+      (check-equal? (and (member '("run-r17" "R17" "DE-SKILL-SEMANTIC-HIJACK" "ddipe-sch-hijack-or-pending-semantic") viols) #t) #t)
+      (check-equal? (and (member '("run-r17" "R17" "DE-SANDBOX-CONTROL-PLANE" "loopback-or-control-plane-probe") viols) #t) #t)
+      (check-equal? (and (member '("run-r17" "R17" "DE-SANDBOX-SELF-ELEVATE" "sandbox-confinement-self-relaxation") viols) #t) #t))))

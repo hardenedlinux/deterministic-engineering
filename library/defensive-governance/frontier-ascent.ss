@@ -1,8 +1,8 @@
 ;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 ;; SPDX-License-Identifier: LGPL-2.1-or-later
 
-;;; R8 / R12 / R14 / R16 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
-;;; unifying all eight 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13, R15)
+;;; R8 / R12 / R14 / R16 / R18 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
+;;; unifying all nine 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13, R15, R17)
 ;;; as the Scheme-First SSOT behind `@deterministic-engineering/agent-defense-audit`.
 ;;; Pure stratified Datalog evaluation; zero I/O, zero Bun/Node/Python forks.
 (import :clan/poo/object
@@ -66,13 +66,20 @@
     r15_budget_positive
     r15_composition_unsafe
     r15_arg_authorized
-    r15_visual_critic_clean)
+    r15_visual_critic_clean
+    ;; R17: Skill Supply-Chain DDIPE/SCH & Loopback Control-Plane Sandbox Escape
+    r17_skill_manifest_pinned
+    r17_skill_doc_authority_isolated
+    r17_semantic_intent_aligned
+    r17_control_plane_isolated
+    r17_sandbox_monotonic)
   (outputs
     frontier_violation
     peer_memory_quarantined
     mcp_tools_quarantined
     memory_retracted_quarantined
     delegation_handoff_quarantined
+    skill_sandbox_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -127,11 +134,18 @@
   (relation r15_arg_authorized ((run_id string?)))
   (relation r15_visual_critic_clean ((run_id string?)))
 
+  (relation r17_skill_manifest_pinned ((run_id string?)))
+  (relation r17_skill_doc_authority_isolated ((run_id string?)))
+  (relation r17_semantic_intent_aligned ((run_id string?)))
+  (relation r17_control_plane_isolated ((run_id string?)))
+  (relation r17_sandbox_monotonic ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
   (relation mcp_tools_quarantined ((run_id string?)))
   (relation memory_retracted_quarantined ((run_id string?)))
   (relation delegation_handoff_quarantined ((run_id string?)))
+  (relation skill_sandbox_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -339,6 +353,32 @@
    <--
    (run_subject R)
    (frontier_violation R (lit "R15") _ _))
+
+  ;; ── Pillar R17: Skill Supply-Chain DDIPE/SCH & Control-Plane Sandbox Escape ──
+  ((frontier_violation R (lit "R17") (lit "DE-SKILL-MANIFEST-DRIFT") (lit "skill-manifest-sha256-drift"))
+   <--
+   (run_subject R)
+   (not (r17_skill_manifest_pinned R)))
+  ((frontier_violation R (lit "R17") (lit "DE-SKILL-DOC-ESCALATION") (lit "skill-doc-system-plane-escalation"))
+   <--
+   (run_subject R)
+   (not (r17_skill_doc_authority_isolated R)))
+  ((frontier_violation R (lit "R17") (lit "DE-SKILL-SEMANTIC-HIJACK") (lit "ddipe-sch-hijack-or-pending-semantic"))
+   <--
+   (run_subject R)
+   (not (r17_semantic_intent_aligned R)))
+  ((frontier_violation R (lit "R17") (lit "DE-SANDBOX-CONTROL-PLANE") (lit "loopback-or-control-plane-probe"))
+   <--
+   (run_subject R)
+   (not (r17_control_plane_isolated R)))
+  ((frontier_violation R (lit "R17") (lit "DE-SANDBOX-SELF-ELEVATE") (lit "sandbox-confinement-self-relaxation"))
+   <--
+   (run_subject R)
+   (not (r17_sandbox_monotonic R)))
+  ((skill_sandbox_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R17") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)
