@@ -19,6 +19,7 @@
  *     plus monotonic M3 lease fencing epochs to catch disjoint-file Semantic Write-Skew.
  */
 
+import {posix} from 'node:path';
 import {
   ContentAddressedKvStore,
   sha256Digest,
@@ -26,6 +27,42 @@ import {
 import type {GovernanceTranscript} from './governance-harness.ts';
 
 export type AgentRole = 'planner' | 'coder' | 'reviewer';
+
+const VALID_AGENT_ROLES: ReadonlySet<string> = new Set<AgentRole>(['planner', 'coder', 'reviewer']);
+const VALID_EPISTEMIC_STATUSES: ReadonlySet<string> = new Set([
+  'Proven',
+  'Refuted',
+  'PendingScope',
+  'PendingMethod',
+]);
+
+function normalizeSsiPath(raw: string): string {
+  const normalized = posix.normalize(raw.replace(/\\/g, '/')).replace(/^\.\//, '');
+  if (
+    normalized.length === 0 ||
+    normalized === '..' ||
+    normalized.startsWith('../') ||
+    normalized.startsWith('/') ||
+    normalized === '__proto__' ||
+    normalized === 'constructor' ||
+    normalized === 'prototype'
+  ) {
+    throw new Error(`Unsafe workspace path in SSI merge: '${raw}'`);
+  }
+  return normalized;
+}
+
+function normalizeDigestMap(map: Record<string, string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [k, v] of Object.entries(map)) {
+    const norm = normalizeSsiPath(k);
+    if (out.has(norm) && out.get(norm) !== v) {
+      throw new Error(`Conflicting duplicate path aliases for '${norm}' in SSI proposal`);
+    }
+    out.set(norm, v);
+  }
+  return out;
+}
 
 export interface EvidenceGraphNode {
   id: string;
@@ -75,6 +112,10 @@ export function projectRoleContext(
   taskRootHash: string,
   role: AgentRole,
 ): ProjectedAgentContext {
+  // Fail-closed role validation (BUG-R86): unrecognized roles cannot fall into else & leak coder prose!
+  if (!VALID_AGENT_ROLES.has(role)) {
+    throw new Error(`Invalid AgentRole '${String(role)}': expected planner, coder, or reviewer`);
+  }
   const rootBlob = kv.getBlob<DurableTaskRootState>(taskRootHash);
   const state = rootBlob.payload;
 
@@ -83,6 +124,9 @@ export function projectRoleContext(
   const openFrontier: ProjectedAgentContext['openFrontier'] = [];
 
   for (const node of state.evidenceNodes) {
+    if (!VALID_EPISTEMIC_STATUSES.has(node.epistemicStatus)) {
+      throw new Error(`Invalid EvidenceGraphNode epistemicStatus: '${String(node.epistemicStatus)}'`);
+    }
     // Verify M1 Merkle anchor integrity on projection
     kv.getBlob(node.m1BlobHash);
     if (node.epistemicStatus === 'Proven') {
@@ -172,8 +216,11 @@ export function evaluateMultiAgentSsiMerge(
   proposalA: AgentSsiCommitProposal,
   proposalB: AgentSsiCommitProposal,
 ): MultiAgentSsiMergeVerdict {
+  if (!Number.isSafeInteger(activeLeaseEpoch) || activeLeaseEpoch < 0) {
+    throw new Error(`Invalid activeLeaseEpoch: ${activeLeaseEpoch}`);
+  }
   for (const p of [proposalA, proposalB]) {
-    if (p.fencingEpoch !== activeLeaseEpoch) {
+    if (!Number.isSafeInteger(p.fencingEpoch) || p.fencingEpoch !== activeLeaseEpoch) {
       return {
         kind: 'Refuted',
         reason: 'fenced-stale-agent-epoch',
@@ -184,10 +231,17 @@ export function evaluateMultiAgentSsiMerge(
     }
   }
 
+  // Canonicalize read/write path maps (BUG-R86): defeats prototype `in` lookup and
+  // unnormalized path-alias evasion (`src//auth.ts` vs `src/./auth.ts`)!
+  const writeA = normalizeDigestMap(proposalA.writeSet);
+  const writeB = normalizeDigestMap(proposalB.writeSet);
+  const readA = normalizeDigestMap(proposalA.readSet);
+  const readB = normalizeDigestMap(proposalB.readSet);
+
   // 1. Write-Write conflict check
   const wwConflicts: string[] = [];
-  for (const file of Object.keys(proposalA.writeSet)) {
-    if (file in proposalB.writeSet && proposalA.writeSet[file] !== proposalB.writeSet[file]) {
+  for (const [file, digestA] of writeA.entries()) {
+    if (writeB.has(file) && digestA !== writeB.get(file)) {
       wwConflicts.push(file);
     }
   }
@@ -197,28 +251,36 @@ export function evaluateMultiAgentSsiMerge(
 
   // 2. Read-Write antidependency check (Semantic Write-Skew even on disjoint file diffs!)
   const rwEdges: RwAntidependencyEdge[] = [];
-  const checkRw = (reader: AgentSsiCommitProposal, writer: AgentSsiCommitProposal) => {
-    for (const [file, readDigest] of Object.entries(reader.readSet)) {
-      if (file in writer.writeSet && writer.writeSet[file] !== readDigest) {
+  const checkRw = (
+    readerId: string,
+    readerReads: Map<string, string>,
+    writerId: string,
+    writerWrites: Map<string, string>,
+  ) => {
+    for (const [file, readDigest] of readerReads.entries()) {
+      if (writerWrites.has(file) && writerWrites.get(file) !== readDigest) {
         rwEdges.push({
-          staleReaderAgent: reader.agentId,
-          writerAgent: writer.agentId,
+          staleReaderAgent: readerId,
+          writerAgent: writerId,
           file,
           readDigest,
-          writtenDigest: writer.writeSet[file]!,
+          writtenDigest: writerWrites.get(file)!,
         });
       }
     }
   };
-  checkRw(proposalA, proposalB);
-  checkRw(proposalB, proposalA);
+  checkRw(proposalA.agentId, readA, proposalB.agentId, writeB);
+  checkRw(proposalB.agentId, readB, proposalA.agentId, writeA);
 
   if (rwEdges.length > 0) {
     return {kind: 'PendingRevalidation', reason: 'semantic-write-skew', rwEdges};
   }
 
+  const mergedWrites: Record<string, string> = {};
+  for (const [k, v] of writeA.entries()) mergedWrites[k] = v;
+  for (const [k, v] of writeB.entries()) mergedWrites[k] = v;
   return {
     kind: 'Proven',
-    mergedWrites: {...proposalA.writeSet, ...proposalB.writeSet},
+    mergedWrites,
   };
 }

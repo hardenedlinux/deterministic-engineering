@@ -680,9 +680,14 @@ export function extractMetaAuditBundleFromLiveObjects(params: {
   return {bundle, factBundleMerkleHash};
 }
 
+const SAFE_SCHEME_REL_KEY_RE = /^[a-z][a-z0-9_]*$/;
+
 export function serializeFactBundleToSchemeAlist(bundle: MetaAuditFactBundle): string {
   const keys = Object.keys(bundle) as Array<keyof MetaAuditFactBundle>;
   const entries = keys.map(k => {
+    if (!SAFE_SCHEME_REL_KEY_RE.test(k)) {
+      throw new Error(`Unsafe ASCENT relation key rejected (S-expr injection fence): '${k}'`);
+    }
     const rows = bundle[k].map(
       row => `(${row.map(cell => escapeSchemeString(cell)).join(' ')})`,
     );
@@ -756,6 +761,9 @@ export function parseFramedAscentOutput(
     'release_admitted',
   ];
   for (const field of requiredFields) {
+    if (!Object.prototype.hasOwnProperty.call(obj, field)) {
+      return {kind: 'SetupDefect', reason: `missing-ascent-output-relation:${field}`};
+    }
     const rel = obj[field];
     if (!Array.isArray(rel)) {
       return {kind: 'SetupDefect', reason: `missing-ascent-output-relation:${field}`};
@@ -802,7 +810,7 @@ export function runLiveGerbilAscentMetaAudit(
     !opts?.gerbilBinary && !opts?.repoRoot ? sha256Digest(bundle) : undefined;
   if (cacheKey) {
     const cached = LIVE_ASCENT_M1_CACHE.get(cacheKey);
-    if (cached) return cached;
+    if (cached) return structuredClone(cached);
   }
   const compiledLib = resolve(
     repoRoot,
@@ -879,7 +887,7 @@ export function runLiveGerbilAscentMetaAudit(
   const parsed = parseFramedAscentOutput(proc.stdout, {beginMarker, endMarker});
   if (parsed.kind === 'Verified') {
     const verified: AscentOracleRunVerdict = {...parsed, durationMs};
-    if (cacheKey) LIVE_ASCENT_M1_CACHE.set(cacheKey, verified);
+    if (cacheKey) LIVE_ASCENT_M1_CACHE.set(cacheKey, structuredClone(verified));
     return verified;
   }
   return parsed;
@@ -898,6 +906,15 @@ export function verifyReleaseWithIndependentAscentOracle(params: {
   kv: ContentAddressedKvStore;
   oracleRunner?: (bundle: MetaAuditFactBundle) => AscentOracleRunVerdict;
 }): DualOracleReleaseVerdict {
+  if (params.releaseId.trim().length === 0) {
+    return {kind: 'SetupDefect', reason: 'empty-release-id'};
+  }
+  if (
+    !params.kv.hasBlob(params.factBundleMerkleHash) ||
+    sha256Digest(params.kv.getBlob(params.factBundleMerkleHash).payload) !== sha256Digest(params.bundle)
+  ) {
+    return {kind: 'SetupDefect', reason: 'fact-bundle-merkle-hash-mismatch'};
+  }
   const runner = params.oracleRunner ?? runLiveGerbilAscentMetaAudit;
   const oracleRes = runner(params.bundle);
 
