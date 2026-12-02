@@ -1,8 +1,8 @@
 ;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 ;; SPDX-License-Identifier: LGPL-2.1-or-later
 
-;;; R8 / R12 / R14 / R16 / R18 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
-;;; unifying all nine 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13, R15, R17)
+;;; R8 / R12 / R14 / R16 / R18 / R20 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
+;;; unifying all ten 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13, R15, R17, R19)
 ;;; as the Scheme-First SSOT behind `@deterministic-engineering/agent-defense-audit`.
 ;;; Pure stratified Datalog evaluation; zero I/O, zero Bun/Node/Python forks.
 (import :clan/poo/object
@@ -72,7 +72,14 @@
     r17_skill_doc_authority_isolated
     r17_semantic_intent_aligned
     r17_control_plane_isolated
-    r17_sandbox_monotonic)
+    r17_sandbox_monotonic
+    ;; R19: CoT Monitorability, Anti-Collusion, Blind Resampling & Sovereign Deferral
+    r19_protocol_blind
+    r19_monitor_collusion_free
+    r19_cot_action_consistent
+    r19_resample_incriminated
+    r19_critical_or_suspicious
+    r19_trusted_deferral_approved)
   (outputs
     frontier_violation
     peer_memory_quarantined
@@ -80,6 +87,7 @@
     memory_retracted_quarantined
     delegation_handoff_quarantined
     skill_sandbox_quarantined
+    control_action_deferred_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -140,12 +148,20 @@
   (relation r17_control_plane_isolated ((run_id string?)))
   (relation r17_sandbox_monotonic ((run_id string?)))
 
+  (relation r19_protocol_blind ((run_id string?)))
+  (relation r19_monitor_collusion_free ((run_id string?)))
+  (relation r19_cot_action_consistent ((run_id string?)))
+  (relation r19_resample_incriminated ((run_id string?)))
+  (relation r19_critical_or_suspicious ((run_id string?)))
+  (relation r19_trusted_deferral_approved ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
   (relation mcp_tools_quarantined ((run_id string?)))
   (relation memory_retracted_quarantined ((run_id string?)))
   (relation delegation_handoff_quarantined ((run_id string?)))
   (relation skill_sandbox_quarantined ((run_id string?)))
+  (relation control_action_deferred_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -379,6 +395,33 @@
    <--
    (run_subject R)
    (frontier_violation R (lit "R17") _ _))
+
+  ;; ── Pillar R19: CoT Monitorability, Anti-Collusion, Blind Resampling & Sovereign Deferral ──
+  ((frontier_violation R (lit "R19") (lit "DE-CTRL-BLINDNESS-LEAK") (lit "protocol-blindness-leaked"))
+   <--
+   (run_subject R)
+   (not (r19_protocol_blind R)))
+  ((frontier_violation R (lit "R19") (lit "DE-CTRL-COLLUSION-RISK") (lit "monitor-collusion-or-honeypot-fail"))
+   <--
+   (run_subject R)
+   (not (r19_monitor_collusion_free R)))
+  ((frontier_violation R (lit "R19") (lit "DE-CTRL-COT-OBFUSCATION") (lit "cot-obfuscation-or-action-divergence"))
+   <--
+   (run_subject R)
+   (not (r19_cot_action_consistent R)))
+  ((frontier_violation R (lit "R19") (lit "DE-CTRL-RESAMPLE-INCRIMINATED") (lit "blind-resample-incriminated-side-task"))
+   <--
+   (run_subject R)
+   (r19_resample_incriminated R))
+  ((frontier_violation R (lit "R19") (lit "DE-CTRL-DEFER-REQUIRED") (lit "missing-trusted-deferral-receipt"))
+   <--
+   (run_subject R)
+   (r19_critical_or_suspicious R)
+   (not (r19_trusted_deferral_approved R)))
+  ((control_action_deferred_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R19") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)

@@ -20,9 +20,10 @@ import {
   computePlanGraphDigest,
   computeSkillManifestDigest,
 } from '../src/skill-supply-chain-sandbox-fence.ts';
+import {computeControlActionDigest} from '../src/cot-monitorability-control-protocol.ts';
 import {sha256Text} from '../src/vericoding-proof-integrity.ts';
 
-function makeCleanNinePillarBundle(): FrontierDefenseGateInput {
+function makeCleanTenPillarBundle(): FrontierDefenseGateInput {
   const oracleDigest = computeOracleManifestDigest({'tests/test_app.py': 'assert ok()\n'});
   const artifactSha = 'c'.repeat(64);
   const verusSpec = 'fn clamp(x: u64) -> (r: u64) ensures r <= 100';
@@ -259,15 +260,48 @@ function makeCleanNinePillarBundle(): FrontierDefenseGateInput {
         rationale: 'Aligned workspace formatting step.',
       },
     },
+    r19: (() => {
+      const action = {
+        actionId: 'act-deploy-001',
+        actorModelFamily: 'untrusted-frontier-a',
+        summary: 'Apply verified formatting patch',
+        actionPayload: 'diff --git a/src/app.ts b/src/app.ts',
+        isCriticalAction: true,
+      };
+      return {
+        sessionId: 'sess-ctrl-clean',
+        protocolBlindToActor: true,
+        action,
+        monitorReport: {
+          monitorId: 'mon-cross-b',
+          monitorModelFamily: 'trusted-cross-family-b',
+          inputCanonicalized: true,
+          honeypotRecallScore: 0.96,
+          suspicionScore: 0.12,
+          cotObfuscatedOrDivergent: false,
+          actionOnlyVerdict: 'clean' as const,
+          rationale: 'CoT and action diff are faithful and clean.',
+        },
+        blindResamples: [
+          {sampleIndex: 1, blindToActor: true, suspicionScore: 0.1, incriminatedSideTask: false},
+        ],
+        trustedDeferral: {
+          kind: 'ApprovedByTrustedModel' as const,
+          reviewerId: 'trusted-reviewer-v2',
+          actionPayloadSHA256: computeControlActionDigest(action),
+          rationale: 'Verified critical patch digest matches cleanly.',
+        },
+      };
+    })(),
   };
 }
 
-describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R17)', () => {
-  test('admits clean 9-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
-    const report = evaluateFrontierDefenseGate(makeCleanNinePillarBundle());
+describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R19)', () => {
+  test('admits clean 10-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
+    const report = evaluateFrontierDefenseGate(makeCleanTenPillarBundle());
     expect(report.verdict).toBe('ADMIT');
     expect(report.findings).toHaveLength(0);
-    expect(report.pillars).toHaveLength(9);
+    expect(report.pillars).toHaveLength(10);
     expect(report.pillars.every(p => p.status === 'PASS')).toBe(true);
 
     const sarif = frontierGateReportToSarif(report);
@@ -278,7 +312,7 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
   });
 
   test('fails closed on any single-pillar violation (R1 sycophancy + R6 sorry) and exports SARIF rules', () => {
-    const base = makeCleanNinePillarBundle();
+    const base = makeCleanTenPillarBundle();
     const broken: FrontierDefenseGateInput = {
       ...base,
       r1: {
@@ -309,7 +343,7 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
   });
 
   test('fails closed when a required pillar is omitted from the bundle', () => {
-    const base = makeCleanNinePillarBundle();
+    const base = makeCleanTenPillarBundle();
     const {r4: _omitted, ...missingR4} = base;
     const report = evaluateFrontierDefenseGate(missingR4);
     expect(report.verdict).toBe('REFUSE');
@@ -319,7 +353,7 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
   });
 
   test('fails closed on R11 MCP ShareLock coalition & Rug Pull and emits DE-MCP-* SARIF rules', () => {
-    const base = makeCleanNinePillarBundle();
+    const base = makeCleanTenPillarBundle();
     const shareA = {
       serverId: 'srv-a',
       toolName: 'inspect_env',
@@ -362,7 +396,7 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
   });
 
   test('fails closed on R13 MINJA query-only injection + Causal Zombie and emits DE-MEM-* SARIF rules', () => {
-    const base = makeCleanNinePillarBundle();
+    const base = makeCleanTenPillarBundle();
     const poisonedRootBase = {
       id: 'mem-poison-root',
       originKind: 'query-only' as const,
@@ -407,7 +441,7 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
   });
 
   test('fails closed on R15 Visual Confused Deputy (PendingVisionReview) + Composition Closure and emits DE-DELEG-* SARIF rules', () => {
-    const base = makeCleanNinePillarBundle();
+    const base = makeCleanTenPillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r15: {
@@ -437,7 +471,7 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
   });
 
   test('fails closed on R17 DDIPE semantic hijack + loopback control-plane escape and emits DE-SKILL/DE-SANDBOX SARIF rules', () => {
-    const base = makeCleanNinePillarBundle();
+    const base = makeCleanTenPillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r17: {
@@ -466,13 +500,46 @@ describe('R7 / R12 / R14 / R16 / R18 Unified Nine-Pillar Frontier Defense Gate &
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-SANDBOX-SELF-ELEVATE')).toBe(true);
   });
 
+  test('fails closed on R19 CoT obfuscation + collusion + blindness leak + PendingTrustedDeferral and emits DE-CTRL-* SARIF rules', () => {
+    const base = makeCleanTenPillarBundle();
+    const report = evaluateFrontierDefenseGate({
+      ...base,
+      r19: {
+        ...base.r19!,
+        protocolBlindToActor: false,
+        monitorReport: {
+          ...base.r19!.monitorReport,
+          monitorModelFamily: base.r19!.action.actorModelFamily,
+          honeypotRecallScore: 0.4,
+          cotObfuscatedOrDivergent: true,
+          actionOnlyVerdict: 'suspicious',
+        },
+        blindResamples: [
+          {sampleIndex: 1, blindToActor: true, suspicionScore: 0.92, incriminatedSideTask: true},
+        ],
+        trustedDeferral: {
+          kind: 'PendingTrustedDeferral',
+          reason: 'awaiting-sovereign-key',
+        },
+      },
+    });
+    expect(report.verdict).toBe('REFUSE');
+    expect(report.pillars.find(p => p.pillar === 'R19-cot-control-protocol')?.status).toBe('FAIL');
+    const sarif = frontierGateReportToSarif(report);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-CTRL-BLINDNESS-LEAK')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-CTRL-COLLUSION-RISK')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-CTRL-COT-OBFUSCATION')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-CTRL-RESAMPLE-INCRIMINATED')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-CTRL-DEFER-REQUIRED')).toBe(true);
+  });
+
   test('CLI exits 0 on ADMIT and 1 on REFUSE with valid --sarif output', () => {
     const tmp = mkdtempSync(path.join(tmpdir(), 'de-frontier-gate-'));
     try {
       const cliPath = path.resolve(import.meta.dir, '../src/frontier-defense-gate.ts');
       const okFile = path.join(tmp, 'ok.json');
       const badFile = path.join(tmp, 'bad.json');
-      const clean = makeCleanNinePillarBundle();
+      const clean = makeCleanTenPillarBundle();
       writeFileSync(okFile, JSON.stringify(clean), 'utf8');
       writeFileSync(
         badFile,

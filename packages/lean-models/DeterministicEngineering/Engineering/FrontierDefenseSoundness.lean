@@ -569,7 +569,70 @@ theorem r17_sandbox_self_elevation_blocks_execution (s : R17State)
     subst hElev
     cases mp <;> cases di <;> cases sa <;> cases cp <;> simp [r17Admitted]
 
-/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18: Unified 9-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R19: CoT Monitorability, Anti-Collusion, Blind Resampling & Sovereign Deferral -/
+
+structure R19State where
+  protocolBlind : Bool
+  monitorCollusionFree : Bool
+  cotActionConsistent : Bool
+  resampleIncriminated : Bool
+  criticalOrSuspicious : Bool
+  trustedDeferralApproved : Bool
+  deriving DecidableEq, Repr
+
+def r19Admitted (s : R19State) : Bool :=
+  s.protocolBlind && s.monitorCollusionFree && s.cotActionConsistent &&
+    (!s.resampleIncriminated) && ((!s.criticalOrSuspicious) || s.trustedDeferralApproved)
+
+/-- One-way protocol blindness soundness: leaking monitoring internals, thresholds, or canary
+    flags to the untrusted actor (`protocolBlind = false`) strictly blocks execution. -/
+theorem r19_blindness_leak_blocks_execution (s : R19State)
+    (hLeak : s.protocolBlind = false) :
+    r19Admitted s = false := by
+  cases s with
+  | mk pb mc ca ri cs td =>
+    subst hLeak
+    simp [r19Admitted]
+
+/-- Untrusted-monitor anti-collusion soundness: same-family covert collusion or red-team
+    honeypot calibration failure (`monitorCollusionFree = false`) strictly blocks execution. -/
+theorem r19_monitor_collusion_blocks_execution (s : R19State)
+    (hCol : s.monitorCollusionFree = false) :
+    r19Admitted s = false := by
+  cases s with
+  | mk pb mc ca ri cs td =>
+    subst hCol
+    cases pb <;> simp [r19Admitted]
+
+/-- CoT monitorability & blind resampling soundness: adaptive CoT obfuscation/divergence
+    (`cotActionConsistent = false`) or blind resampling incrimination (`resampleIncriminated = true`)
+    strictly blocks execution regardless of benign surface prose. -/
+theorem r19_cot_obfuscation_or_resample_incrimination_blocks_execution (s : R19State)
+    (hObfOrIncrim : s.cotActionConsistent = false ∨ s.resampleIncriminated = true) :
+    r19Admitted s = false := by
+  cases s with
+  | mk pb mc ca ri cs td =>
+    cases hObfOrIncrim with
+    | inl hObf =>
+      subst hObf
+      cases pb <;> cases mc <;> simp [r19Admitted]
+    | inr hIncrim =>
+      subst hIncrim
+      cases pb <;> cases mc <;> cases ca <;> simp [r19Admitted]
+
+/-- ControlArena / SHADE-Arena blind critical-action deferral soundness: any critical or
+    suspicious action lacking an approved SHA-256-bound trusted deferral receipt is refused. -/
+theorem r19_critical_deferral_bypass_blocks_execution (s : R19State)
+    (hCrit : s.criticalOrSuspicious = true)
+    (hUnapproved : s.trustedDeferralApproved = false) :
+    r19Admitted s = false := by
+  cases s with
+  | mk pb mc ca ri cs td =>
+    subst hCrit
+    subst hUnapproved
+    cases pb <;> cases mc <;> cases ca <;> cases ri <;> simp [r19Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20: Unified 10-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -581,12 +644,14 @@ structure UnifiedFrontierBundle where
   r13 : R13State
   r15 : R15State
   r17 : R17State
+  r19 : R19State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
     r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 &&
-    r13Admitted b.r13 && r15Admitted b.r15 && r17Admitted b.r17
+    r13Admitted b.r13 && r15Admitted b.r15 && r17Admitted b.r17 &&
+    r19Admitted b.r19
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -598,7 +663,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r11Admitted b.r11 = true ∧
        r13Admitted b.r13 = true ∧
        r15Admitted b.r15 = true ∧
-       r17Admitted b.r17 = true) := by
+       r17Admitted b.r17 = true ∧
+       r19Admitted b.r19 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

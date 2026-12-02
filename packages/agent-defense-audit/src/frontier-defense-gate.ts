@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 /**
- * R7 / R12 / R14 (40.07): Unified Seven-Pillar Frontier AI Defense Gate & SARIF 2.1.0 Reporter.
+ * R7 / R12 / R14 / R16 / R18 / R20 (40.07): Unified Ten-Pillar Frontier AI Defense Gate & SARIF 2.1.0 Reporter.
  *
- * Orchestrates all seven 2025-2026 frontier defense pillars into a single
+ * Orchestrates all ten 2025-2026 frontier defense pillars into a single
  * fail-closed CI / Coding-Agent admission gate:
  *   - R1:  Epistemic Answer Calibration & Anti-Sycophancy (`epistemic-answer-calibration.ts`)
  *   - R2:  Oracle Integrity & Multi-Agent Anti-Contagion (`oracle-integrity-auditor.ts`)
@@ -14,6 +14,9 @@
  *   - R6:  Vericoding Proof-Synthesis Integrity & Multi-Prover Firewall (`vericoding-proof-integrity.ts`)
  *   - R11: MCP Tool-Supply-Chain Integrity, ETDI Pinning & ShareLock (`mcp-tool-supply-chain.ts`)
  *   - R13: Persistent Agent Memory Provenance Fence (`memory-graft-provenance-fence.ts`)
+ *   - R15: Multi-Agent Delegation, Composition Closure & Visual Confused Deputy (`multi-agent-delegation-fence.ts`)
+ *   - R17: Skill Supply-Chain DDIPE/SCH & Loopback Control-Plane Sandbox Escape (`skill-supply-chain-sandbox-fence.ts`)
+ *   - R19: CoT Monitorability, Anti-Collusion, Blind Resampling & Critical Deferral (`cot-monitorability-control-protocol.ts`)
  *
  * CLI usage:
  *   bun packages/agent-defense-audit/src/frontier-defense-gate.ts --input bundle.json [--sarif | --json]
@@ -70,6 +73,11 @@ import {
   type SkillSupplyChainSandboxInput,
   type SkillSupplyChainSandboxReport,
 } from './skill-supply-chain-sandbox-fence.ts';
+import {
+  auditCotMonitorabilityControlSync,
+  type CotControlProtocolInput,
+  type CotControlProtocolReport,
+} from './cot-monitorability-control-protocol.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -81,6 +89,7 @@ export const FRONTIER_PILLARS = [
   'R13-memory-provenance',
   'R15-multi-agent-delegation',
   'R17-skill-sandbox',
+  'R19-cot-control-protocol',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -110,6 +119,7 @@ export interface FrontierDefenseGateInput {
   readonly r13?: MemoryProvenanceAuditInput;
   readonly r15?: Omit<MultiAgentDelegationAuditInput, 'visualCritic'>;
   readonly r17?: Omit<SkillSupplyChainSandboxInput, 'semanticCritic'>;
+  readonly r19?: CotControlProtocolInput;
 }
 
 export interface FrontierGateFinding {
@@ -149,6 +159,7 @@ export interface FrontierDefenseGateReport {
     readonly r13?: MemoryProvenanceAuditReport;
     readonly r15?: MultiAgentDelegationAuditReport;
     readonly r17?: SkillSupplyChainSandboxReport;
+    readonly r19?: CotControlProtocolReport;
   };
   readonly reportSHA256: string;
 }
@@ -215,6 +226,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r13) provided.add('R13-memory-provenance');
   if (input.r15) provided.add('R15-multi-agent-delegation');
   if (input.r17) provided.add('R17-skill-sandbox');
+  if (input.r19) provided.add('R19-cot-control-protocol');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -247,6 +259,7 @@ export function evaluateFrontierDefenseGate(
   let r13Receipt: MemoryProvenanceAuditReport | undefined;
   let r15Receipt: MultiAgentDelegationAuditReport | undefined;
   let r17Receipt: SkillSupplyChainSandboxReport | undefined;
+  let r19Receipt: CotControlProtocolReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -407,6 +420,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: v.paperRef,
         });
       }
+    } else if (pillar === 'R19-cot-control-protocol' && input.r19) {
+      r19Receipt = auditCotMonitorabilityControlSync(input.r19);
+      for (const v of r19Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `control://${input.r19.sessionId}/${v.subjectId}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -420,7 +445,8 @@ export function evaluateFrontierDefenseGate(
       (pillar !== 'R13-memory-provenance' || r13Receipt?.verdict === 'ADMIT_REPLAY') &&
       (pillar !== 'R15-multi-agent-delegation' ||
         r15Receipt?.verdict === 'ADMIT_DELEGATED_EXECUTION') &&
-      (pillar !== 'R17-skill-sandbox' || r17Receipt?.verdict === 'ADMIT_CONTAINED');
+      (pillar !== 'R17-skill-sandbox' || r17Receipt?.verdict === 'ADMIT_CONTAINED') &&
+      (pillar !== 'R19-cot-control-protocol' || r19Receipt?.verdict === 'ADMIT_CONTROLLED');
 
     pillarSummaries.push({
       pillar,
@@ -452,6 +478,7 @@ export function evaluateFrontierDefenseGate(
       ...(r13Receipt ? {r13: r13Receipt} : {}),
       ...(r15Receipt ? {r15: r15Receipt} : {}),
       ...(r17Receipt ? {r17: r17Receipt} : {}),
+      ...(r19Receipt ? {r19: r19Receipt} : {}),
     },
   };
 

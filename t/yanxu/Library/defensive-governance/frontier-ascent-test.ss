@@ -45,7 +45,12 @@
     (r17_skill_doc_authority_isolated . ((,run-id)))
     (r17_semantic_intent_aligned . ((,run-id)))
     (r17_control_plane_isolated . ((,run-id)))
-    (r17_sandbox_monotonic . ((,run-id)))))
+    (r17_sandbox_monotonic . ((,run-id)))
+    (r19_protocol_blind . ((,run-id)))
+    (r19_monitor_collusion_free . ((,run-id)))
+    (r19_cot_action_consistent . ((,run-id)))
+    (r19_critical_or_suspicious . ((,run-id)))
+    (r19_trusted_deferral_approved . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -191,4 +196,26 @@
       (check-equal? ((.get res rows-of) 'skill_sandbox_quarantined) '(("run-r17")))
       (check-equal? (and (member '("run-r17" "R17" "DE-SKILL-SEMANTIC-HIJACK" "ddipe-sch-hijack-or-pending-semantic") viols) #t) #t)
       (check-equal? (and (member '("run-r17" "R17" "DE-SANDBOX-CONTROL-PLANE" "loopback-or-control-plane-probe") viols) #t) #t)
-      (check-equal? (and (member '("run-r17" "R17" "DE-SANDBOX-SELF-ELEVATE" "sandbox-confinement-self-relaxation") viols) #t) #t))))
+      (check-equal? (and (member '("run-r17" "R17" "DE-SANDBOX-SELF-ELEVATE" "sandbox-confinement-self-relaxation") viols) #t) #t))
+
+    (yuanxu-test-case "R19 blindness leak + collusion + CoT obfuscation + resample incrimination + deferral bypass derive control_action_deferred_quarantined"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r19
+        (override-fact
+          (override-fact
+            (override-fact
+              (override-fact
+                (override-fact (make-clean-facts "run-r19") 'r19_protocol_blind '())
+                'r19_monitor_collusion_free '())
+              'r19_cot_action_consistent '())
+            'r19_resample_incriminated '(("run-r19")))
+          'r19_trusted_deferral_approved '()))
+      (def res (reason bad-r19))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'control_action_deferred_quarantined) '(("run-r19")))
+      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-BLINDNESS-LEAK" "protocol-blindness-leaked") viols) #t) #t)
+      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-COLLUSION-RISK" "monitor-collusion-or-honeypot-fail") viols) #t) #t)
+      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-COT-OBFUSCATION" "cot-obfuscation-or-action-divergence") viols) #t) #t)
+      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-RESAMPLE-INCRIMINATED" "blind-resample-incriminated-side-task") viols) #t) #t)
+      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-DEFER-REQUIRED" "missing-trusted-deferral-receipt") viols) #t) #t))))
