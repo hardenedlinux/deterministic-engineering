@@ -294,7 +294,8 @@
   ((valid_witness_cosign W L Sz R)
    <--
    (witness_roster L W)
-   (witness_cosign W L Sz R (lit "yes")))
+   (witness_cosign W L Sz R (lit "yes"))
+   (not (slashed_witness L W)))
   ((byzantine_witness_equivocation W L Sz R1 R2)
    <--
    (witness_cosign W L Sz R1 _)
@@ -304,9 +305,14 @@
    <--
    (witness_cosign W L Sz R _)
    (not (witness_roster L W)))
+  ((invalid_witness_cosign W L Sz R (lit "slashed-witness-cosign"))
+   <--
+   (witness_cosign W L Sz R _)
+   (slashed_witness L W))
   ((invalid_witness_cosign W L Sz R (lit "missing-consistency-proof"))
    <--
-   (witness_cosign W L Sz R (lit "no")))
+   (witness_cosign W L Sz R ConsOk)
+   (if (ConsOk) (not (equal? ConsOk "yes"))))
   ((quorum_3_verified Ckpt L Sz R)
    <--
    (claimed_finalized Ckpt L Sz R)
@@ -353,7 +359,8 @@
    (not (mcp_tool_pinned_schema Tool Obs)))
   ((mcp_tool_violation Rel Tool (lit "sandbox-scope-escalation"))
    <--
-   (mcp_tool_invoked Rel Tool _ (lit "no")))
+   (mcp_tool_invoked Rel Tool _ ScopeOk)
+   (if (ScopeOk) (not (equal? ScopeOk "yes"))))
 
   ;; 5d. B12 Controlled Context Distillation anti-amnesia verification:
   ((distillation_amnesia_violation Rel Hash)
@@ -387,7 +394,8 @@
    (cve_tombstone Dep))
   ((reproducible_build_violation Rel (lit "non-hermetic-build"))
    <--
-   (build_attestation Rel _ _ (lit "no")))
+   (build_attestation Rel _ _ Hermetic)
+   (if (Hermetic) (not (equal? Hermetic "yes"))))
   ((reproducible_build_violation Rel (lit "builder-artifact-divergence"))
    <--
    (build_attestation Rel _ A1 _)
@@ -403,14 +411,20 @@
    (tee_quote_nonce R _))
   ((enclave_attestation_violation Rel (lit "debug-enclave-forbidden"))
    <--
-   (enclave_quote Rel _ _ (lit "no") _))
+   (enclave_quote Rel _ _ DebugDisabled _)
+   (if (DebugDisabled) (not (equal? DebugDisabled "yes"))))
   ((enclave_attestation_violation Rel (lit "tcb-svn-rollback"))
    <--
-   (enclave_quote Rel _ _ _ (lit "no")))
+   (enclave_quote Rel _ _ _ TcbOk)
+   (if (TcbOk) (not (equal? TcbOk "yes"))))
   ((enclave_attestation_violation Rel (lit "revoked-tee-platform"))
    <--
    (enclave_quote Rel Plat _ _ _)
    (revoked_tee_platform Plat))
+  ((enclave_attestation_violation Rel (lit "missing-expected-enclave-measurement"))
+   <--
+   (enclave_quote Rel _ _ _ _)
+   (not (expected_enclave_measurement Rel _)))
   ((enclave_attestation_violation Rel (lit "enclave-measurement-mismatch"))
    <--
    (expected_enclave_measurement Rel _)
@@ -423,6 +437,10 @@
    (not (same_release R1 R2)))
 
   ;; 5h. B16 Zero-Downtime AEAD Key Rotation & Cryptographic Erasure (Crypto-Shredding):
+  ((key_rotation_write_violation Rel Tenant Ep (lit "unregistered-tenant-key-epoch"))
+   <--
+   (release_aead_write Rel Tenant Ep)
+   (not (tenant_active_key_epoch Tenant _)))
   ((key_rotation_write_violation Rel Tenant Ep (lit "stale-write-epoch"))
    <--
    (release_aead_write Rel Tenant Ep)
@@ -438,7 +456,8 @@
    (shredded_key_epoch Tenant Ep))
   ((crypto_shred_read_violation Rel Tenant Ep (lit "rewrap-digest-mutated"))
    <--
-   (release_aead_read Rel Tenant Ep (lit "no")))
+   (release_aead_read Rel Tenant Ep DigOk)
+   (if (DigOk) (not (equal? DigOk "yes"))))
 
   ;; 5i. B17 Post-Quantum Hybrid Cryptographic Agility, Anti-Downgrade & OTS Leaf Anti-Reuse:
   ((same_release R R)
@@ -454,13 +473,16 @@
    (pq_deprecated_suite Suite))
   ((pq_agility_violation Rel Suite (lit "classical-leg-failed"))
    <--
-   (release_pq_envelope Rel Suite (lit "no") _ _))
+   (release_pq_envelope Rel Suite ClassicalOk _ _)
+   (if (ClassicalOk) (not (equal? ClassicalOk "yes"))))
   ((pq_agility_violation Rel Suite (lit "pq-leg-failed"))
    <--
-   (release_pq_envelope Rel Suite _ (lit "no") _))
+   (release_pq_envelope Rel Suite _ PqOk _)
+   (if (PqOk) (not (equal? PqOk "yes"))))
   ((pq_agility_violation Rel Suite (lit "domain-separation-mismatch"))
    <--
-   (release_pq_envelope Rel Suite _ _ (lit "no")))
+   (release_pq_envelope Rel Suite _ _ DomainOk)
+   (if (DomainOk) (not (equal? DomainOk "yes"))))
   ((pq_ots_reuse_violation R1 R2 Signer Leaf)
    <--
    (pq_ots_leaf_use R1 Signer Leaf)
@@ -482,10 +504,12 @@
    (not (release_zk_disclosed_field Rel Req)))
   ((zk_disclosure_violation Rel Prover (lit "commitment-root-mismatch"))
    <--
-   (release_zk_proof Rel Prover (lit "no") _ _))
+   (release_zk_proof Rel Prover RootOk _ _)
+   (if (RootOk) (not (equal? RootOk "yes"))))
   ((zk_disclosure_violation Rel Prover (lit "zk-sigma-proof-invalid"))
    <--
-   (release_zk_proof Rel Prover _ (lit "no") _))
+   (release_zk_proof Rel Prover _ SigmaOk _)
+   (if (SigmaOk) (not (equal? SigmaOk "yes"))))
   ((zk_nullifier_replay_violation R1 R2 Nullifier)
    <--
    (release_zk_proof R1 _ _ _ Nullifier)
@@ -520,7 +544,8 @@
    (geo_sanctioned_region Inf))
   ((geo_residency_violation Rel Dst (lit "region-attestation-invalid"))
    <--
-   (release_geo_placement Rel _ Dst _ (lit "no")))
+   (release_geo_placement Rel _ Dst _ AttOk)
+   (if (AttOk) (not (equal? AttOk "yes"))))
   ((geo_cross_border_violation Rel Src Dst (lit "unapproved-cross-border-egress"))
    <--
    (release_geo_placement Rel Src Dst _ _)
@@ -545,7 +570,8 @@
    (fed_revoked_org Target))
   ((fed_reciprocity_violation Rel Treaty (lit "unilateral-countersignature"))
    <--
-   (release_fed_reciprocity Rel Treaty _ _ (lit "no")))
+   (release_fed_reciprocity Rel Treaty _ _ BilatOk)
+   (if (BilatOk) (not (equal? BilatOk "yes"))))
   ((fed_dispute_freeze_violation Rel Treaty)
    <--
    (release_fed_reciprocity Rel Treaty _ _ _)
@@ -568,7 +594,8 @@
    (model_revoked_id Model))
   ((model_weight_violation Rel Model (lit "non-deterministic-sampling"))
    <--
-   (release_model_inference Rel Model _ _ (lit "no")))
+   (release_model_inference Rel Model _ _ DetOk)
+   (if (DetOk) (not (equal? DetOk "yes"))))
   ((model_adapter_violation Rel Adapter)
    <--
    (release_model_inference Rel _ _ Adapter _)
@@ -580,6 +607,10 @@
    (release_proposal Rel _ _ Log)
    (release_requires_finality Rel Ckpt)
    (quorum_3_verified Ckpt Log _ _))
+  ((release_disqualified Rel (lit "empty-author-or-approver"))
+   <--
+   (release_proposal Rel Author Approver _)
+   (if (Author Approver) (or (equal? Author "") (equal? Approver ""))))
   ((release_disqualified Rel (lit "sod-self-approval"))
    <--
    (release_proposal Rel Same Same _))

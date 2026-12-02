@@ -536,4 +536,121 @@
       (check-equal? (and (member '("rel-mod-bad" "model-revoked" "non-deterministic-sampling") mod-wt-v) #t) #t)
       (check-equal? (and (member '("rel-lora-stealth" "lora-trojan") mod-ad-v) #t) #t)
       (check-equal? (and (member '("rel-mod-bad" "model-weight-or-sampling-violation") disq) #t) #t)
-      (check-equal? (and (member '("rel-lora-stealth" "unauthorized-lora-adapter") disq) #t) #t))))
+      (check-equal? (and (member '("rel-lora-stealth" "unauthorized-lora-adapter") disq) #t) #t))
+
+    (yuanxu-test-case "Red-Team fail-closed hardening: non-'yes' flags across B10-B21, slashed witness quorum block, missing anchors, cyclic M1 & unscoped policy drift"
+      ;; 1. Meta-audit: non-"yes" string flags ("false"/"pending"/"") across B10-B21 MUST fail closed
+      ;;    + missing expected_enclave_measurement (B15) + unregistered tenant_active_key_epoch (B16)
+      ;;    + tombstoned slashed_witness blocked from casting valid_witness_cosign + empty author/approver
+      (def empty-meta
+        (map (lambda (h) (cons h '())) (.ref DurableGovernanceMetaAuditProgram 'source-handles)))
+      (def (with-meta overrides)
+        (map (lambda (entry)
+               (let ((hit (assq (car entry) overrides)))
+                 (if hit hit entry)))
+             empty-meta))
+      (def rt-res
+        (reason-durable-governance-meta-audit
+          (with-meta
+            (list
+              (cons 'release_proposal '(("rel-flags" "alice" "bob" "log-slash")
+                                        ("rel-empty-actor" "" "bob" "log-slash")
+                                        ("rel-unpinned-tee" "alice" "bob" "log-slash")
+                                        ("rel-unreg-key" "alice" "bob" "log-slash")
+                                        ("rel-slashed-q" "alice" "bob" "log-slash")))
+              (cons 'witness_roster '(("log-slash" "w1") ("log-slash" "w2") ("log-slash" "w3")))
+              (cons 'slashed_witness '(("log-slash" "w3")))
+              (cons 'witness_cosign '(("w1" "log-slash" "1" "root-1" "yes")
+                                      ("w2" "log-slash" "1" "root-1" "yes")
+                                      ("w3" "log-slash" "1" "root-1" "yes")
+                                      ("w1" "log-slash" "2" "root-2" "pending")))
+              (cons 'claimed_finalized '(("ckpt-slashed" "log-slash" "1" "root-1")))
+              (cons 'release_requires_finality '(("rel-slashed-q" "ckpt-slashed")))
+              (cons 'mcp_tool_pinned_schema '(("mcp.exec" "h1")))
+              (cons 'mcp_tool_invoked '(("rel-flags" "mcp.exec" "h1" "false")))
+              (cons 'build_attestation '(("rel-flags" "b1" "art-1" "unknown")))
+              (cons 'expected_enclave_measurement '(("rel-flags" "art-1")))
+              (cons 'enclave_quote '(("rel-flags" "tdx-1" "art-1" "false" "pending")
+                                     ("rel-unpinned-tee" "tdx-1" "art-any" "yes" "yes")))
+              (cons 'release_aead_write '(("rel-unreg-key" "tenant-unreg" "1")))
+              (cons 'release_aead_read '(("rel-flags" "tenant-alpha" "1" "false")))
+              (cons 'pq_allowed_suite '(("hybrid-v1")))
+              (cons 'release_pq_envelope '(("rel-flags" "hybrid-v1" "false" "pending" "")))
+              (cons 'release_zk_proof '(("rel-flags" "p1" "false" "unverified" "n1")))
+              (cons 'geo_allowed_region '(("eu-1")))
+              (cons 'release_geo_placement '(("rel-flags" "eu-1" "eu-1" "eu-1" "false")))
+              (cons 'fed_ratified_treaty '(("t-1")))
+              (cons 'release_fed_reciprocity '(("rel-flags" "t-1" "org-a" "org-b" "false")))
+              (cons 'model_pinned_weight '(("m-1" "w-1")))
+              (cons 'release_model_inference '(("rel-flags" "m-1" "w-1" "none" "false")))))))
+      (def rt-admitted (rows rt-res 'release_admitted))
+      (def rt-disq (rows rt-res 'release_disqualified))
+      (def rt-inv-cosign (rows rt-res 'invalid_witness_cosign))
+      (def rt-subq (rows rt-res 'sub_quorum_finality_violation))
+      (def rt-tee (rows rt-res 'enclave_attestation_violation))
+      (def rt-kr-w (rows rt-res 'key_rotation_write_violation))
+      ;; Zero hostile releases may be admitted!
+      (check-equal? rt-admitted '())
+      (check-equal? (and (member '("w3" "log-slash" "1" "root-1" "slashed-witness-cosign") rt-inv-cosign) #t) #t)
+      (check-equal? (and (member '("w1" "log-slash" "2" "root-2" "missing-consistency-proof") rt-inv-cosign) #t) #t)
+      (check-equal? (and (member '("ckpt-slashed" "log-slash" "1" "root-1") rt-subq) #t) #t)
+      (check-equal? (and (member '("rel-empty-actor" "empty-author-or-approver") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-unpinned-tee" "missing-expected-enclave-measurement") rt-tee) #t) #t)
+      (check-equal? (and (member '("rel-unreg-key" "tenant-unreg" "1" "unregistered-tenant-key-epoch") rt-kr-w) #t) #t)
+      (check-equal? (and (member '("rel-flags" "mcp-tool-boundary-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "reproducible-build-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "enclave-attestation-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "crypto-shred-or-rewrap-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "pq-hybrid-agility-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "zk-selective-disclosure-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "geo-residency-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "federated-reciprocity-violation") rt-disq) #t) #t)
+      (check-equal? (and (member '("rel-flags" "model-weight-or-sampling-violation") rt-disq) #t) #t)
+
+      ;; 2. BoundedRevalidationProgram: non-"yes" has_witness & non-"no" claims_reuse on M3 fail closed
+      (def br-rt
+        (reason-bounded-revalidation
+          (list
+            (cons 'subject '())
+            (cons 'expected_body_present '())
+            (cons 'method_completed '())
+            (cons 'scope_established '())
+            (cons 'authentic_allow '())
+            (cons 'authentic_deny '())
+            (cons 'conflict_resolved '())
+            (cons 'frozen_cut_item '())
+            (cons 'independent_method_result '())
+            (cons 'review_depends_on_neg_domain '())
+            (cons 'neg_domain_member '())
+            (cons 'replacement_reason_admitted '())
+            (cons 'guard_proposal '(("g-false-w" "M1-immutable" "no" "false")
+                                    ("g-sneaky-m3" "M3-mutable-root" "maybe" "yes")))
+            (cons 'policy_requires_direct_record '())
+            (cons 'direct_record_present '())
+            (cons 'method_admission '()))))
+      (def gf (rows br-rt 'guard_admission_finding))
+      (check-equal? (and (member '("g-false-w" "missing-witness") gf) #t) #t)
+      (check-equal? (and (member '("g-sneaky-m3" "immutable-reuse-on-mutable-root") gf) #t) #t)
+
+      ;; 3. HotPolicyCoEvolutionProgram: unscoped verdict under policy digest drift MUST revalidate
+      (def hp-rt
+        (reason-hot-policy-coevolution
+          (list
+            (cons 'suspended_verdict '(("v-unscoped")))
+            (cons 'verdict_depends_on_domain '())
+            (cons 'verdict_policy_digest '(("v-unscoped" "pol-v1")))
+            (cons 'active_policy_digest '(("pol-v2")))
+            (cons 'domain_changed_in_upgrade '(("auth-policy")))
+            (cons 'm1_evidence_leaf '())
+            (cons 'frozen_historical_cut '()))))
+      (check-equal? (rows hp-rt 'verdict_still_valid) '())
+      (check-equal? (rows hp-rt 'verdict_needs_revalidation)
+                    '(("v-unscoped" "unscoped-verdict-under-policy-drift")))
+
+      ;; 4. assert-m1-persistable!: terminates cleanly on cyclic data & rejects unnamed M3-mutable-root
+      (def cyc (cons 'a '()))
+      (set-cdr! cyc cyc)
+      (check-equal? (assert-m1-persistable! cyc) #t)
+      (check-exception
+        (assert-m1-persistable! (.o mutability: 'M3-mutable-root secret: "live-token"))
+        true))))

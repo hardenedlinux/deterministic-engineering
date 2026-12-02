@@ -430,4 +430,44 @@
         (check-equal? ((.ref (.get r2 er-result) 'rows-of) 'verification_admitted)
                       '(("engineering.concurrency.lease-fencing-token")))
         (check-equal? (.get (.get r2 cache-summary) executed) '())
-        (check-equal? (length (.get (.get r2 cache-summary) reused)) 2)))))
+        (check-equal? (length (.get (.get r2 cache-summary) reused)) 2)))
+
+    (yuanxu-test-case "SysML compiler fails closed on non-positive/malformed numeric attributes and duplicate target names"
+      ;; Negative, zero, float, complex, and non-numeric nTraces/maxSteps must raise Error
+      (for-each
+        (lambda (bad-val)
+          (check-exception
+            (target-spec->payload
+              (.o bind-these: #f
+                  family: 'de-quint
+                  attrs: (list (cons "nTraces" bad-val))))
+            true))
+        '("-5" "0" "1.5" "1+2i" "not-a-num"))
+
+      ;; Duplicate target step names in a subject spec must raise Error
+      (def dup-target
+        (.o bind-these: #f
+            name: "dup-step"
+            family: 'de-lean-poo
+            obligation: 'ob-1
+            claim-kind: 'unbounded-invariant
+            operation: 'lean-verify
+            produces: '()
+            consumes: '()
+            requires-premises: '()
+            supports-premises: '()
+            stateful-quint?: #f
+            countermodels: '()
+            mutability: 'M1-immutable
+            input-files: '()
+            attrs: '()))
+      (check-exception
+        (compile-sysml-subject-spec
+          (.o bind-these: #f
+              subject-key: "dup-subject"
+              identity: "engineering.test.dup"
+              factors: '()
+              targets: (list dup-target dup-target)
+              dag-edges: '()
+              os-containment: '()))
+        true))))

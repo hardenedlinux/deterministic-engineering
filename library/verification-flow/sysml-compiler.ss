@@ -44,7 +44,12 @@
 
 (def (parse-nat-attr attrs key default)
   (let ((raw (alist-ref attrs key #f)))
-    (or (and (string? raw) (string->number raw)) default)))
+    (if (not raw)
+      default
+      (let ((n (and (string? raw) (string->number (string-trim raw)))))
+        (if (and (exact-integer? n) (> n 0))
+          n
+          (error "SysML verification attribute must be a positive exact integer" key raw))))))
 
 (def (target-spec->payload tspec)
   (def fam (.get tspec family))
@@ -136,6 +141,15 @@
 ;; dag-edges (producer -> consumer) via topological sort, failing closed on unknown
 ;; endpoints or cycles while guaranteeing depth <= 1 BranchContract.
 (def (partition-target-arms tspecs dag-edges)
+  ;; Fail closed on duplicate target step names before arm compilation.
+  (let ((seen (make-hash-table)))
+    (for-each
+      (lambda (ts)
+        (let ((nm (.get ts name)))
+          (when (hash-get seen nm)
+            (error "duplicate target step name in SysML spec" nm))
+          (hash-put! seen nm #t)))
+      tspecs))
   (if (pair? dag-edges)
     (let* ((edge-names
              (let loop ((es dag-edges) (acc '()))

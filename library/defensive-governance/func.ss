@@ -308,13 +308,15 @@
    <--
    (independent_method_result M Art))
 
-  ;; G1 Guard Admission findings:
+  ;; G1 Guard Admission findings (fail closed on any non-"yes" witness status):
   ((guard_admission_finding G (lit "missing-witness"))
    <--
-   (guard_proposal G _ _ (lit "no")))
+   (guard_proposal G _ _ HasW)
+   (if (HasW) (not (equal? HasW "yes"))))
   ((guard_admission_finding G (lit "immutable-reuse-on-mutable-root"))
    <--
-   (guard_proposal G (lit "M3-mutable-root") (lit "yes") _))
+   (guard_proposal G (lit "M3-mutable-root") ClaimsReuse _)
+   (if (ClaimsReuse) (not (equal? ClaimsReuse "no"))))
 
   ;; 20.17 / 20.18 Evidence Sufficiency vs. Policy-Required Direct Record & Method Admission (HA/AH/BR/AM):
   ;; When policy does NOT require a direct record, Proven + admitted method suffices (anti-P3/P4 bloat):
@@ -527,37 +529,45 @@
         non-serializable?: #t)))
 
 (def (assert-m1-persistable! datum (path 'root))
-  (cond
-   ((or (null? datum) (boolean? datum) (number? datum) (string? datum) (symbol? datum) (keyword? datum))
-    #t)
-   ((port? datum)
-    (error "R3 refusal: accidental reachability leak of live I/O port into M1 persistent blob" path))
-   ((object? datum)
-    (when (and (.slot? datum 'non-serializable?) (eq? (.ref datum 'non-serializable?) #t))
-      (error "R3 refusal: accidental reachability leak of non-serializable M3 capability into M1 persistent blob"
-             path
-             (if (.slot? datum 'capability-id) (.ref datum 'capability-id) 'unknown-capability)))
-    (when (and (.slot? datum 'mutability) (eq? (.ref datum 'mutability) 'M3-mutable-root)
-               (.slot? datum 'capability-id))
-      (error "R3 refusal: M3 mutable-root capability cannot enter M1 persistent Merkle store"
-             path (.ref datum 'capability-id)))
-    (for-each
-      (lambda (slot-name)
-        (assert-m1-persistable! (.ref datum slot-name) (list path slot-name)))
-      (.all-slots datum))
-    #t)
-   ((pair? datum)
-    (assert-m1-persistable! (car datum) (list path 'car))
-    (assert-m1-persistable! (cdr datum) (list path 'cdr))
-    #t)
-   ((vector? datum)
-    (let loop ((idx 0))
-      (when (< idx (vector-length datum))
-        (assert-m1-persistable! (vector-ref datum idx) (list path idx))
-        (loop (+ idx 1))))
-    #t)
-   (else
-    (error "R3 refusal: non-persistable runtime object cannot enter M1 persistent blob" path datum))))
+  (def visited (make-hash-table-eq))
+  (let walk ((node datum) (cur-path path))
+    (cond
+     ((or (null? node) (boolean? node) (number? node) (string? node) (symbol? node) (keyword? node))
+      #t)
+     ((port? node)
+      (error "R3 refusal: accidental reachability leak of live I/O port into M1 persistent blob" cur-path))
+     ((object? node)
+      (unless (hash-get visited node)
+        (hash-put! visited node #t)
+        (when (and (.slot? node 'non-serializable?) (eq? (.ref node 'non-serializable?) #t))
+          (error "R3 refusal: accidental reachability leak of non-serializable M3 capability into M1 persistent blob"
+                 cur-path
+                 (if (.slot? node 'capability-id) (.ref node 'capability-id) 'unknown-capability)))
+        (when (and (.slot? node 'mutability) (eq? (.ref node 'mutability) 'M3-mutable-root))
+          (error "R3 refusal: M3 mutable-root object cannot enter M1 persistent Merkle store"
+                 cur-path
+                 (if (.slot? node 'capability-id) (.ref node 'capability-id) 'unnamed-m3-root)))
+        (for-each
+          (lambda (slot-name)
+            (walk (.ref node slot-name) (list cur-path slot-name)))
+          (.all-slots node)))
+      #t)
+     ((pair? node)
+      (unless (hash-get visited node)
+        (hash-put! visited node #t)
+        (walk (car node) (list cur-path 'car))
+        (walk (cdr node) (list cur-path 'cdr)))
+      #t)
+     ((vector? node)
+      (unless (hash-get visited node)
+        (hash-put! visited node #t)
+        (let loop ((idx 0))
+          (when (< idx (vector-length node))
+            (walk (vector-ref node idx) (list cur-path idx))
+            (loop (+ idx 1)))))
+      #t)
+     (else
+      (error "R3 refusal: non-persistable runtime object cannot enter M1 persistent blob" cur-path node)))))
 
 ;; R1 (10.156): Live pure ASCENT Datalog program for Hot Policy Co-Evolution Across Suspended Agents.
 ;; Separates M1 immutable evidence reuse from M2 policy-digest invalidation without crashing
@@ -606,6 +616,15 @@
    (not (verdict_policy_digest V NewP))
    (verdict_depends_on_domain V D)
    (domain_changed_in_upgrade D))
+
+  ;; Fail closed on unscoped verdicts (no declared domain dependency) under policy digest drift:
+  ((verdict_needs_revalidation V (lit "unscoped-verdict-under-policy-drift"))
+   <--
+   (suspended_verdict V)
+   (verdict_policy_digest V _)
+   (active_policy_digest NewP)
+   (not (verdict_policy_digest V NewP))
+   (not (verdict_depends_on_domain V _)))
 
   ;; Suspended verdicts on unaffected domains remain valid without re-execution or replay crash:
   ((verdict_still_valid V)
