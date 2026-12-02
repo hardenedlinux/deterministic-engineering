@@ -101,17 +101,21 @@ function tokenize(input: string): Token[] {
   return tokens;
 }
 
-type NormalizedVal = boolean | bigint | string | NormalizedVal[] | null;
+const MISSING = Symbol('ITF_MISSING');
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+type NormalizedVal = boolean | bigint | string | NormalizedVal[] | null | typeof MISSING;
 
 function normalizeItfValue(v: unknown): NormalizedVal {
+  if (v === MISSING || v === undefined) return MISSING;
   if (typeof v === 'boolean' || typeof v === 'string') return v;
   if (typeof v === 'number') return BigInt(Math.trunc(v));
   if (Array.isArray(v)) return v.map(normalizeItfValue);
   if (v && typeof v === 'object') {
-    if ('#bigint' in v) {
+    if (Object.hasOwn(v, '#bigint')) {
       return BigInt(String((v as {'#bigint': string})['#bigint']));
     }
-    if ('#set' in v && Array.isArray((v as {'#set': unknown[]})['#set'])) {
+    if (Object.hasOwn(v, '#set') && Array.isArray((v as {'#set': unknown[]})['#set'])) {
       return (v as {'#set': unknown[]})['#set'].map(normalizeItfValue);
     }
   }
@@ -120,18 +124,26 @@ function normalizeItfValue(v: unknown): NormalizedVal {
 
 function resolvePath(state: Record<string, unknown>, vars: string[], dotted: string): unknown {
   const parts = dotted.split('.');
+  for (const p of parts) {
+    if (FORBIDDEN_KEYS.has(p)) {
+      throw new Error(`Forbidden prototype key in ITF predicate path: ${dotted}`);
+    }
+  }
   const root = parts[0]!;
-  // Match either exact variable name ("h") or module-qualified ITF variable ("mod::sub::h").
-  let cur: unknown = state[root];
-  if (cur === undefined) {
+  // Match either exact own variable name ("h") or module-qualified ITF variable ("mod::sub::h").
+  let cur: unknown = Object.hasOwn(state, root) ? state[root] : MISSING;
+  if (cur === MISSING) {
     const qualified = vars.find(v => v === root || v.endsWith(`::${root}`));
-    if (qualified !== undefined) {
+    if (qualified !== undefined && Object.hasOwn(state, qualified)) {
       cur = state[qualified];
     }
   }
+  if (cur === MISSING) return MISSING;
   for (let i = 1; i < parts.length; i++) {
-    if (cur === null || typeof cur !== 'object') return undefined;
-    cur = (cur as Record<string, unknown>)[parts[i]!];
+    if (cur === null || typeof cur !== 'object' || Array.isArray(cur)) return MISSING;
+    const key = parts[i]!;
+    if (!Object.hasOwn(cur, key)) return MISSING;
+    cur = (cur as Record<string, unknown>)[key];
   }
   return cur;
 }
@@ -152,22 +164,24 @@ export function evaluateItfPredicateOnState(
     if (t?.kind !== kind) throw new Error(`Expected '${kind}' in ${ctx}`);
   }
 
+  const isTruthyBool = (v: unknown): boolean => v !== MISSING && Boolean(v);
+
   function parseOr(): unknown {
-    let left = Boolean(parseAnd());
+    let left = parseAnd();
     while (peek()?.kind === 'kw' && (peek() as {kind: 'kw'; value: string}).value === 'or') {
       consume();
-      const right = Boolean(parseAnd());
-      left = left || right;
+      const right = parseAnd();
+      left = isTruthyBool(left) || isTruthyBool(right);
     }
     return left;
   }
 
   function parseAnd(): unknown {
-    let left = Boolean(parseNot());
+    let left = parseNot();
     while (peek()?.kind === 'kw' && (peek() as {kind: 'kw'; value: string}).value === 'and') {
       consume();
-      const right = Boolean(parseNot());
-      left = left && right;
+      const right = parseNot();
+      left = isTruthyBool(left) && isTruthyBool(right);
     }
     return left;
   }
@@ -178,6 +192,7 @@ export function evaluateItfPredicateOnState(
       expectKind('lparen', 'not(...)');
       const val = parseOr();
       expectKind('rparen', 'not(...)');
+      if (val === MISSING) return false;
       return !Boolean(val);
     }
     return parseCmp();
@@ -188,6 +203,9 @@ export function evaluateItfPredicateOnState(
     if (peek()?.kind === 'op') {
       const op = (consume() as {kind: 'op'; value: '==' | '!=' | '>=' | '<=' | '>' | '<'}).value;
       const right = parseAdd();
+      // Fail closed on missing/unresolved variables so `missing == missing` or `missing != 0`
+      // can NEVER silently produce a false-green countermodel pass (BUG-R30).
+      if (left === MISSING || right === MISSING) return false;
       switch (op) {
         case '==': return left === right;
         case '!=': return left !== right;
@@ -205,7 +223,7 @@ export function evaluateItfPredicateOnState(
     while (peek()?.kind === 'arith') {
       const op = (consume() as {kind: 'arith'; value: '+' | '-'}).value;
       const right = parseAtom();
-      if (typeof left !== 'bigint' || typeof right !== 'bigint') return null;
+      if (typeof left !== 'bigint' || typeof right !== 'bigint') return MISSING;
       left = op === '+' ? left + right : left - right;
     }
     return left;
@@ -216,7 +234,7 @@ export function evaluateItfPredicateOnState(
     if (!tok) throw new Error(`Unexpected end of ITF predicate: ${predicate}`);
     if (tok.kind === 'arith' && tok.value === '-') {
       const inner = parseAtom();
-      return typeof inner === 'bigint' ? -inner : null;
+      return typeof inner === 'bigint' ? -inner : MISSING;
     }
     if (tok.kind === 'lparen') {
       const val = parseOr();
@@ -229,7 +247,7 @@ export function evaluateItfPredicateOnState(
       expectKind('lparen', 'size(...)');
       const arg = parseAdd();
       expectKind('rparen', 'size(...)');
-      return Array.isArray(arg) ? BigInt(arg.length) : null;
+      return Array.isArray(arg) ? BigInt(arg.length) : MISSING;
     }
     if (tok.kind === 'kw' && tok.value === 'contains') {
       expectKind('lparen', 'contains(...)');
@@ -237,7 +255,7 @@ export function evaluateItfPredicateOnState(
       expectKind('comma', 'contains(set, item)');
       const itemVal = parseAdd();
       expectKind('rparen', 'contains(...)');
-      return Array.isArray(setVal) && setVal.some(el => el === itemVal);
+      return Array.isArray(setVal) && itemVal !== MISSING && setVal.some(el => el === itemVal);
     }
     if (tok.kind === 'kw' && tok.value === 'subseteq') {
       expectKind('lparen', 'subseteq(...)');
@@ -254,7 +272,7 @@ export function evaluateItfPredicateOnState(
     throw new Error(`Unexpected token in ITF predicate: ${JSON.stringify(tok)}`);
   }
 
-  const result = Boolean(parseOr());
+  const result = isTruthyBool(parseOr());
   if (pos !== tokens.length) {
     throw new Error(`Trailing tokens in ITF predicate: ${predicate}`);
   }

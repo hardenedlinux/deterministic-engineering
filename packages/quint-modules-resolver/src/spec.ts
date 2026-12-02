@@ -115,17 +115,35 @@ export function resolveQuintSpec(spec: string, fromDir: string = process.cwd()):
   }
   anchors.push(import.meta.url);
 
+  if (spec.includes('\0') || spec.includes('\\') || spec.startsWith('node:') || spec.split('/').includes('..')) {
+    throw new Error(`Invalid or unsafe bare Quint specifier: ${JSON.stringify(spec)}`);
+  }
+
   let lastErr: unknown;
   for (const anchor of anchors) {
     const req = createRequire(anchor);
     for (const c of candidates) {
+      let full: string;
       try {
-        const full = req.resolve(c);
-        const pkg = findEnclosingPackage(full);
-        return {fullPath: full, packageName: pkg?.name, packageRoot: pkg?.root};
+        full = req.resolve(c);
       } catch (err) {
         lastErr = err;
+        continue;
       }
+      if (!full.endsWith('.qnt')) {
+        throw new Error(`Bare Quint specifier resolved to non-.qnt file: ${JSON.stringify(spec)} -> ${full}`);
+      }
+      const pkg = findEnclosingPackage(full);
+      if (!pkg) {
+        throw new Error(`Bare Quint specifier resolved outside any package: ${JSON.stringify(spec)}`);
+      }
+      const realPkgRoot = realpathSync(pkg.root);
+      const realFull = realpathSync(full);
+      const realRel = relative(realPkgRoot, realFull);
+      if (realRel === '' || realRel.startsWith('..') || isAbsolute(realRel)) {
+        throw new Error(`Bare Quint specifier realpath escapes package root '${pkg.name}': ${JSON.stringify(spec)}`);
+      }
+      return {fullPath: realFull, packageName: pkg.name, packageRoot: realPkgRoot};
     }
   }
   throw lastErr ?? new Error(`Could not resolve bare Quint specifier '${spec}'`);

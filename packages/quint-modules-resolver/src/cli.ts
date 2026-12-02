@@ -57,6 +57,32 @@ interface ParsedArgs {
   hide?: string[];
 }
 
+function requireOptValue(tokens: string[], idx: number, eq: number, key: string): {val: string; nextIdx: number} {
+  if (eq >= 0) {
+    const v = tokens[idx]!.slice(eq + 1);
+    if (v.length === 0) {
+      console.error(`Option ${key} requires a non-empty value`);
+      process.exit(2);
+    }
+    return {val: v, nextIdx: idx};
+  }
+  const next = tokens[idx + 1];
+  if (next === undefined || next.length === 0) {
+    console.error(`Option ${key} requires a value`);
+    process.exit(2);
+  }
+  return {val: next, nextIdx: idx + 1};
+}
+
+function parseFiniteNumberOpt(key: string, raw: string): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    console.error(`Option ${key} requires a finite number, got: ${raw}`);
+    process.exit(2);
+  }
+  return n;
+}
+
 function parseCliArgs(argv: string[]): ParsedArgs {
   if (argv[0] === '--version' || argv[0] === '-v') {
     console.log(quintVersion);
@@ -184,8 +210,16 @@ async function parseWithPackages(args: ParsedArgs) {
 
 export async function runCli(argv: string[]) {
   if (argv[0] === 'list') {
+    let jsonOut = false;
+    for (const tok of argv.slice(1)) {
+      if (tok === '--json') jsonOut = true;
+      else {
+        console.error(`Unknown list option: ${tok}`);
+        process.exit(2);
+      }
+    }
     const models = discoverInstalledQuintModels(process.cwd());
-    if (argv.includes('--json')) {
+    if (jsonOut) {
       console.log(JSON.stringify(models, null, 2));
     } else {
       for (const m of models) {
@@ -196,6 +230,10 @@ export async function runCli(argv: string[]) {
     return;
   }
   if (argv[0] === 'verify-deps') {
+    if (argv.length > 1) {
+      console.error(`Unknown verify-deps option: ${argv[1]}`);
+      process.exit(2);
+    }
     const res = verifyInstalledQuintPackages(process.cwd(), quintVersion);
     console.log(`DEPS-OK verified ${res.verified} installed Quint model(s) (quint@${quintVersion})`);
     return;
@@ -209,9 +247,18 @@ export async function runCli(argv: string[]) {
       const tok = argv[i]!;
       const eq = tok.indexOf('=');
       const key = eq >= 0 ? tok.slice(0, eq) : tok;
-      const val = eq >= 0 ? tok.slice(eq + 1) : argv[++i];
-      if (key === '--out') outQnt = val;
-      else if (key === '--plan') outPlan = val;
+      if (key === '--out') {
+        const parsed = requireOptValue(argv, i, eq, key);
+        outQnt = parsed.val;
+        i = parsed.nextIdx;
+      } else if (key === '--plan') {
+        const parsed = requireOptValue(argv, i, eq, key);
+        outPlan = parsed.val;
+        i = parsed.nextIdx;
+      } else {
+        console.error(`Unknown compose option: ${tok}`);
+        process.exit(2);
+      }
     }
     if (!baseSpec || !overlayPath || !outQnt) {
       console.error('Usage: quint-modules-resolver compose <base.qnt|bare-spec> <overlay.qnt> --out <Derived.qnt> [--plan <plan.json>]');
@@ -232,9 +279,11 @@ export async function runCli(argv: string[]) {
       const tok = argv[i]!;
       const eq = tok.indexOf('=');
       const key = eq >= 0 ? tok.slice(0, eq) : tok;
-      const val = eq >= 0 ? tok.slice(eq + 1) : argv[++i];
-      if (key === '--out') outQnt = val;
-      else {
+      if (key === '--out') {
+        const parsed = requireOptValue(argv, i, eq, key);
+        outQnt = parsed.val;
+        i = parsed.nextIdx;
+      } else {
         console.error(`Unknown expand option: ${tok}`);
         process.exit(2);
       }
@@ -255,7 +304,15 @@ export async function runCli(argv: string[]) {
       console.error('Usage: quint-modules-resolver run-plan <Model.qnt|plan.json> [--verify]');
       process.exit(2);
     }
-    const verify = argv.includes('--verify');
+    let verify = false;
+    for (const tok of argv.slice(2)) {
+      if (tok === '--verify') {
+        verify = true;
+      } else {
+        console.error(`Unknown run-plan option: ${tok}`);
+        process.exit(2);
+      }
+    }
     const summary = executePlan(targetPath, {verify});
     console.log(`PLAN-OK ${targetPath} (passed=${summary.passed}, skipped=${summary.skipped}, verify=${verify})`);
     return;
@@ -281,17 +338,19 @@ export async function runCli(argv: string[]) {
       }
       const eq = tok.indexOf('=');
       const key = eq >= 0 ? tok.slice(0, eq) : tok;
-      const val = eq >= 0 ? tok.slice(eq + 1) : argv[++i];
+      if (!['--action', '--guard-expr', '--fallback', '--main', '--invariant', '--max-steps'].includes(key)) {
+        console.error(`Unknown guard-probe option: ${tok}`);
+        process.exit(2);
+      }
+      const parsed = requireOptValue(argv, i, eq, key);
+      const val = parsed.val;
+      i = parsed.nextIdx;
       if (key === '--action') action = val;
       else if (key === '--guard-expr') guardExpr = val;
       else if (key === '--fallback') fallbackExpr = val;
       else if (key === '--main') main = val;
       else if (key === '--invariant') invariant = val;
-      else if (key === '--max-steps') maxSteps = Number(val);
-      else {
-        console.error(`Unknown guard-probe option: ${tok}`);
-        process.exit(2);
-      }
+      else if (key === '--max-steps') maxSteps = parseFiniteNumberOpt(key, val);
     }
     if (!action || !guardExpr) {
       console.error('guard-probe requires --action=<name> and --guard-expr=<expr>');
@@ -337,19 +396,21 @@ export async function runCli(argv: string[]) {
       }
       const eq = tok.indexOf('=');
       const key = eq >= 0 ? tok.slice(0, eq) : tok;
-      const val = eq >= 0 ? tok.slice(eq + 1) : argv[++i];
-      if (key === '--main') main = val;
-      else if (key === '--invariant') invariant = val;
-      else if (key === '--n-traces') nTraces = Number(val);
-      else if (key === '--max-steps') maxSteps = Number(val);
-      else if (key === '--max-samples') maxSamples = Number(val);
-      else if (key === '--seed') seed = val;
-      else if (key === '--min-coverage') minCoverage = Number(val);
-      else if (key === '--out-dir') outDir = val;
-      else {
+      if (!['--main', '--invariant', '--n-traces', '--max-steps', '--max-samples', '--seed', '--min-coverage', '--out-dir'].includes(key)) {
         console.error(`Unknown mbt-audit option: ${tok}`);
         process.exit(2);
       }
+      const parsed = requireOptValue(argv, i, eq, key);
+      const val = parsed.val;
+      i = parsed.nextIdx;
+      if (key === '--main') main = val;
+      else if (key === '--invariant') invariant = val;
+      else if (key === '--n-traces') nTraces = parseFiniteNumberOpt(key, val);
+      else if (key === '--max-steps') maxSteps = parseFiniteNumberOpt(key, val);
+      else if (key === '--max-samples') maxSamples = parseFiniteNumberOpt(key, val);
+      else if (key === '--seed') seed = val;
+      else if (key === '--min-coverage') minCoverage = parseFiniteNumberOpt(key, val);
+      else if (key === '--out-dir') outDir = val;
     }
     const report = auditMbtCoverage(targetPath, {
       main,
@@ -410,18 +471,20 @@ export async function runCli(argv: string[]) {
       }
       const eq = tok.indexOf('=');
       const key = eq >= 0 ? tok.slice(0, eq) : tok;
-      const val = eq >= 0 ? tok.slice(eq + 1) : argv[++i];
-      if (key === '--domain') domain = val;
-      else if (key === '--subdomain') subdomain = val;
-      else if (key === '--cache') cacheDir = val;
-      else if (key === '--concurrency') concurrency = Number(val);
-      else if (key === '--min-coverage') minCoverage = Number(val);
-      else if (key === '--n-traces') nTraces = Number(val);
-      else if (key === '--seed') seed = val;
-      else {
+      if (!['--domain', '--subdomain', '--cache', '--concurrency', '--min-coverage', '--n-traces', '--seed'].includes(key)) {
         console.error(`Unknown run-fleet option: ${tok}`);
         process.exit(2);
       }
+      const parsed = requireOptValue(argv, i, eq, key);
+      const val = parsed.val;
+      i = parsed.nextIdx;
+      if (key === '--domain') domain = val;
+      else if (key === '--subdomain') subdomain = val;
+      else if (key === '--cache') cacheDir = val;
+      else if (key === '--concurrency') concurrency = parseFiniteNumberOpt(key, val);
+      else if (key === '--min-coverage') minCoverage = parseFiniteNumberOpt(key, val);
+      else if (key === '--n-traces') nTraces = parseFiniteNumberOpt(key, val);
+      else if (key === '--seed') seed = val;
     }
     const report = await runFleetPlans(rootDir, {
       domain,

@@ -251,4 +251,13 @@
             (check-equal? (not (= st1 0)) #t))
           (let-values (((st2 _o2) (run-compose base-f ov-f out-sym)))
             (check-equal? (not (= st2 0)) #t)
-            (check-equal? (file-exists? (path-expand "victim.qnt" work)) #f)))))))
+            (check-equal? (file-exists? (path-expand "victim.qnt" work)) #f)))))
+
+    (yuanxu-test-case "BUG-R33: GovernanceCoreGuard protects real lakefile.toml, run-offline-verifier.sh, verify-framework, and funflow-exec"
+      (check-equal? (governance-core-path-match? "packages/lean-models/lakefile.toml") #t)
+      (check-equal? (governance-core-path-match? "t/harness/run-offline-verifier.sh") #t)
+      (check-equal? (governance-core-path-match? "t/harness/verify-framework.ts") #t)
+      (check-equal? (governance-core-path-match? "t/harness/verify-framework/executors.ts") #t)
+      (check-equal? (governance-core-path-match? "t/harness/funflow-exec.ss") #t)
+      (check-equal? (governance-core-path-match? "t/harness/funflow-exec/engine.ss") #t)
+      (check-equal? (governance-core-path-match? "docs/README.org") #f))))

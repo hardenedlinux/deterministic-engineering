@@ -17,9 +17,13 @@ export const GOVERNANCE_CORE_EXACT_PATHS: ReadonlyArray<string> = [
   'packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean',
   'packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean',
   'packages/lean-models/lakefile.lean',
+  'packages/lean-models/lakefile.toml',
   '.github/workflows/multi-method-verification.yml',
   'Justfile',
   't/harness/offline-attestation-verifier.ts',
+  't/harness/run-offline-verifier.sh',
+  't/harness/verify-framework.ts',
+  't/harness/funflow-exec.ss',
   't/support/offline-attestation-verifier.ss',
   't/support/verification-flow-runner.ss',
 ];
@@ -27,6 +31,8 @@ export const GOVERNANCE_CORE_EXACT_PATHS: ReadonlyArray<string> = [
 export const GOVERNANCE_CORE_PREFIXES: ReadonlyArray<string> = [
   'library/verification-flow/',
   't/harness/offline-verifier/',
+  't/harness/verify-framework/',
+  't/harness/funflow-exec/',
   't/support/offline-verifier/',
   't/support/verification-flow/',
 ];

@@ -205,15 +205,21 @@
     "packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean"
     "packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean"
     "packages/lean-models/lakefile.lean"
+    "packages/lean-models/lakefile.toml"
     ".github/workflows/multi-method-verification.yml"
     "Justfile"
     "t/harness/offline-attestation-verifier.ts"
+    "t/harness/run-offline-verifier.sh"
+    "t/harness/verify-framework.ts"
+    "t/harness/funflow-exec.ss"
     "t/support/offline-attestation-verifier.ss"
     "t/support/verification-flow-runner.ss"))
 
 (def +fallback-governance-core-path-prefixes+
   '("library/verification-flow/"
     "t/harness/offline-verifier/"
+    "t/harness/verify-framework/"
+    "t/harness/funflow-exec/"
     "t/support/offline-verifier/"
     "t/support/verification-flow/"))
 

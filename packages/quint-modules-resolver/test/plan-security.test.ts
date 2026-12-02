@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 import {afterAll, describe, expect, test} from 'bun:test';
+import {spawnSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {expandExtendedQntFile} from '../src/compose.ts';
 import {probeGuardNecessity} from '../src/guard-probe.ts';
+import {evaluateItfPredicateOnState} from '../src/itf.ts';
 import {auditMbtCoverage} from '../src/mbt.ts';
 import {executePlan, parseQntHeaderDirectives} from '../src/plan.ts';
+import {packageSourceResolver} from '../src/resolver.ts';
 import {resolveQuintSpec} from '../src/spec.ts';
 
 const WORK_DIR = mkdtempSync(join(tmpdir(), 'qmr-plan-security-'));
@@ -266,5 +269,55 @@ describe('Quint plan.ts Red-Team security hardening (BUG-R11)', () => {
       if (prevRoot === undefined) delete process.env.QUINT_RESOLVE_ROOT;
       else process.env.QUINT_RESOLVE_ROOT = prevRoot;
     }
+  });
+
+  test('BUG-R30: itf.ts blocks prototype-chain keys and fails closed on missing variables (no false-green null == null / missing != 0)', () => {
+    const state = {s: {count: {'#bigint': '2'}, ok: true}};
+    const vars = ['s'];
+    expect(evaluateItfPredicateOnState('s.count == 2 and s.ok', state, vars)).toBe(true);
+    expect(evaluateItfPredicateOnState('s.count != 0', state, vars)).toBe(true);
+
+    // Missing/renamed fields MUST fail closed to false on ==, !=, and not(...)
+    expect(evaluateItfPredicateOnState('s.missing == s.otherMissing', state, vars)).toBe(false);
+    expect(evaluateItfPredicateOnState('s.missing != 0', state, vars)).toBe(false);
+    expect(evaluateItfPredicateOnState('not(s.missing)', state, vars)).toBe(false);
+    expect(evaluateItfPredicateOnState('s.toString == s.valueOf', state, vars)).toBe(false);
+
+    // Prototype keys MUST throw explicitly
+    expect(() => evaluateItfPredicateOnState('s.__proto__ == 0', state, vars)).toThrow(/Forbidden prototype key/);
+    expect(() => evaluateItfPredicateOnState('s.constructor == 0', state, vars)).toThrow(/Forbidden prototype key/);
+    expect(() => evaluateItfPredicateOnState('s.prototype == 0', state, vars)).toThrow(/Forbidden prototype key/);
+  });
+
+  test('BUG-R31: cli.ts fails closed on typo flags (--verfiy), unknown compose options, missing values & NaN numbers', () => {
+    const cliPath = resolve(import.meta.dir, '../src/cli.ts');
+    const run = (args: string[]) => spawnSync('bun', [cliPath, ...args], {encoding: 'utf8'});
+
+    // Typo `--verfiy` in run-plan MUST exit 2 instead of silently running verify=false!
+    const rTypo = run(['run-plan', 'Dummy.qnt', '--verfiy']);
+    expect(rTypo.status).toBe(2);
+    expect(rTypo.stderr).toContain('Unknown run-plan option: --verfiy');
+
+    // Unknown compose flag MUST exit 2 instead of silent ignore!
+    const rCompose = run(['compose', 'a.qnt', 'b.qnt', '--out', 'c.qnt', '--bogus-flag']);
+    expect(rCompose.status).toBe(2);
+    expect(rCompose.stderr).toContain('Unknown compose option: --bogus-flag');
+
+    // Missing value for --out MUST exit 2!
+    const rMissing = run(['expand', 'a.qnt', '--out']);
+    expect(rMissing.status).toBe(2);
+    expect(rMissing.stderr).toContain('requires a value');
+
+    // Non-numeric --max-steps MUST exit 2!
+    const rNan = run(['mbt-audit', 'a.qnt', '--max-steps=notanumber']);
+    expect(rNan.status).toBe(2);
+    expect(rNan.stderr).toContain('requires a finite number');
+  });
+
+  test('BUG-R32: resolver.ts & spec.ts refuse node: builtins, non-.qnt files, and bare-specifier traversal', () => {
+    const resolver = packageSourceResolver();
+    expect(() => resolver.lookupPath(WORK_DIR, 'node:fs')).toThrow(/Invalid or unsafe bare Quint specifier/);
+    expect(() => resolver.lookupPath(WORK_DIR, '@informalsystems/quint/package.json')).toThrow(/non-\.qnt file/);
+    expect(() => resolver.lookupPath(WORK_DIR, '@informalsystems/quint/../../etc/passwd')).toThrow(/Invalid or unsafe bare Quint specifier/);
   });
 });

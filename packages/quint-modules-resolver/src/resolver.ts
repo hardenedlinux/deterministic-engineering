@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {dirname, resolve} from 'node:path';
 import {fileSourceResolver} from '@informalsystems/quint';
-import {hasNodeModulesInAncestors, isBareSpecifier} from './spec.ts';
+import {isBareSpecifier, resolveQuintSpec} from './spec.ts';
 import {expandExtendedQntFile, hasExtendDirectives} from './compose.ts';
 
 export {isBareSpecifier} from './spec.ts';
@@ -17,7 +15,8 @@ export type SourceLookupPath = ReturnType<SourceResolver['lookupPath']>;
  * Package-aware Quint SourceResolver with transparent single-parent `@quint-extends`
  * and `@quint-const` expansion:
  * - Relative and absolute imports delegate path lookup to Quint's native fileSourceResolver.
- * - Bare package specifiers resolve via Node's module resolution (node_modules + package exports).
+ * - Bare package specifiers resolve via hardened `resolveQuintSpec` (package-root containment,
+ *   .qnt-only enforcement, and symlink-escape refusal).
  * - Loaded `.qnt` files declaring `@quint-extends` / `@quint-const` expand in memory via `composeQuintAst`.
  */
 export function packageSourceResolver(
@@ -30,36 +29,9 @@ export function packageSourceResolver(
       if (!isBareSpecifier(importPath)) {
         return nativeResolver.lookupPath(basepath, importPath);
       }
-      const candidates: string[] = [];
-      if (process.env.QUINT_RESOLVE_ROOT) {
-        candidates.push(resolve(process.env.QUINT_RESOLVE_ROOT, '_quint_importer_.qnt'));
-      }
-      if (hasNodeModulesInAncestors(basepath)) {
-        candidates.push(resolve(basepath, '_quint_importer_.qnt'));
-      }
-      if (hasNodeModulesInAncestors(process.cwd())) {
-        candidates.push(resolve(process.cwd(), '_quint_importer_.qnt'));
-      }
-      if (process.argv[1] && hasNodeModulesInAncestors(dirname(resolve(process.argv[1])))) {
-        candidates.push(resolve(process.argv[1]));
-      }
-      candidates.push(import.meta.url);
-
-      let target: string | undefined;
-      let lastError: unknown;
-      for (const anchor of candidates) {
-        try {
-          target = createRequire(anchor).resolve(importPath);
-          break;
-        } catch (err) {
-          lastError = err;
-        }
-      }
-      if (!target) {
-        throw lastError;
-      }
+      const resolved = resolveQuintSpec(importPath, basepath);
       return {
-        normalizedPath: target,
+        normalizedPath: resolved.fullPath,
         toSourceName: () => replacer(importPath),
       };
     },
