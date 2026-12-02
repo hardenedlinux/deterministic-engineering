@@ -39,4 +39,16 @@
    (def expected (.get FormationConfigContract value-contract))
    (validate expected FormationSemantics)
    (check-exception (validate expected (.cc FormationSemantics 'authority 'runtime-authority)) error?)
-   (check-exception (validate expected (.cc FormationSemantics 'program-owner 'foreign)) error?))))
+   (check-exception (validate expected (.cc FormationSemantics 'program-owner 'foreign)) error?))
+  (yuanxu-test-case "BUG-R58: OrganizationCatalogContract enforces safe relative sysml asset path, owner match & unique definitions"
+   (def cat-vc (.get OrganizationCatalogContract value-contract))
+   (def base-cat (.get ProjectOrganization catalog))
+   (validate cat-vc base-cat)
+   (for-each
+     (lambda (bad-cat) (check-exception (validate cat-vc bad-cat) error?))
+     (list (.cc base-cat 'asset (.cc (.get base-cat asset) 'relative-path "../outside.sysml"))
+           (.cc base-cat 'asset (.cc (.get base-cat asset) 'relative-path "a\\b.sysml"))
+           (.cc base-cat 'asset (.cc (.get base-cat asset) 'relative-path "C:/evil.sysml"))
+           (.cc base-cat 'asset (.cc (.get base-cat asset) 'kind 'org))
+           (.cc base-cat 'asset (.cc (.get base-cat asset) 'owner 'foreign-owner))
+           (.cc base-cat 'definitions '("Dup" "Dup")))))))

@@ -170,10 +170,7 @@
            (memq (.get value reservation-attribute) (.get value attributes))
            (eq? (.get asset-value kind) 'sysml)
            (eq? (.get asset-value owner) (.get value owner))
-           (not (string-prefix? "/" path))
-           (andmap
-            (lambda (part) (and (not (string-empty? part)) (not (member part '("." "..")))))
-            (string-split path #\/)))
+           (element? LibrarySafeRelativePath path))
           '()
           (list (.o kind: 'backpressure/catalog-binding path: location)))))))
 (def TraceMappingShape

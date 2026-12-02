@@ -26,6 +26,7 @@
         EngineeringCatalogConfigContract ThreatCatalogConfigContract
         QuintCheckStep QuintPolicyType QuintProfileType QuintPlanType
         QuintGuardClassification QuintGuardAuditEntryType QuintGuardAuditReportType
+        safe-quint-ident?
         QuintMethodsContractsShape QuintMethodsScopeType)
 
 (def (list-tuple-type id . elem-types)
@@ -116,11 +117,29 @@
                              (not (string=? seg ".."))))
                       segs)))))
 
+(def (safe-quint-ident? s)
+  (and (string? s)
+       (> (string-length s) 0)
+       (let ((c0 (string-ref s 0))
+             (len (string-length s)))
+         (and (or (and (char>=? c0 #\A) (char<=? c0 #\Z))
+                  (and (char>=? c0 #\a) (char<=? c0 #\z))
+                  (char=? c0 #\_))
+              (let loop ((i 1))
+                (or (= i len)
+                    (let ((c (string-ref s i)))
+                      (and (or (and (char>=? c #\A) (char<=? c #\Z))
+                               (and (char>=? c #\a) (char<=? c #\z))
+                               (and (char>=? c #\0) (char<=? c #\9))
+                               (char=? c #\_))
+                           (loop (+ i 1))))))))))
+
 (define-type (QuintDomainModelType @ QuintDomainModelShape)
   identity: 'quint/domain-model
   .element?:
   (lambda (m)
     (and (element? QuintDomainModelShape m)
+         (safe-quint-ident? (.get m quint-module))
          (safe-quint-basename? (.get m quint-file))
          (safe-quint-domain-dir? (.get m domain-dir)))))
 
@@ -247,7 +266,7 @@
   sealed: #t)
 
 (define-type
-  (QuintGuardAuditReportType @
+  (QuintGuardAuditReportShape @
    (Record model-identity: [Symbol]
            declared-guards: [(List Symbol)]
            ast-guards: [(List Symbol)]
@@ -257,6 +276,19 @@
            entries: [(List QuintGuardAuditEntryType)]
            passed?: [Bool]))
   sealed: #t)
+
+(define-type (QuintGuardAuditReportType @ QuintGuardAuditReportShape)
+  identity: 'quint/guard-audit-report
+  .element?:
+  (lambda (report)
+    (and (element? QuintGuardAuditReportShape report)
+         (or (not (.get report passed?))
+             (and (null? (.get report unwitnessed-guards))
+                  (null? (.get report undeclared-ast-guards))
+                  (andmap (lambda (e)
+                            (or (not (eq? (.get e classification) 'essential))
+                                (.get e witnessed?)))
+                          (.get report entries)))))))
 
 (define-type
   (QuintMethodsContractsShape @

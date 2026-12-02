@@ -4,7 +4,7 @@
 
 (import :std/test
         (only-in :tao3k/yuanxu/testing yuanxu-test-case) :clan/poo/object
-        (only-in :clan/poo/type validate)
+        (only-in :clan/poo/type validate element?)
         "../../../../types.ss"
         "../../../../library/backpressure-memory/types.ss"
         "../../../../library/backpressure-memory/objects.ss")
@@ -39,4 +39,16 @@
    (check-exception (validate (.get BackpressureModelContract value-contract)
      (.cc BackpressureModel 'parent BackpressureModel)) error?)
    (check-exception (validate (.get BackpressureModelContract value-contract)
-     (.cc BackpressureModel 'role 'policy)) error?))))
+     (.cc BackpressureModel 'role 'policy)) error?))
+  (yuanxu-test-case "BUG-R58: LibraryScopeType .element? rejects diverged config/entry associations and LibrarySafeRelativePath blocks escapes"
+   (def scope-vc (.get BackpressureScopeContract value-contract))
+   (check-equal? (element? scope-vc BackpressureScopeExports) #t)
+   (def diverged-entry (.cc BackpressureModel 'revision "diverged/v2"))
+   (def diverged-scope (.cc BackpressureScopeExports 'entry diverged-entry))
+   (check-equal? (element? scope-vc diverged-scope) #f)
+   (check-exception (validate scope-vc diverged-scope) error?)
+   (check-equal? (element? LibrarySafeRelativePath "docs/figure.png") #t)
+   (check-equal? (element? LibrarySafeRelativePath "../escape.png") #f)
+   (check-equal? (element? LibrarySafeRelativePath "a\\b.png") #f)
+   (check-equal? (element? LibrarySafeRelativePath "C:/evil.png") #f)
+   (check-equal? (element? LibrarySafeRelativePath "-flag.png") #f))))

@@ -25,12 +25,14 @@
      (else (loop (cdr rest) (cons (car rest) seen) (cons (car rest) acc))))))
 
 (def (assert-safe-quint-cli-args! file-name mod-name countermodels)
-  (when (or (string-prefix? "-" file-name) (string-prefix? "-" mod-name))
-    (error "quint-methods: leading '-' flag injection rejected" file-name mod-name))
+  (when (string-prefix? "-" file-name)
+    (error "quint-methods: leading '-' flag injection rejected" file-name))
+  (unless (safe-quint-ident? mod-name)
+    (error "quint-methods: invalid Quint module identifier rejected" mod-name))
   (for-each
     (lambda (cm)
-      (when (string-prefix? "-" (.get cm step-action))
-        (error "quint-methods: leading '-' flag injection in step-action" (.get cm step-action))))
+      (unless (safe-quint-ident? (.get cm step-action))
+        (error "quint-methods: invalid Quint step-action identifier rejected" (.get cm step-action))))
     countermodels))
 
 (def (verify-qnt-model-parity model spec)
@@ -46,14 +48,18 @@
   (validate QuintDomainModelType model)
   (validate QuintProfileType profile)
   (validate QuintPolicyType policy)
+  (unless (and (eq? (.get profile identity) (.get model identity))
+               (eq? (.get (.get profile model) identity) (.get model identity)))
+    (error "quint-plan: profile model identity mismatch"
+           (.get model identity) (.get profile identity) (.get (.get profile model) identity)))
   (def spec (parse-quint-model-spec qnt-source))
   (verify-qnt-model-parity model spec)
   (def mod-name (.get spec module-name))
   (def file-name (.get model quint-file))
   (assert-safe-quint-cli-args! file-name mod-name (.get spec countermodels))
   (def seed-val (.get profile seed))
-  (def pos-depth (.get spec verify-depth))
-  (def neg-depth (.get spec countermodel-depth))
+  (def pos-depth (max (.get spec verify-depth) (.get profile positive-depth)))
+  (def neg-depth (max (.get spec countermodel-depth) (.get profile negative-depth)))
   (def timeout-val (.get policy timeout))
   (def countermodels (.get spec countermodels))
   (when (and (.get profile require-countermodels?) (null? countermodels))
@@ -90,16 +96,17 @@
   (def counter-steps
     (map
       (lambda (cm)
-        (.o label: (string-append "countermodel-" (symbol->string (.get cm dropped-guard)))
-            command: (list "verify" file-name
-                           (string-append "--main=" mod-name)
-                           (string-append "--step=" (.get cm step-action))
-                           "--invariant=safety"
-                           (string-append "--max-steps=" (number->string (.get cm max-steps))))
-            expected-exit: 1
-            kind: "required-countermodel"
-            dropped-guard: (symbol->string (.get cm dropped-guard))
-            expected-itf-predicate: (.get cm expected-itf-predicate)))
+        (let ((cm-steps (max (.get cm max-steps) (.get profile negative-depth))))
+          (.o label: (string-append "countermodel-" (symbol->string (.get cm dropped-guard)))
+              command: (list "verify" file-name
+                             (string-append "--main=" mod-name)
+                             (string-append "--step=" (.get cm step-action))
+                             "--invariant=safety"
+                             (string-append "--max-steps=" (number->string cm-steps)))
+              expected-exit: 1
+              kind: "required-countermodel"
+              dropped-guard: (symbol->string (.get cm dropped-guard))
+              expected-itf-predicate: (.get cm expected-itf-predicate))))
       countermodels))
   (validate QuintPlanType
     (.o module: mod-name
@@ -194,6 +201,8 @@
         (display "* Grounded Papers & Specifications\n\n" out)
         (for-each
           (lambda (p)
+            (unless (and (list? p) (>= (length p) 2))
+              (error "quint-model-readme: malformed paper entry (expected 2-element list)" p))
             (fprintf out "- *%a*: %a\n" (car p) (cadr p)))
           papers)
         (display "\n" out))

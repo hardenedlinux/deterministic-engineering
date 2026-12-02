@@ -58,13 +58,23 @@
    'catalog
    family
    OrganizationDeclarationContract
-   (.cc DefinitionShape 'responsibilities
-        (.+
-         (.get DefinitionShape responsibilities)
-         (.o
-           asset: LibraryAssetContract
-           package: Symbol
-           definitions: (List LibraryNonemptyString))))))
+   (refine
+    (.cc DefinitionShape 'responsibilities
+         (.+
+          (.get DefinitionShape responsibilities)
+          (.o
+            asset: LibraryAssetContract
+            package: Symbol
+            definitions: (List LibraryNonemptyString))))
+    (lambda (value location)
+      (def asset-value (.get value asset))
+      (if (and
+           (eq? (.get asset-value kind) 'sysml)
+           (eq? (.get asset-value owner) (.get value owner))
+           (element? LibrarySafeRelativePath (.get asset-value relative-path))
+           (unique? (.get value definitions)))
+          '()
+          (list (.o kind: 'organization/catalog-binding path: location)))))))
 (def OrganizationMappingContract
   (library-definition-contract
    'project-organization/mapping

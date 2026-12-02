@@ -24,6 +24,7 @@
   LibraryDefinitionRole
   LibraryStrength
   LibraryNonemptyString
+  LibrarySafeRelativePath
   LibrarySymbolPair
   LibrarySymbolTriple
   LibraryScopeBinding
@@ -54,6 +55,28 @@
   (LibraryNonemptyString @ Type.)
   .element?:
   (lambda (value) (and (string? value) (> (string-length value) 0))))
+(def (safe-relative-library-path? value)
+  (and (string? value)
+       (> (string-length value) 0)
+       (let ((c0 (string-ref value 0)))
+         (and (not (char=? c0 #\/))
+              (not (char=? c0 #\-))))
+       (not (and (>= (string-length value) 2)
+                 (let ((c0 (string-ref value 0)))
+                   (and (or (and (char>=? c0 #\A) (char<=? c0 #\Z))
+                            (and (char>=? c0 #\a) (char<=? c0 #\z)))
+                        (char=? (string-ref value 1) #\:)))))
+       (not (ormap (lambda (c) (or (char=? c #\\) (char=? c #\nul)))
+                   (string->list value)))
+       (andmap (lambda (seg)
+                 (and (> (string-length seg) 0)
+                      (not (string=? seg "."))
+                      (not (string=? seg ".."))))
+               (string-split value #\/))))
+(define-type
+  (LibrarySafeRelativePath @ Type.)
+  identity: 'library/safe-relative-path
+  .element?: safe-relative-library-path?)
 (define-type LibrarySymbolPair
   (Pair Symbol (Pair Symbol (Exactly '()))))
 
@@ -223,7 +246,7 @@
      render-kind: [LibraryNonemptyString]
      title: [LibraryNonemptyString optional: #t]
      purpose: [LibraryNonemptyString optional: #t]
-     target-image: [LibraryNonemptyString]
+     target-image: [LibrarySafeRelativePath]
      preset-id: [LibraryNonemptyString optional: #t]
      venues: [(List LibraryGalleryVenue) optional: #t]
      patterns: [(List LibraryGalleryPattern) optional: #t]
@@ -240,14 +263,14 @@
    @
    (Record
      scope-kind: [LibraryRenderScopeKind optional: #t]
-     subject-path: [LibraryNonemptyString optional: #t]
+     subject-path: [LibrarySafeRelativePath optional: #t]
      preset-id: [LibraryNonemptyString]
      venues: [(List LibraryGalleryVenue)]
      patterns: [(List LibraryGalleryPattern)]
      tiers: [(List LibraryGalleryTier) optional: #t]
      license-filter: [LibraryGalleryLicenseFilter optional: #t]
      runtime-mode: [LibraryGalleryRuntimeMode optional: #t]
-     target-image: [LibraryNonemptyString optional: #t]
+     target-image: [LibrarySafeRelativePath optional: #t]
      artifacts: [(List LibraryRenderArtifactContract) optional: #t]
      visual: [LibraryVisualOptionsContract optional: #t]
      prompt-hint: [LibraryNonemptyString optional: #t]))
@@ -267,8 +290,8 @@
      mechanism-primitives: [(List LibraryNonemptyString)]
      gallery-commit: [LibraryNonemptyString]
      reference-ids: [(List LibraryNonemptyString)]
-     target-image: [LibraryNonemptyString]
-     profile-file: [LibraryNonemptyString]
+     target-image: [LibrarySafeRelativePath]
+     profile-file: [LibrarySafeRelativePath]
      runtime-mode: [LibraryGalleryRuntimeMode optional: #t]
      visual: [LibraryVisualOptionsContract optional: #t]))
   sealed:
@@ -281,7 +304,7 @@
    (Record
      identity: [Symbol]
      scope-kind: [LibraryRenderScopeKind]
-     subject-path: [LibraryNonemptyString]
+     subject-path: [LibrarySafeRelativePath]
      declared?: [Bool]
      gallery-profile: [LibraryGalleryProfileContract optional: #t]
      suggested-preset-id: [LibraryNonemptyString]
@@ -435,16 +458,21 @@
    (element? shape value)
    (let (graph (.get value validation))
      (and
+      (closed? graph)
       (eq? (.get value entry) (closed-ref graph 'entry))
       (eq? (.get value declaration) (closed-ref graph 'declaration))
-      (eq? (.get value config) (closed-ref graph 'config))))))
+      (eq? (.get value config) (closed-ref graph 'config))
+      (eq? (.get value entry) (.get value config entry))
+      (eq? (.get value declaration) (.get value config declaration))))))
 (define-type
   (LibraryScopeType. @ Type. scope-shape closed-shape entry-type declaration-type)
   .element?:
   (lambda (value)
     (if (and (object? value) (.slot? value 'validation))
         (library-closed-scope? closed-shape value)
-        (element? scope-shape value)))
+        (and (element? scope-shape value)
+             (eq? (.get value entry) (.get value config entry))
+             (eq? (.get value declaration) (.get value config declaration)))))
   .validate:
   (lambda (value)
     (if (and (object? value) (.slot? value 'validation))

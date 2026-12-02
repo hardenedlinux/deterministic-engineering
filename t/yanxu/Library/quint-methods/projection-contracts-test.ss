@@ -436,4 +436,78 @@
       ;; Post-rewrite duplicate import MUST NOT be emitted twice
       (let* ((decls (quint-cst-declarations composed-src))
              (imps (filter (lambda (d) (eq? (cdr (assq 'kind d)) 'ImportDeclaration)) decls)))
-        (check-equal? (length imps) 1)))))
+        (check-equal? (length imps) 1))
+
+      ;; 6. BUG-R58: LibrarySafeRelativePath, QuintDomainModelType ident guard, QuintGuardAuditReportType
+      ;;    consistency, quint-plan profile-model parity & monotonic bounds, converge-quint-graph base preservation
+      (for-each
+        (lambda (bad-path)
+          (check-exception
+            (validate LibraryImageProfileContract
+              (.o scope-identity: 'test/mod
+                  layout-archetype: 'phase-plane-and-circuit
+                  explanation-depth: 'mechanism-principle
+                  mechanism-primitives: '("curve")
+                  gallery-commit: "abc123"
+                  reference-ids: '("ref1")
+                  target-image: bad-path
+                  profile-file: "figure.profile.json"))
+            TypeError?)
+          (check-exception
+            (validate LibraryGalleryProfileContract
+              (.o preset-id: "p1"
+                  venues: '(iclr)
+                  patterns: '(framework)
+                  target-image: bad-path))
+            TypeError?))
+        '("../escape.png" "/etc/passwd" "C:/evil.png" "-flag.png" "a\\b.png" "a//b.png"))
+      ;; Non-ident quint-module MUST fail QuintDomainModelType
+      (for-each
+        (lambda (bad-mod)
+          (check-exception
+            (validate QuintDomainModelType (.cc valid-m 'quint-module bad-mod))
+            TypeError?))
+        '("--evil" "foo bar" "123mod" "a;b"))
+      ;; Contradictory QuintGuardAuditReportType (passed?: #t with unwitnessed guards or unwitnessed essential entry)
+      (check-exception
+        (validate QuintGuardAuditReportType
+          (.o model-identity: 'm
+              declared-guards: '(g1)
+              ast-guards: '(g1)
+              witnessed-guards: '()
+              unwitnessed-guards: '(g1)
+              undeclared-ast-guards: '()
+              entries: (list (.o guard-id: 'g1 classification: 'essential in-ast?: #t witnessed?: #f))
+              passed?: #t))
+        TypeError?)
+      ;; Cross-model profile mismatch in quint-plan MUST fail closed (blocks stateless profile bypass)
+      (def b21-src-r58 (read-quint-model-source ModelWeightInferenceAttestationModel))
+      (def cap-prof-r58 (quint-model->verification-profile CapabilitiesModel))
+      (check-exception
+        (quint-plan ModelWeightInferenceAttestationModel b21-src-r58 cap-prof-r58 DefaultQuintPolicy)
+        error?)
+      ;; Deep profile bounds MUST be honored monotonically in quint-plan (without weakening .qnt floor)
+      (def deep-prof-r58
+        (quint-model->verification-profile
+          ModelWeightInferenceAttestationModel
+          (.o verify-depth: 20 countermodel-depth: 9)))
+      (def deep-plan-r58
+        (quint-plan ModelWeightInferenceAttestationModel b21-src-r58 deep-prof-r58 DefaultQuintPolicy))
+      (check-equal? (.get deep-plan-r58 positive-depth) 20)
+      (check-equal? (.get deep-plan-r58 negative-depth) 9)
+      ;; converge-quint-graph MUST preserve built-in assurance.* profiles when extra-registry is passed
+      (def synth-graph-r58
+        (.cc synth-graph 'global-profiles '(assurance.bounded-proof governance.mandatory-countermodels)))
+      (def extra-only-reg
+        (object<-alist (list (cons 'custom.tag (.o id: 'custom.tag selectors: '() values: (.o seed: 99))))))
+      (def merged-res (converge-quint-graph synth-graph-r58 extra-only-reg))
+      (check-equal? (.ref merged-res 'status) 'ready)
+      (check-equal? (.ref (.ref (.ref merged-res 'effective-configs) 'leaf/stateful) 'verification-mode) 'bounded-proof)
+      (check-equal? (.ref (.ref (.ref merged-res 'effective-configs) 'leaf/stateful) 'require-countermodels?) #t)
+      (check-exception (converge-quint-graph synth-graph-r58 '(not-an-object)) error?)
+      ;; Non-object effective-slots & malformed papers entry MUST fail closed
+      (check-exception (quint-model->verification-profile valid-m '(not-an-object)) error?)
+      (check-exception (quint-model->gallery-obligation valid-m '(not-an-object)) error?)
+      (check-exception
+        (quint-model-readme (.cc valid-m 'papers '("not-a-2-tuple")) simple-qnt)
+        error?))))

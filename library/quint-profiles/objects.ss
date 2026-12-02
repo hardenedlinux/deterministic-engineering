@@ -14,6 +14,7 @@
                  converge-selected-graph apply-graph-runtime-overlay)
         (only-in :deterministic-engineering/library/quint-methods/types
                  LibraryGalleryProfileContract
+                 QuintDomainModelType
                  QuintGalleryRenderObligationType
                  QuintProfileType))
 (export QuintModelSlotSpecs
@@ -218,11 +219,14 @@
       (cons 'governance.zero-trust-assurance (.get QuintGovernanceProfiles zero-trust-assurance)))))
 
 (def (converge-quint-graph graph (extra-registry #f))
-  ;; Merge built-in governance.* Band-5 floors OVER any caller extra-registry so
-  ;; untrusted caller registries can never shadow or weaken mandatory assurance floors.
+  ;; Merge built-in QuintProfileRegistry -> caller extra-registry -> QuintGovernanceRegistry
+  ;; so custom profiles never drop built-in assurance/bound/render profiles AND untrusted
+  ;; caller registries can never shadow or weaken mandatory Band-5 governance floors.
+  (when (and extra-registry (not (object? extra-registry)))
+    (error "converge-quint-graph: extra-registry must be a POO object or #f" extra-registry))
   (def effective-registry
     (if extra-registry
-      (.+ extra-registry QuintGovernanceRegistry)
+      (.+ (.+ QuintProfileRegistry extra-registry) QuintGovernanceRegistry)
       QuintProfileRegistry))
   (converge-selected-graph graph
     global-profile-registry: effective-registry
@@ -233,6 +237,9 @@
 
 ;; Project a validated QuintProfileType directly from a .qnt-SSOT model + optional converged slots.
 (def (quint-model->verification-profile target-model (effective-slots #f))
+  (validate QuintDomainModelType target-model)
+  (when (and effective-slots (not (object? effective-slots)))
+    (error "quint-model->verification-profile: effective-slots must be a POO object or #f" effective-slots))
   (def pos-depth
     (if (and effective-slots (.slot? effective-slots 'verify-depth))
       (.ref effective-slots 'verify-depth)
@@ -270,6 +277,9 @@
 ;; Project a sealed QuintGalleryRenderObligationType from any Subdomain / Sub-subdomain / Case
 ;; model + optional converged slots, giving LLMs a progressive natural-language entry (10.223).
 (def (quint-model->gallery-obligation target-model (effective-slots #f))
+  (validate QuintDomainModelType target-model)
+  (when (and effective-slots (not (object? effective-slots)))
+    (error "quint-model->gallery-obligation: effective-slots must be a POO object or #f" effective-slots))
   (def dir (.get target-model domain-dir))
   (def id-sym (.get target-model identity))
   (def explicit-profile
