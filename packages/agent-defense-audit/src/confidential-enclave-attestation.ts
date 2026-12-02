@@ -19,12 +19,30 @@
  *      - Pins immutable `M1` `EnclaveKeyReleaseReceipt` in `ContentAddressedKvStore`.
  */
 
-import {generateKeyPairSync, sign, verify, type KeyObject} from 'node:crypto';
+import {generateKeyPairSync, sign, timingSafeEqual, verify, type KeyObject} from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+import {parseEd25519PublicKey} from './transparency-log-equivocation.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+function verifyHardwareEd25519HexStrict(
+  publicKeyPem: string,
+  message: Buffer,
+  signatureHex: string,
+): {kind: 'Proven'} | {kind: 'Refuted'; reason: string} {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(signatureHex)) {
+    return {kind: 'Refuted', reason: 'malformed-signature-hex'};
+  }
+  const parsed = parseEd25519PublicKey(publicKeyPem);
+  if (parsed.kind !== 'Proven') return parsed;
+  const ok = verify(null, message, parsed.keyObj, Buffer.from(signatureHex, 'hex'));
+  return ok ? {kind: 'Proven'} : {kind: 'Refuted', reason: 'signature-mismatch'};
+}
 
 /**
  * 12th R3 non-leakable M3 capability class: Hardware TEE Root Attestation Ed25519 key.
@@ -38,6 +56,9 @@ export class EnclaveRootAttestationKey {
   private readonly privateKey: KeyObject;
 
   constructor(readonly platformId: string) {
+    if (platformId.trim().length === 0) {
+      throw new Error('Invalid platformId: must be non-empty');
+    }
     this.capabilityId = `tee-hardware-root-ed25519:${platformId}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -124,6 +145,9 @@ export function issueHardwareEnclaveQuote(params: {
       `Platform key mismatch: payload claims '${params.payload.platformId}' but key belongs to '${params.platformKey.platformId}'`,
     );
   }
+  if (!Number.isSafeInteger(params.payload.tcbSvn) || params.payload.tcbSvn < 0) {
+    throw new Error(`Invalid hardware TCB SVN: ${params.payload.tcbSvn}`);
+  }
   const quoteDigestHex = computeEnclaveQuoteDigest(params.payload);
   const hardwareSignatureHex = params.platformKey.signQuoteDigest(quoteDigestHex);
   return {
@@ -144,7 +168,10 @@ export function verifyEnclaveQuoteForKeyRelease(params: {
   const {quote, policy} = params;
 
   const recomputedDigest = computeEnclaveQuoteDigest(quote.payload);
-  if (recomputedDigest !== quote.quoteDigestHex) {
+  if (
+    !STRICT_LOWER_SHA256_HEX_RE.test(quote.quoteDigestHex) ||
+    !timingSafeEqual(Buffer.from(recomputedDigest, 'hex'), Buffer.from(quote.quoteDigestHex, 'hex'))
+  ) {
     return {
       kind: 'Refuted',
       reason: 'quote-digest-tampered',
@@ -160,33 +187,25 @@ export function verifyEnclaveQuoteForKeyRelease(params: {
     };
   }
 
-  const pubPem = policy.trustedPlatformPublicKeys[quote.payload.platformId];
-  if (!pubPem) {
+  if (!Object.prototype.hasOwnProperty.call(policy.trustedPlatformPublicKeys, quote.payload.platformId)) {
     return {
       kind: 'Refuted',
       reason: 'unregistered-platform',
       detail: `Hardware platform '${quote.payload.platformId}' is not registered`,
     };
   }
+  const pubPem = policy.trustedPlatformPublicKeys[quote.payload.platformId]!;
 
-  let sigOk = false;
-  let sigErr = '';
-  try {
-    sigOk = verify(
-      null,
-      Buffer.from(quote.quoteDigestHex, 'utf8'),
-      pubPem,
-      Buffer.from(quote.hardwareSignatureHex, 'hex'),
-    );
-  } catch (err) {
-    sigOk = false;
-    sigErr = err instanceof Error ? err.message : String(err);
-  }
-  if (!sigOk) {
+  const sigVerdict = verifyHardwareEd25519HexStrict(
+    pubPem,
+    Buffer.from(quote.quoteDigestHex, 'utf8'),
+    quote.hardwareSignatureHex,
+  );
+  if (sigVerdict.kind !== 'Proven') {
     return {
       kind: 'Refuted',
       reason: 'forged-hardware-signature',
-      detail: `Hardware quote signature verification failed for '${quote.payload.platformId}'${sigErr ? `: ${sigErr}` : ''}`,
+      detail: `Hardware quote signature verification failed for '${quote.payload.platformId}': ${sigVerdict.reason}`,
     };
   }
 
@@ -198,7 +217,11 @@ export function verifyEnclaveQuoteForKeyRelease(params: {
     };
   }
 
-  if (quote.payload.measuredEnclaveDigestHex !== policy.expectedArtifactDigestHex) {
+  if (
+    policy.expectedArtifactDigestHex.trim().length === 0 ||
+    quote.payload.measuredEnclaveDigestHex.trim().length === 0 ||
+    quote.payload.measuredEnclaveDigestHex !== policy.expectedArtifactDigestHex
+  ) {
     return {
       kind: 'Refuted',
       reason: 'enclave-measurement-mismatch',
@@ -206,11 +229,19 @@ export function verifyEnclaveQuoteForKeyRelease(params: {
     };
   }
 
-  if (quote.payload.tcbSvn < policy.minRequiredTcbSvn) {
+  // Strict integer TCB SVN anti-rollback guard (BUG-R70): blocks NaN/Infinity/fractional/negative
+  // values that otherwise evaluate `NaN < minRequiredTcbSvn === false`!
+  if (
+    !Number.isSafeInteger(quote.payload.tcbSvn) ||
+    quote.payload.tcbSvn < 0 ||
+    !Number.isSafeInteger(policy.minRequiredTcbSvn) ||
+    policy.minRequiredTcbSvn < 0 ||
+    quote.payload.tcbSvn < policy.minRequiredTcbSvn
+  ) {
     return {
       kind: 'Refuted',
       reason: 'tcb-svn-rollback-detected',
-      detail: `Hardware TCB SVN ${quote.payload.tcbSvn} < minimum required floor ${policy.minRequiredTcbSvn}`,
+      detail: `Hardware TCB SVN ${quote.payload.tcbSvn} violates minimum required floor ${policy.minRequiredTcbSvn}`,
     };
   }
 
@@ -222,7 +253,11 @@ export function verifyEnclaveQuoteForKeyRelease(params: {
     };
   }
 
-  if (quote.payload.challengeNonce !== policy.expectedChallengeNonce) {
+  if (
+    policy.expectedChallengeNonce.trim().length === 0 ||
+    quote.payload.challengeNonce.trim().length === 0 ||
+    quote.payload.challengeNonce !== policy.expectedChallengeNonce
+  ) {
     return {
       kind: 'Refuted',
       reason: 'challenge-nonce-mismatch',

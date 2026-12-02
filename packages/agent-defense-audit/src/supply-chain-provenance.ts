@@ -21,12 +21,32 @@
  *      - Pins immutable `M1` `SupplyChainAdmissionReceipt` in `ContentAddressedKvStore`.
  */
 
-import {generateKeyPairSync, sign, verify, type KeyObject} from 'node:crypto';
+import {generateKeyPairSync, sign, timingSafeEqual, verify, type KeyObject} from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+import {parseEd25519PublicKey} from './transparency-log-equivocation.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+function verifyEd25519HexStrict(
+  publicKeyPem: string,
+  message: Buffer,
+  signatureHex: string,
+): {kind: 'Proven'; keyDerHex: string} | {kind: 'Refuted'; reason: string} {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(signatureHex)) {
+    return {kind: 'Refuted', reason: 'malformed-signature-hex'};
+  }
+  const parsed = parseEd25519PublicKey(publicKeyPem);
+  if (parsed.kind !== 'Proven') return parsed;
+  const ok = verify(null, message, parsed.keyObj, Buffer.from(signatureHex, 'hex'));
+  return ok
+    ? {kind: 'Proven', keyDerHex: parsed.derHex}
+    : {kind: 'Refuted', reason: 'signature-mismatch'};
+}
 
 /**
  * 11th R3 non-leakable M3 capability class: Hermetic Builder Ed25519 signing key
@@ -40,6 +60,9 @@ export class BuilderAttestationSigningKey {
   private readonly privateKey: KeyObject;
 
   constructor(readonly builderId: string) {
+    if (builderId.trim().length === 0) {
+      throw new Error('Invalid builderId: must be non-empty');
+    }
     this.capabilityId = `supply-chain-builder-ed25519:${builderId}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -160,9 +183,35 @@ export function issueBuildProvenanceAttestation(params: {
 function verifySingleAttestationSignature(
   att: SignedBuildProvenanceAttestation,
   policy: HermeticSupplyChainPolicy,
-): {ok: true} | {ok: false; reason: 'payload-digest-tampered' | 'unregistered-builder' | 'revoked-builder' | 'forged-builder-signature'; detail: string} {
+):
+  | {ok: true; builderKeyDerHex: string}
+  | {
+      ok: false;
+      reason:
+        | 'payload-digest-tampered'
+        | 'unregistered-builder'
+        | 'revoked-builder'
+        | 'forged-builder-signature';
+      detail: string;
+    } {
+  if (
+    att.payload.buildId.trim().length === 0 ||
+    att.payload.builderId.trim().length === 0 ||
+    att.payload.sourceDigestHex.trim().length === 0 ||
+    att.payload.toolchainDigestHex.trim().length === 0 ||
+    att.payload.artifactDigestHex.trim().length === 0
+  ) {
+    return {
+      ok: false,
+      reason: 'payload-digest-tampered',
+      detail: 'Build provenance payload contains empty required identifiers or digests',
+    };
+  }
   const expectedDigest = computeBuildProvenancePayloadDigest(att.payload);
-  if (expectedDigest !== att.payloadDigestHex) {
+  if (
+    !STRICT_LOWER_SHA256_HEX_RE.test(att.payloadDigestHex) ||
+    !timingSafeEqual(Buffer.from(expectedDigest, 'hex'), Buffer.from(att.payloadDigestHex, 'hex'))
+  ) {
     return {
       ok: false,
       reason: 'payload-digest-tampered',
@@ -176,33 +225,49 @@ function verifySingleAttestationSignature(
       detail: `Builder '${att.payload.builderId}' is revoked`,
     };
   }
-  const pubPem = policy.trustedBuilderPublicKeys[att.payload.builderId];
-  if (!pubPem) {
+  if (!Object.prototype.hasOwnProperty.call(policy.trustedBuilderPublicKeys, att.payload.builderId)) {
     return {
       ok: false,
       reason: 'unregistered-builder',
       detail: `Builder '${att.payload.builderId}' is not in trustedBuilderPublicKeys`,
     };
   }
-  let sigOk = false;
-  let sigErrDetail = '';
-  try {
-    sigOk = verify(
-      null,
-      Buffer.from(att.payloadDigestHex, 'utf8'),
-      pubPem,
-      Buffer.from(att.builderSignatureHex, 'hex'),
-    );
-  } catch (err) {
-    sigOk = false;
-    sigErrDetail = err instanceof Error ? err.message : String(err);
-  }
-  if (!sigOk) {
+  const pubPem = policy.trustedBuilderPublicKeys[att.payload.builderId]!;
+  const sigVerdict = verifyEd25519HexStrict(
+    pubPem,
+    Buffer.from(att.payloadDigestHex, 'utf8'),
+    att.builderSignatureHex,
+  );
+  if (sigVerdict.kind !== 'Proven') {
     return {
       ok: false,
       reason: 'forged-builder-signature',
-      detail: `Ed25519 signature verification failed for builder '${att.payload.builderId}'${sigErrDetail ? `: ${sigErrDetail}` : ''}`,
+      detail: `Ed25519 signature verification failed for builder '${att.payload.builderId}': ${sigVerdict.reason}`,
     };
+  }
+  return {ok: true, builderKeyDerHex: sigVerdict.keyDerHex};
+}
+
+function checkSbomLockfileAndCves(
+  sbomDeps: readonly SbomDependencyEntry[],
+  pinnedSet: ReadonlySet<string>,
+  cveSet: ReadonlySet<string>,
+): {ok: true} | {ok: false; reason: 'tombstoned-cve-dependency' | 'unpinned-slopsquatting-dependency'; detail: string} {
+  for (const dep of sbomDeps) {
+    if (cveSet.has(dep.contentDigestHex)) {
+      return {
+        ok: false,
+        reason: 'tombstoned-cve-dependency',
+        detail: `SBOM dependency '${dep.packageName}@${dep.version}' (${dep.contentDigestHex}) is CVE-tombstoned`,
+      };
+    }
+    if (!pinnedSet.has(dep.contentDigestHex)) {
+      return {
+        ok: false,
+        reason: 'unpinned-slopsquatting-dependency',
+        detail: `SBOM dependency '${dep.packageName}@${dep.version}' (${dep.contentDigestHex}) is absent from signed M1 lockfile`,
+      };
+    }
   }
   return {ok: true};
 }
@@ -225,14 +290,20 @@ export function verifyHermeticBuildProvenance(params: {
   }
 
   // 2. Source & toolchain digest binding:
-  if (primary.payload.sourceDigestHex !== policy.expectedSourceDigestHex) {
+  if (
+    policy.expectedSourceDigestHex.trim().length === 0 ||
+    primary.payload.sourceDigestHex !== policy.expectedSourceDigestHex
+  ) {
     return {
       kind: 'Refuted',
       reason: 'source-digest-mismatch',
       detail: `Source digest '${primary.payload.sourceDigestHex}' != expected '${policy.expectedSourceDigestHex}'`,
     };
   }
-  if (primary.payload.toolchainDigestHex !== policy.expectedToolchainDigestHex) {
+  if (
+    policy.expectedToolchainDigestHex.trim().length === 0 ||
+    primary.payload.toolchainDigestHex !== policy.expectedToolchainDigestHex
+  ) {
     return {
       kind: 'Refuted',
       reason: 'toolchain-digest-mismatch',
@@ -249,27 +320,18 @@ export function verifyHermeticBuildProvenance(params: {
     };
   }
 
-  // 4. Anti-slopsquatting lockfile pinning & CVE tombstone blocking across entire SBOM:
+  // 4. Anti-slopsquatting lockfile pinning & CVE tombstone blocking across entire primary SBOM:
   const pinnedSet = new Set(policy.pinnedLockfileDigests);
   const cveSet = new Set(policy.revokedCveDigests);
-  for (const dep of primary.payload.sbomDeps) {
-    if (cveSet.has(dep.contentDigestHex)) {
-      return {
-        kind: 'Refuted',
-        reason: 'tombstoned-cve-dependency',
-        detail: `SBOM dependency '${dep.packageName}@${dep.version}' (${dep.contentDigestHex}) is CVE-tombstoned`,
-      };
-    }
-    if (!pinnedSet.has(dep.contentDigestHex)) {
-      return {
-        kind: 'Refuted',
-        reason: 'unpinned-slopsquatting-dependency',
-        detail: `SBOM dependency '${dep.packageName}@${dep.version}' (${dep.contentDigestHex}) is absent from signed M1 lockfile`,
-      };
-    }
+  const primarySbomCheck = checkSbomLockfileAndCves(primary.payload.sbomDeps, pinnedSet, cveSet);
+  if (!primarySbomCheck.ok) {
+    return {kind: 'Refuted', reason: primarySbomCheck.reason, detail: primarySbomCheck.detail};
   }
 
-  // 5. Independent 2-builder reproducible-build bit-for-bit parity:
+  // 5. Independent 2-builder reproducible-build bit-for-bit parity (BUG-R69):
+  //    - Enforces distinct canonical Ed25519 builder keys (blocks Sybil alias sharing primary's key),
+  //    - Enforces SBOM lockfile pinning & CVE blocking on every reproducer as well!
+  const countedBuilderKeyDers = new Set<string>([primarySig.builderKeyDerHex]);
   const verifiedReproducerIds: string[] = [];
   for (const rep of params.reproducers ?? []) {
     if (rep.payload.builderId === primary.payload.builderId) {
@@ -278,6 +340,9 @@ export function verifyHermeticBuildProvenance(params: {
     const repSig = verifySingleAttestationSignature(rep, policy);
     if (!repSig.ok) {
       return {kind: 'Refuted', reason: repSig.reason, detail: repSig.detail};
+    }
+    if (countedBuilderKeyDers.has(repSig.builderKeyDerHex)) {
+      continue; // Sybil builder ID sharing an already-counted builder Ed25519 key does not count!
     }
     if (
       rep.payload.sourceDigestHex !== policy.expectedSourceDigestHex ||
@@ -290,6 +355,10 @@ export function verifyHermeticBuildProvenance(params: {
         detail: `Reproducer '${rep.payload.builderId}' violated source/toolchain/hermeticity preconditions`,
       };
     }
+    const repSbomCheck = checkSbomLockfileAndCves(rep.payload.sbomDeps, pinnedSet, cveSet);
+    if (!repSbomCheck.ok) {
+      return {kind: 'Refuted', reason: repSbomCheck.reason, detail: repSbomCheck.detail};
+    }
     if (rep.payload.artifactDigestHex !== primary.payload.artifactDigestHex) {
       return {
         kind: 'Refuted',
@@ -297,9 +366,8 @@ export function verifyHermeticBuildProvenance(params: {
         detail: `Reproducer '${rep.payload.builderId}' produced '${rep.payload.artifactDigestHex}' != primary '${primary.payload.artifactDigestHex}'`,
       };
     }
-    if (!verifiedReproducerIds.includes(rep.payload.builderId)) {
-      verifiedReproducerIds.push(rep.payload.builderId);
-    }
+    countedBuilderKeyDers.add(repSig.builderKeyDerHex);
+    verifiedReproducerIds.push(rep.payload.builderId);
   }
   verifiedReproducerIds.sort();
 

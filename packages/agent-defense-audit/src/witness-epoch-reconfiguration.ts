@@ -24,18 +24,21 @@
  */
 
 import {
-  createPublicKey,
   generateKeyPairSync,
   KeyObject,
   sign as cryptoSign,
-  verify as cryptoVerify,
+  timingSafeEqual,
 } from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
-import {verifyConsistencyProof} from './transparency-log-equivocation.ts';
+import {
+  parseEd25519PublicKey,
+  verifyConsistencyProof,
+  verifyEd25519Base64Strict,
+} from './transparency-log-equivocation.ts';
 import {
   buildThresholdCheckpoint,
   canonicalCosignMessage,
@@ -44,6 +47,33 @@ import {
   verifyThresholdCosignedCheckpoint,
   WitnessCosignature,
 } from './witness-quorum-finality.ts';
+
+const STRICT_SHA256_HEX_RE = /^[0-9a-fA-F]{64}$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+function validateDistinctEd25519Roster(
+  witnessPublicKeys: Record<string, string>,
+  coordinatorDerHex?: string,
+): {kind: 'Valid'} | {kind: 'Refuted'; reason: string} {
+  const seenDers = new Set<string>();
+  for (const [wid, pem] of Object.entries(witnessPublicKeys)) {
+    if (wid.trim().length === 0) {
+      return {kind: 'Refuted', reason: 'empty-roster-witness-id'};
+    }
+    const parsed = parseEd25519PublicKey(pem);
+    if (parsed.kind !== 'Proven') {
+      return {kind: 'Refuted', reason: `invalid-roster-public-key:${wid}:${parsed.reason}`};
+    }
+    if (coordinatorDerHex && parsed.derHex === coordinatorDerHex) {
+      return {kind: 'Refuted', reason: `coordinator-witness-key-collusion:${wid}`};
+    }
+    if (seenDers.has(parsed.derHex)) {
+      return {kind: 'Refuted', reason: `duplicate-roster-public-key:${wid}`};
+    }
+    seenDers.add(parsed.derHex);
+  }
+  return {kind: 'Valid'};
+}
 
 export interface EpochRoster {
   logId: string;
@@ -106,6 +136,12 @@ export function createEpochRoster(params: {
   maxByzantineFaults: number;
   threshold: number;
 }): EpochRoster {
+  if (params.logId.trim().length === 0) {
+    throw new Error('Invalid roster logId: must be non-empty');
+  }
+  if (!Number.isSafeInteger(params.epoch) || params.epoch < 1) {
+    throw new Error(`Invalid roster epoch: ${params.epoch}`);
+  }
   const n = Object.keys(params.witnessPublicKeys).length;
   const check = validateBftQuorumParameters({
     totalWitnesses: n,
@@ -114,6 +150,10 @@ export function createEpochRoster(params: {
   });
   if (check.kind !== 'Valid') {
     throw new Error(`Invalid BFT roster parameters for epoch ${params.epoch}: ${check.reason}`);
+  }
+  const keyCheck = validateDistinctEd25519Roster(params.witnessPublicKeys);
+  if (keyCheck.kind !== 'Valid') {
+    throw new Error(`Invalid BFT roster keys for epoch ${params.epoch}: ${keyCheck.reason}`);
   }
   return {
     logId: params.logId,
@@ -125,6 +165,10 @@ export function createEpochRoster(params: {
   };
 }
 
+/**
+ * Unambiguous length-prefixed handover signing payload (BUG-R68): prevents `|` delimiter
+ * collisions across `witnessId`, `logId`, and digests.
+ */
 function canonicalHandoverMessage(params: {
   witnessId: string;
   logId: string;
@@ -136,7 +180,7 @@ function canonicalHandoverMessage(params: {
   newRosterDigest: string;
 }): Buffer {
   return Buffer.from(
-    `HANDOVER|${params.witnessId}|${params.logId}|${params.fromEpoch}->${params.toEpoch}|${params.anchorTreeSize}|${params.anchorRootHashHex}|${params.oldRosterDigest}|${params.newRosterDigest}`,
+    `HANDOVER|${params.witnessId.length}:${params.witnessId}|${params.logId.length}:${params.logId}|${params.fromEpoch}->${params.toEpoch}|${params.anchorTreeSize}|${params.anchorRootHashHex.length}:${params.anchorRootHashHex}|${params.oldRosterDigest.length}:${params.oldRosterDigest}|${params.newRosterDigest.length}:${params.newRosterDigest}`,
     'utf8',
   );
 }
@@ -168,11 +212,17 @@ export class ForwardSecureWitnessKey {
     readonly witnessId: string,
     initialEpoch: number,
   ) {
+    if (witnessId.trim().length === 0) {
+      throw new Error('Invalid witnessId: must be non-empty');
+    }
     this.capabilityId = `forward-secure-ed25519-witness:${witnessId}`;
     this.provisionEpochKey(initialEpoch);
   }
 
   provisionEpochKey(epoch: number): string {
+    if (!Number.isSafeInteger(epoch) || epoch < 1) {
+      throw new Error(`Invalid epoch for witness '${this.witnessId}': ${epoch}`);
+    }
     if (this.zeroizedEpochs.has(epoch)) {
       throw new Error(
         `ForwardSecureKeyZeroizedError: epoch ${epoch} key for '${this.witnessId}' was permanently zeroized and cannot be re-provisioned`,
@@ -198,6 +248,9 @@ export class ForwardSecureWitnessKey {
   }
 
   zeroizeRetiredEpochKey(epoch: number): void {
+    if (!Number.isSafeInteger(epoch) || epoch < 1) {
+      throw new Error(`Invalid zeroization epoch for witness '${this.witnessId}': ${epoch}`);
+    }
     this.epochPrivateKeys.delete(epoch);
     this.zeroizedEpochs.add(epoch);
   }
@@ -321,6 +374,9 @@ function verifyHandoverQuorumSignatures(
   });
   if (bftCheck.kind !== 'Valid') return {ok: false, reason: bftCheck.reason};
 
+  const rosterKeyCheck = validateDistinctEd25519Roster(roster.witnessPublicKeys);
+  if (rosterKeyCheck.kind !== 'Valid') return {ok: false, reason: rosterKeyCheck.reason};
+
   const verified = new Set<string>();
   for (const sig of cosigs) {
     if (
@@ -334,14 +390,15 @@ function verifyHandoverQuorumSignatures(
     ) {
       return {ok: false, reason: 'handover-signature-payload-mismatch'};
     }
-    const pubPem = roster.witnessPublicKeys[sig.witnessId];
-    if (!pubPem) return {ok: false, reason: 'unregistered-handover-witness'};
+    if (!Object.prototype.hasOwnProperty.call(roster.witnessPublicKeys, sig.witnessId)) {
+      return {ok: false, reason: 'unregistered-handover-witness'};
+    }
+    const pubPem = roster.witnessPublicKeys[sig.witnessId]!;
     if (verified.has(sig.witnessId)) return {ok: false, reason: 'duplicate-handover-witness'};
 
     const msg = canonicalHandoverMessage(sig);
-    const sigBytes = Buffer.from(sig.signatureBase64, 'base64');
-    const valid = cryptoVerify(null, msg, createPublicKey(pubPem), sigBytes);
-    if (!valid) return {ok: false, reason: 'invalid-handover-ed25519-signature'};
+    const sigVerdict = verifyEd25519Base64Strict(pubPem, msg, sig.signatureBase64);
+    if (sigVerdict.kind !== 'Proven') return {ok: false, reason: 'invalid-handover-ed25519-signature'};
     verified.add(sig.witnessId);
   }
 
@@ -371,13 +428,28 @@ export function verifyJointHandoverCertificate(params: {
   if (cert.logId !== oldRoster.logId || cert.newRoster.logId !== oldRoster.logId) {
     return {kind: 'Refuted', reason: 'handover-log-id-mismatch'};
   }
-  if (cert.fromEpoch !== oldRoster.epoch || cert.toEpoch !== oldRoster.epoch + 1) {
+  if (
+    !Number.isSafeInteger(oldRoster.epoch) ||
+    oldRoster.epoch < 1 ||
+    cert.fromEpoch !== oldRoster.epoch ||
+    cert.toEpoch !== oldRoster.epoch + 1
+  ) {
     return {kind: 'Refuted', reason: 'non-monotonic-epoch-transition'};
+  }
+  if (!Number.isSafeInteger(cert.anchorTreeSize) || cert.anchorTreeSize < 0) {
+    return {kind: 'Refuted', reason: 'invalid-handover-anchor-size'};
+  }
+  if (!STRICT_SHA256_HEX_RE.test(cert.anchorRootHashHex)) {
+    return {kind: 'Refuted', reason: 'invalid-handover-anchor-root'};
   }
   if (cert.newRoster.epoch !== cert.toEpoch) {
     return {kind: 'Refuted', reason: 'new-roster-epoch-mismatch'};
   }
-  if (cert.oldRosterDigest !== oldRoster.rosterDigest) {
+  const recomputedOldDigest = computeRosterDigest(oldRoster);
+  if (
+    cert.oldRosterDigest !== recomputedOldDigest ||
+    oldRoster.rosterDigest !== recomputedOldDigest
+  ) {
     return {kind: 'Refuted', reason: 'old-roster-digest-mismatch'};
   }
   const recomputedNewDigest = computeRosterDigest(cert.newRoster);
@@ -386,6 +458,27 @@ export function verifyJointHandoverCertificate(params: {
     cert.newRoster.rosterDigest !== recomputedNewDigest
   ) {
     return {kind: 'Refuted', reason: 'new-roster-digest-mismatch'};
+  }
+  const expectedHandoverDigest = sha256Digest({
+    logId: cert.logId,
+    fromEpoch: cert.fromEpoch,
+    toEpoch: cert.toEpoch,
+    anchorTreeSize: cert.anchorTreeSize,
+    anchorRootHashHex: cert.anchorRootHashHex,
+    oldRosterDigest: cert.oldRosterDigest,
+    newRosterDigest: cert.newRosterDigest,
+    newRoster: cert.newRoster,
+    oldQuorumCosignatures: cert.oldQuorumCosignatures,
+    newQuorumCosignatures: cert.newQuorumCosignatures,
+  });
+  if (
+    !STRICT_LOWER_SHA256_HEX_RE.test(cert.handoverDigest) ||
+    !timingSafeEqual(
+      Buffer.from(cert.handoverDigest, 'hex'),
+      Buffer.from(expectedHandoverDigest, 'hex'),
+    )
+  ) {
+    return {kind: 'Refuted', reason: 'handover-digest-mismatch'};
   }
 
   const oldCheck = verifyHandoverQuorumSignatures(cert, oldRoster, cert.oldQuorumCosignatures);
@@ -399,7 +492,7 @@ export function verifyJointHandoverCertificate(params: {
 
   return {
     kind: 'HandoverVerified',
-    handoverDigest: cert.handoverDigest,
+    handoverDigest: expectedHandoverDigest,
     oldSigners: oldCheck.signers,
     newSigners: newCheck.signers,
   };
@@ -452,6 +545,14 @@ export function verifyWitnessSlashProof(
 ): {kind: 'Valid'} | {kind: 'Refuted'; reason: string} {
   const {cosigA, cosigB} = proof;
   if (
+    proof.witnessId.trim().length === 0 ||
+    proof.logId.trim().length === 0 ||
+    !Number.isSafeInteger(proof.epoch) ||
+    proof.epoch < 0 ||
+    !Number.isSafeInteger(proof.treeSize) ||
+    proof.treeSize < 0 ||
+    !STRICT_SHA256_HEX_RE.test(cosigA.rootHashHex) ||
+    !STRICT_SHA256_HEX_RE.test(cosigB.rootHashHex) ||
     cosigA.witnessId !== proof.witnessId ||
     cosigB.witnessId !== proof.witnessId ||
     cosigA.logId !== proof.logId ||
@@ -463,26 +564,40 @@ export function verifyWitnessSlashProof(
   ) {
     return {kind: 'Refuted', reason: 'slash-proof-metadata-mismatch'};
   }
-  if (cosigA.rootHashHex === cosigB.rootHashHex) {
+  if (cosigA.rootHashHex.toLowerCase() === cosigB.rootHashHex.toLowerCase()) {
     return {kind: 'Refuted', reason: 'identical-roots-not-equivocation'};
   }
   if (sha256Digest(proof.witnessPublicKeyPem) !== proof.witnessPublicKeyDigest) {
     return {kind: 'Refuted', reason: 'pubkey-digest-mismatch'};
   }
-  const pubKey = createPublicKey(proof.witnessPublicKeyPem);
-  const okA = cryptoVerify(
-    null,
+  const expectedSlashDigest = sha256Digest({
+    witnessId: proof.witnessId,
+    witnessPublicKeyDigest: proof.witnessPublicKeyDigest,
+    logId: proof.logId,
+    epoch: proof.epoch,
+    treeSize: proof.treeSize,
+    roots: [cosigA.rootHashHex, cosigB.rootHashHex].sort(),
+  });
+  if (
+    !STRICT_LOWER_SHA256_HEX_RE.test(proof.slashProofDigest) ||
+    !timingSafeEqual(
+      Buffer.from(proof.slashProofDigest, 'hex'),
+      Buffer.from(expectedSlashDigest, 'hex'),
+    )
+  ) {
+    return {kind: 'Refuted', reason: 'slash-proof-digest-mismatch'};
+  }
+  const okA = verifyEd25519Base64Strict(
+    proof.witnessPublicKeyPem,
     canonicalCheckpointCosignMessage(cosigA),
-    pubKey,
-    Buffer.from(cosigA.cosignatureBase64, 'base64'),
+    cosigA.cosignatureBase64,
   );
-  const okB = cryptoVerify(
-    null,
+  const okB = verifyEd25519Base64Strict(
+    proof.witnessPublicKeyPem,
     canonicalCheckpointCosignMessage(cosigB),
-    pubKey,
-    Buffer.from(cosigB.cosignatureBase64, 'base64'),
+    cosigB.cosignatureBase64,
   );
-  if (!okA || !okB) {
+  if (okA.kind !== 'Proven' || okB.kind !== 'Proven') {
     return {kind: 'Refuted', reason: 'invalid-slash-ed25519-signature'};
   }
   return {kind: 'Valid'};
@@ -534,13 +649,33 @@ export class ForwardSealedEpochVerifier {
   private lastFinalizedRootHex = '';
   private readonly slashedWitnessIds = new Set<string>();
   private readonly slashedPublicKeyDigests = new Set<string>();
+  private readonly slashedPublicKeyDers = new Set<string>();
+  private readonly coordinatorKeyDerHex: string;
 
   constructor(
     private readonly kv: ContentAddressedKvStore,
     private readonly coordinatorPublicKeyPem: string,
     genesisRoster: EpochRoster,
   ) {
+    const parsedCoord = parseEd25519PublicKey(coordinatorPublicKeyPem);
+    if (parsedCoord.kind !== 'Proven') {
+      throw new Error(`Invalid coordinator Ed25519 public key: ${parsedCoord.reason}`);
+    }
+    this.coordinatorKeyDerHex = parsedCoord.derHex;
+    const genesisCheck = validateDistinctEd25519Roster(
+      genesisRoster.witnessPublicKeys,
+      this.coordinatorKeyDerHex,
+    );
+    if (genesisCheck.kind !== 'Valid') {
+      throw new Error(`Invalid genesis witness roster: ${genesisCheck.reason}`);
+    }
     this.activeRoster = genesisRoster;
+  }
+
+  private isKeySlashed(pem: string): boolean {
+    if (this.slashedPublicKeyDigests.has(sha256Digest(pem))) return true;
+    const parsed = parseEd25519PublicKey(pem);
+    return parsed.kind === 'Proven' && this.slashedPublicKeyDers.has(parsed.derHex);
   }
 
   getPinnedEpoch(): number {
@@ -568,8 +703,14 @@ export class ForwardSealedEpochVerifier {
     const check = verifyWitnessSlashProof(proof);
     if (check.kind !== 'Valid') return check;
 
+    const parsedPub = parseEd25519PublicKey(proof.witnessPublicKeyPem);
+    if (parsedPub.kind !== 'Proven') {
+      return {kind: 'Refuted', reason: 'invalid-slash-ed25519-signature'};
+    }
+
     this.slashedWitnessIds.add(proof.witnessId);
     this.slashedPublicKeyDigests.add(proof.witnessPublicKeyDigest);
+    this.slashedPublicKeyDers.add(parsedPub.derHex);
 
     const slashTombstoneHash = this.kv.putBlob(
       'witness-equivocation-slash-tombstone',
@@ -603,11 +744,14 @@ export class ForwardSealedEpochVerifier {
       return {kind: 'Refuted', reason: 'future-epoch-without-handover-refused'};
     }
 
-    // Filter out any cosignatures from cryptographically slashed witnesses before quorum check:
+    // Filter out any cosignatures from cryptographically slashed witnesses before quorum check
+    // using canonical SPKI DER comparison so PEM whitespace variants cannot evade slashing (BUG-R68):
     const unslashedCosigs = params.checkpoint.cosignatures.filter(c => {
       if (this.slashedWitnessIds.has(c.witnessId)) return false;
-      const pem = this.activeRoster.witnessPublicKeys[c.witnessId];
-      if (pem && this.slashedPublicKeyDigests.has(sha256Digest(pem))) return false;
+      if (Object.prototype.hasOwnProperty.call(this.activeRoster.witnessPublicKeys, c.witnessId)) {
+        const pem = this.activeRoster.witnessPublicKeys[c.witnessId]!;
+        if (this.isKeySlashed(pem)) return false;
+      }
       return true;
     });
     if (unslashedCosigs.length < this.activeRoster.threshold) {
@@ -688,19 +832,40 @@ export class ForwardSealedEpochVerifier {
       return {kind: 'Refuted', reason: 'non-monotonic-epoch-transition'};
     }
 
-    // B10c Anti-Reentry Gate: forbid any slashed witness ID OR Sybil pubkey reuse in newRoster!
+    // B10c Anti-Reentry Gate: forbid any slashed witness ID OR canonical SPKI DER Sybil
+    // pubkey reuse OR Coordinator-Witness key collusion in newRoster (BUG-R68):
     for (const [wid, pem] of Object.entries(cert.newRoster.witnessPublicKeys)) {
       if (this.slashedWitnessIds.has(wid)) {
         return {kind: 'Refuted', reason: 'slashed-witness-reentry-refused'};
       }
-      if (this.slashedPublicKeyDigests.has(sha256Digest(pem))) {
+      if (this.isKeySlashed(pem)) {
         return {kind: 'Refuted', reason: 'slashed-pubkey-sybil-reentry-refused'};
       }
+    }
+    const newRosterKeyCheck = validateDistinctEd25519Roster(
+      cert.newRoster.witnessPublicKeys,
+      this.coordinatorKeyDerHex,
+    );
+    if (newRosterKeyCheck.kind !== 'Valid') {
+      return {kind: 'Refuted', reason: `new-quorum-failed:${newRosterKeyCheck.reason}`};
     }
 
     const verifyRes = verifyJointHandoverCertificate({cert, oldRoster: this.activeRoster});
     if (verifyRes.kind !== 'HandoverVerified') {
       return verifyRes;
+    }
+
+    // Also block slashed witnesses from supplying decisive votes in oldQuorumCosignatures (BUG-R68):
+    const unslashedOldSigners = verifyRes.oldSigners.filter(wid => {
+      if (this.slashedWitnessIds.has(wid)) return false;
+      if (Object.prototype.hasOwnProperty.call(this.activeRoster.witnessPublicKeys, wid)) {
+        const pem = this.activeRoster.witnessPublicKeys[wid]!;
+        if (this.isKeySlashed(pem)) return false;
+      }
+      return true;
+    });
+    if (unslashedOldSigners.length < this.activeRoster.threshold) {
+      return {kind: 'Refuted', reason: 'insufficient-unslashed-old-quorum'};
     }
 
     // Verify RFC 6962 history continuity from our last finalized checkpoint to the handover anchor:
