@@ -7,6 +7,7 @@
 ;;; and automatic rejection of non-Ed25519 (RSA/EC/Ed448) key injection at DER parse time.
 (import
   :std/crypto/digest
+  :std/crypto/random
   :std/crypto/pkey
   :std/encoding/base64
   :std/encoding/hex
@@ -29,6 +30,8 @@
   ed25519-verify-raw
   resolve-trusted-pem-path
   assert-safe-statement-output-path!
+  assert-fresh-non-symlink-dir-path!
+  write-json-file-atomic!
   trust-pair-trusted
   trust-pair-revoked
   trust-pair-key-roles
@@ -215,6 +218,50 @@
           (error "Refusing to write inside symlinked or non-directory parent"
                  parent))))))
 
+;; Fail-closed check for fresh output directories: uses POSIX lstat (`file-info path #f`)
+;; so BOTH existing paths AND dangling symlinks are rejected (defeating `file-exists?` stat bypass).
+(def (assert-fresh-non-symlink-dir-path! dir-path (label "fresh output directory required"))
+  (unless (and (string? dir-path) (> (string-length dir-path) 0))
+    (error "Invalid output directory path" dir-path))
+  (let ((ltype (with-catch (lambda (_) #f)
+                 (lambda () (file-info-type (file-info dir-path #f))))))
+    (when ltype
+      (error label dir-path ltype)))
+  (let* ((raw-parent (path-directory dir-path))
+         (parent (if (and (> (string-length raw-parent) 1)
+                          (char=? (string-ref raw-parent (- (string-length raw-parent) 1)) #\/))
+                   (substring raw-parent 0 (- (string-length raw-parent) 1))
+                   raw-parent)))
+    (when (and (> (string-length parent) 0)
+               (not (member parent '("/" "/tmp" "/var"))))
+      (let ((ptype (with-catch (lambda (_) #f)
+                     (lambda () (file-info-type (file-info parent #f))))))
+        (when (and ptype (not (eq? ptype 'directory)))
+          (error "Refusing to create directory inside symlinked or non-directory parent"
+                 parent))))))
+
+;; Atomic crash-safe JSON file writer: refuses symlinks/non-regular targets, writes to a unique
+;; sibling temporary file, and atomically renames into place.
+(def (write-json-file-atomic! out-path doc)
+  (assert-safe-statement-output-path! out-path)
+  (let ((parent-dir (path-directory out-path)))
+    (when (and (> (string-length parent-dir) 0) (not (file-exists? parent-dir)))
+      (create-directory* parent-dir)))
+  (let* ((nonce (hex-encode (random-bytes 8)))
+         (tmp-path (string-append out-path ".tmp-" nonce)))
+    (with-catch
+      (lambda (e)
+        (with-catch (lambda (_) #f) (lambda () (delete-file tmp-path)))
+        (raise e))
+      (lambda ()
+        (call-with-output-file
+          (list path: tmp-path create: 'maybe truncate: #t)
+          (lambda (port)
+            (write-json port doc)
+            (newline port)))
+        (rename-file tmp-path out-path)
+        out-path))))
+
 (def (trust-pair-trusted tp) (car tp))
 (def (trust-pair-revoked tp)
   (if (and (pair? (cdr tp)) (pair? (cddr tp)) (hash-table? (caddr tp)))
@@ -340,17 +387,11 @@
           (unless (member role prev)
             (hash-put! roles-ht kid (sort-by (cons role prev) string<?))))))
     role-bindings)
-  (def parent-dir (path-directory out-path))
-  (when (and (> (string-length parent-dir) 0) (not (file-exists? parent-dir)))
-    (create-directory* parent-dir))
   (def doc
     (hash ("schema" "de.attestation.ed25519-trust-store.v1")
           ("trustedKeys" keys-ht)
           ("revokedKeyIds" revoked-clean)))
   (when (> (hash-length roles-ht) 0)
     (hash-put! doc "keyRoles" roles-ht))
-  (call-with-output-file out-path
-    (lambda (port)
-      (write-json port doc)
-      (newline port)))
+  (write-json-file-atomic! out-path doc)
   (cons active revoked-clean))

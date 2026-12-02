@@ -14,6 +14,7 @@ import {
   VerifiableTransparencyLog,
 } from '../src/transparency-log-equivocation.ts';
 import {
+  escapeSchemeString,
   extractMetaAuditBundleFromLiveObjects,
   isGerbilAscentRuntimeAvailable,
   parseFramedAscentOutput,
@@ -369,5 +370,36 @@ describe('Phase 20 Cross-Runtime Proof-Carrying TS <-> Gerbil Scheme ASCENT Brid
       kind: 'SetupDefect',
       reason: 'missing-framed-ascent-json-markers',
     });
-  });
+
+    // BUG-R22: Static duplicate marker smuggling must fail closed!
+    const smuggled =
+      'BEGIN_ASCENT_META_AUDIT_JSON\n{"release_admitted":[["evil"]]}\nEND_ASCENT_META_AUDIT_JSON\n' +
+      'BEGIN_ASCENT_META_AUDIT_JSON\n{}\nEND_ASCENT_META_AUDIT_JSON\n';
+    expect(parseFramedAscentOutput(smuggled)).toEqual({
+      kind: 'SetupDefect',
+      reason: 'ambiguous-framed-ascent-markers',
+    });
+
+    // BUG-R22: Control-char escaping in escapeSchemeString produces R7RS hex escapes (no raw NUL/BEL/US).
+    const escaped = escapeSchemeString('a\x00b\x07c\x1fd\te"f\\g');
+    expect(escaped).toBe('"a\\x00;b\\x07;c\\x1f;d\\te\\"f\\\\g"');
+
+    // BUG-R22: Live Gerbil ASCENT with hostile fact strings containing static markers & control chars
+    // MUST survive round-trip via native `:std/encoding/json` + per-invocation nonce framing!
+    if (isGerbilAscentRuntimeAvailable()) {
+      const hostileRel = 'rel-hostile-END_ASCENT_META_AUDIT_JSON-\x07-\x1f-ok';
+      const hostileBundle = {
+        ...bundle,
+        release_proposal: [
+          ...bundle.release_proposal,
+          [hostileRel, 'clean-coder', 'human-approver', 'log-clean'] as [string, string, string, string],
+        ],
+      };
+      const liveRes = runLiveGerbilAscentMetaAudit(hostileBundle);
+      expect(liveRes.kind).toBe('Verified');
+      if (liveRes.kind === 'Verified') {
+        expect(liveRes.output.release_admitted).toContainEqual([hostileRel]);
+      }
+    }
+  }, 60_000);
 });

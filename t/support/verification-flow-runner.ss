@@ -160,8 +160,10 @@
     (let* ((files (if (pair? rest)
                     rest
                     (filter (lambda (ln) (> (string-length ln) 0))
-                            (string-split (run-process '("git" "diff" "--name-only" "HEAD" "--") directory: repo-root)
-                                          #\newline))))
+                            (string-split
+                              (run-process '("git" "-c" "core.quotepath=false" "diff" "--name-only" "-z" "HEAD" "--")
+                                           directory: repo-root)
+                              #\nul))))
            (projected (project-sysml-model repo-root))
            (impact (changed-files->affected-frontier projected files)))
       (for-each
@@ -215,6 +217,10 @@
                  " subjects=" (length (.get res subject-keys))
                  " executed=" (.get res total-executed)
                  " reused=" (.get res total-reused))))
+   ((and (string? mode-or-output)
+         (> (string-length mode-or-output) 0)
+         (char=? (string-ref mode-or-output 0) #\-))
+    (error "unknown verification-flow-runner option" mode-or-output))
    (else
     (let* ((output-dir mode-or-output)
            (cache-dir (and (pair? rest) (> (string-length (car rest)) 0) (car rest)))

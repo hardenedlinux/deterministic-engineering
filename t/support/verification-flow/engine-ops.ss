@@ -9,6 +9,7 @@
   :std/encoding/json
   :std/misc/ports
   :std/misc/process
+  (only-in :std/string/misc string-trim)
   :clan/poo/object
   (only-in :std/source this-source-file)
   (only-in :clan/poo/type validate)
@@ -33,7 +34,9 @@
   make-lease-fencing-verification-subject
   exec-bash-captured
   assert-safe-rel-path!
+  assert-contained-repo-path!
   assert-safe-token!
+  verify-lean-axioms-output
   dispatch-verification-operation)
 
 (def runner-repo-root
@@ -120,10 +123,89 @@
     (error (string-append "Refusing unsafe or non-contained relative path for " label) rel))
   rel)
 
+;; POSIX lstat segment-by-segment symlink containment inside `repo-root`.
+;; Ensures every intermediate component is a real directory and the leaf matches `expected-type`
+;; ('regular or 'directory), blocking symlink escapes out of `repo-root`.
+(def (assert-contained-repo-path! repo-root label rel expected-type)
+  (assert-safe-rel-path! label rel)
+  (let loop ((segs (string-split rel #\/)) (acc repo-root))
+    (if (null? segs)
+      (error (string-append "Empty relative path for " label) rel)
+      (let* ((seg (car segs))
+             (rest (cdr segs))
+             (cur (path-expand seg acc))
+             (ftype (with-catch (lambda (_) #f)
+                      (lambda () (file-info-type (file-info cur #f))))))
+        (if (null? rest)
+          (if (eq? ftype expected-type)
+            cur
+            (error (string-append "Refusing missing, symlinked, or wrong-type repo path for " label)
+                   rel ftype expected-type))
+          (if (eq? ftype 'directory)
+            (loop rest cur)
+            (error (string-append "Refusing symlinked or non-directory intermediate path for " label)
+                   rel cur ftype)))))))
+
 (def (assert-safe-token! label tok)
   (unless (safe-identifier-token? tok)
     (error (string-append "Refusing unsafe identifier/module token for " label) tok))
   tok)
+
+;; Standard Lean 4 trusted axioms ONLY (BUG-R23):
+;; Rejects `sorryAx`, custom axioms (`axiom evil : False`), `Lean.ofReduceBool`,
+;; `Lean.trustCompiler`, malformed brackets, AND truncated/missing `#print axioms` output.
+(def +lean-allowed-standard-axioms+
+  '("propext" "Classical.choice" "Quot.sound"))
+
+(def (verify-lean-axioms-output out theorems)
+  (and (string? out)
+       (list? theorems)
+       (pair? theorems)
+       (let ((verified-thms (make-hash-table))
+             (bad? #f))
+         (for-each
+           (lambda (raw-line)
+             (let ((line (string-trim raw-line)))
+               (cond
+                ((string-contains line " depends on axioms: [")
+                 => (lambda (idx)
+                      (let* ((prefix-len 21) ;; (string-length " depends on axioms: [")
+                             (open-pos (+ idx prefix-len))
+                             (len (string-length line))
+                             (name-raw (substring line 0 idx))
+                             (name (if (and (>= (string-length name-raw) 2)
+                                            (char=? (string-ref name-raw 0) #\')
+                                            (char=? (string-ref name-raw (- (string-length name-raw) 1)) #\'))
+                                     (substring name-raw 1 (- (string-length name-raw) 1))
+                                     #f)))
+                        (if (or (not name)
+                                (<= len open-pos)
+                                (not (char=? (string-ref line (- len 1)) #\])))
+                          (set! bad? #t)
+                          (let* ((inner (substring line open-pos (- len 1)))
+                                 (axioms (filter (lambda (a) (> (string-length a) 0))
+                                                 (map string-trim (string-split inner #\,)))))
+                            (if (or (null? axioms)
+                                    (not (andmap (lambda (ax) (member ax +lean-allowed-standard-axioms+))
+                                                 axioms)))
+                              (set! bad? #t)
+                              (hash-put! verified-thms name #t)))))))
+                ((string-contains line " does not depend on any axioms")
+                 => (lambda (idx)
+                      (let* ((name-raw (substring line 0 idx))
+                             (name (if (and (>= (string-length name-raw) 2)
+                                            (char=? (string-ref name-raw 0) #\')
+                                            (char=? (string-ref name-raw (- (string-length name-raw) 1)) #\'))
+                                     (substring name-raw 1 (- (string-length name-raw) 1))
+                                     #f)))
+                        (if name
+                          (hash-put! verified-thms name #t)
+                          (set! bad? #t)))))
+                ((string-contains line "sorryAx")
+                 (set! bad? #t)))))
+           (string-split out #\newline))
+         (and (not bad?)
+              (andmap (lambda (thm) (hash-key? verified-thms thm)) theorems)))))
 
 (def (subject-itf-artifact-dir repo-root subdir)
   (assert-safe-rel-path! "itf-subdir" subdir)
@@ -131,6 +213,7 @@
 
 (def (run-quint-op repo-root step-name payload)
   (def qfile (assert-safe-rel-path! "quint-file" (alist-ref payload 'quint-file "")))
+  (assert-contained-repo-path! repo-root "quint-file" qfile 'regular)
   (def qmain (assert-safe-token! "quint-main" (alist-ref payload 'quint-main "concurrency_process_tree_reclamation")))
   (def itf-subdir (assert-safe-rel-path! "itf-subdir" (alist-ref payload 'itf-subdir "process-tree-reclamation")))
   (def verify? (alist-ref payload 'verify? #t))
@@ -203,7 +286,7 @@
 
 (def (run-lean-op repo-root step-name payload)
   (def lake-rel (assert-safe-rel-path! "lake-root" (alist-ref payload 'lake-root "packages/lean-models")))
-  (def lake-root (path-expand lake-rel repo-root))
+  (def lake-root (assert-contained-repo-path! repo-root "lake-root" lake-rel 'directory))
   (def lean-mod (alist-ref payload 'lean-module ""))
   (when (and (string? lean-mod) (> (string-length lean-mod) 0))
     (assert-safe-token! "lean-module" lean-mod))
@@ -228,22 +311,22 @@
       axiom-lines
       "LEAN_EOF\n"))
   (let-values (((code out) (exec-bash-captured lake-root script)))
-    (def has-sorry? (and (string-contains out "sorryAx") #t))
-    (def ok? (and (= code 0) (not has-sorry?)))
+    (def axioms-ok? (verify-lean-axioms-output out theorems))
+    (def ok? (and (= code 0) axioms-ok?))
     (validate VerificationRawReceiptType
       (.o step: step-name
           exit-code: (if ok? 0 (if (= code 0) 1 code))
           artifacts: (list (cons 'lake-root lake-root)
                            (cons 'theorem-count (length theorems)))
           summary: (if ok?
-                     (string-append "Lean 4 / LeanPoo lake build + zero sorryAx verified ("
+                     (string-append "Lean 4 / LeanPoo lake build + strict standard-axioms verified ("
                                     (number->string (length theorems)) " theorems)")
-                     (string-append "Lean 4 / LeanPoo check failed: "
+                     (string-append "Lean 4 / LeanPoo check failed (build error, non-standard axiom, or missing theorem): "
                                     (last-nonempty-line out "lake error")))))))
 
 (def (run-source-contract-op repo-root step-name payload)
   (def subj-rel (assert-safe-rel-path! "subject-dir" (alist-ref payload 'subject-dir "")))
-  (def subj-dir (path-expand subj-rel repo-root))
+  (def subj-dir (assert-contained-repo-path! repo-root "subject-dir" subj-rel 'directory))
   (def tool (alist-ref payload 'tool 'clippy))
   (if (eq? tool 'cbmc)
     (let* ((files (map (lambda (f) (assert-safe-rel-path! "cbmc-file" f))
@@ -303,7 +386,7 @@
 
 (def (run-contained-oracle-op repo-root step-name payload)
   (def crate-rel (assert-safe-rel-path! "crate-dir" (alist-ref payload 'crate-dir "")))
-  (def crate-dir (path-expand crate-rel repo-root))
+  (def crate-dir (assert-contained-repo-path! repo-root "crate-dir" crate-rel 'directory))
   (def itf-subdir (assert-safe-rel-path! "itf-subdir" (alist-ref payload 'itf-subdir "process-tree-reclamation")))
   (def itf-dir (subject-itf-artifact-dir repo-root itf-subdir))
   (def mode (alist-ref payload 'oracle-mode 'cargo-test-itf))

@@ -140,11 +140,17 @@
 ;; ── Keypair, Trust Store & Attested Cache Store (IR06) ──
 
 (def (ensure-cache-signing-keypair! key-dir)
-  (unless (file-exists? key-dir)
-    (create-directory* key-dir))
+  (let ((dtype (with-catch (lambda (_) #f)
+                 (lambda () (file-info-type (file-info key-dir #f))))))
+    (cond
+     ((not dtype) (create-directory* key-dir))
+     ((not (eq? dtype 'directory))
+      (error "Refusing symlinked or non-directory signing key directory" key-dir dtype))))
   (def priv (path-expand "attestation-ed25519.pem" key-dir))
   (def pub (path-expand "attestation-ed25519.pub.pem" key-dir))
-  (unless (and (file-exists? priv) (file-exists? pub))
+  (assert-safe-statement-output-path! priv)
+  (assert-safe-statement-output-path! pub)
+  (unless (and (regular-non-symlink-file? priv) (regular-non-symlink-file? pub))
     (generate-ed25519-pem-pair! priv pub))
   (def key-id (substring (sha256-of-file pub) 0 16))
   (.o bind-these: #f
@@ -308,9 +314,6 @@
                   (hash-put! entry "signature" sig)))
               (hash-put! entries st entry))))))
     evidence-records)
-  (def parent-dir (path-directory cache-file))
-  (unless (file-exists? parent-dir)
-    (create-directory* parent-dir))
   (def doc
     (hash ("schema" "deterministic-engineering.verification-cache.v2")
           ("entries" entries)))
@@ -319,16 +322,17 @@
       (hash ("algorithm" "Ed25519")
             ("keyId" (.get keypair key-id))
             ("publicKeyPath" (.get keypair public-key)))))
-  (call-with-output-file cache-file
-    (lambda (port)
-      (write-json port doc)
-      (newline port))))
+  (write-json-file-atomic! cache-file doc))
 
 (def (verify-verification-report-attestation report-path (override-pub-key #f))
   (and (regular-non-symlink-file? report-path)
        (let* ((doc (call-with-input-file report-path (cut read-json <> object-as-hash: #t)))
               (att (and (hash-table? doc) (hash-get doc "attestation"))))
-         (and (hash-table? att)
+         (and (hash-table? doc)
+              (member (hash-get doc "schema")
+                      '("deterministic-engineering.multi-method-verification-report.v2"
+                        "deterministic-engineering.multi-method-report.v2"))
+              (hash-table? att)
               (equal? (hash-get att "algorithm") "Ed25519")
               (let* ((pub (or override-pub-key (hash-get att "publicKeyPath")))
                      (sig (hash-get att "signature"))
@@ -374,27 +378,23 @@
               (pair? (hash-get doc "verificationAdmitted"))))))
 
 (def (write-ed25519-trust-store-json trust-store out-path inline-pem?: (inline-pem? #f))
-  (def parent-dir (path-directory out-path))
-  (unless (file-exists? parent-dir)
-    (create-directory* parent-dir))
   (def keys-ht (make-hash-table))
   (for-each
     (lambda (pair)
       (def val (cdr pair))
       (hash-put! keys-ht (car pair)
-        (if (and inline-pem? (string? val) (not (inline-pem-string? val)) (file-exists? val))
-          (call-with-input-file val read-all-as-string)
+        (if (and inline-pem? (string? val) (not (inline-pem-string? val)))
+          (begin
+            (unless (regular-non-symlink-file? val)
+              (error "Refusing to inline symlinked or non-regular public key PEM" val))
+            (call-with-input-file val read-all-as-string))
           val)))
     (.get trust-store trusted-keys))
   (def doc
     (hash ("schema" "de.attestation.ed25519-trust-store.v1")
           ("trustedKeys" keys-ht)
           ("revokedKeyIds" (.get trust-store revoked-key-ids))))
-  (call-with-output-file out-path
-    (lambda (port)
-      (write-json port doc)
-      (newline port)))
-  out-path)
+  (write-json-file-atomic! out-path doc))
 
 (def (load-ed25519-trust-store-json trust-store-path)
   (def tp (load-trust-store-json-lite trust-store-path))
@@ -418,13 +418,19 @@
               (subjects (and (hash-table? doc) (hash-get doc "subjects")))
               (kid (and (hash-table? att) (hash-get att "keyId")))
               (fleet-pub (trust-store-key-admitted? trust-store kid)))
-         (and fleet-pub
+         (and (hash-table? doc)
+              (equal? (hash-get doc "schema")
+                      "deterministic-engineering.multi-method-fleet-report.v1")
+              (eq? (hash-get doc "allAdmitted") #t)
+              fleet-pub
               (list? subjects)
               (pair? subjects)
               (equal? (hash-get att "algorithm") "Ed25519")
               (let* ((expected-sha (hash-get att "payloadSha256"))
                      (sig (hash-get att "signature"))
                      (fleet-dir (path-directory fleet-report-path))
+                     (seen-keys (make-hash-table))
+                     (seen-rels (make-hash-table))
                      (entries
                        (map (lambda (s)
                               (list (or (hash-get s "subjectKey") "")
@@ -443,15 +449,29 @@
                      (ed25519-verify-string fleet-pub canonical sig)
                      (andmap
                        (lambda (s)
-                         (let* ((rel-path (hash-get s "reportRelativePath"))
-                                (child-path (resolve-contained-child-report-path fleet-dir rel-path))
-                                (expected-child-sha (hash-get s "reportPayloadSha256")))
-                           (and child-path
+                         (let* ((skey (and (hash-table? s) (hash-get s "subjectKey")))
+                                (sid (and (hash-table? s) (hash-get s "subjectId")))
+                                (rel-path (and (hash-table? s) (hash-get s "reportRelativePath")))
+                                (child-path (and (string? rel-path)
+                                                 (resolve-contained-child-report-path fleet-dir rel-path)))
+                                (expected-child-sha (and (hash-table? s) (hash-get s "reportPayloadSha256"))))
+                           (and (string? skey) (> (string-length skey) 0)
+                                (string? sid) (> (string-length sid) 0)
+                                (not (hash-key? seen-keys skey))
+                                (not (hash-key? seen-rels rel-path))
+                                (begin
+                                  (hash-put! seen-keys skey #t)
+                                  (hash-put! seen-rels rel-path #t)
+                                  #t)
+                                (eq? (hash-get s "replayValid") #t)
+                                (eq? (hash-get s "admitted") #t)
+                                child-path
                                 (verify-report-with-trust-store child-path trust-store)
                                 (let* ((cdoc (call-with-input-file child-path
                                                (cut read-json <> object-as-hash: #t)))
                                        (catt (and (hash-table? cdoc) (hash-get cdoc "attestation"))))
                                   (and (hash-table? catt)
+                                       (equal? (hash-get cdoc "subject") sid)
                                        (equal? (hash-get catt "payloadSha256") expected-child-sha))))))
                        subjects)))))))
 

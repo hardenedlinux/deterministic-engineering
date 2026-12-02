@@ -31,6 +31,9 @@
   :deterministic-engineering/library/verification-flow/rules
   :deterministic-engineering/library/verification-flow/sysml-compiler
   :deterministic-engineering/library/verification-flow/methods
+  (only-in "../offline-verifier/crypto.ss"
+           assert-fresh-non-symlink-dir-path!
+           write-json-file-atomic!)
   "engine-ops.ss"
   "cache-and-attestation.ss")
 (export
@@ -270,8 +273,7 @@
         (def report-path
           (if output-dir
             (let ((resolved-out (path-expand output-dir repo-root)))
-              (when (file-exists? resolved-out)
-                (error "fresh verification output directory required" resolved-out))
+              (assert-fresh-non-symlink-dir-path! resolved-out "fresh verification output directory required")
               (create-directory resolved-out)
               (let* ((rpath (path-expand "report.json" resolved-out))
                      (admitted-rows (wire-rows ((.ref er-result 'rows-of) 'verification_admitted)))
@@ -328,10 +330,7 @@
                           ("publicKeyPath" (.get keypair public-key))
                           ("payloadSha256" (sha256-of-string canonical-rep))
                           ("signature" (ed25519-sign-string (.get keypair private-key) canonical-rep)))))
-                (call-with-output-file rpath
-                  (lambda (port)
-                    (write-json port report-doc)
-                    (newline port)))
+                (write-json-file-atomic! rpath report-doc)
                 rpath))
             #f))
 
@@ -367,8 +366,7 @@
         (map (lambda (sp) (string->symbol (.get sp subject-key)))
              (.get projected subject-specs))))
   (def resolved-out (path-expand output-dir repo-root))
-  (when (file-exists? resolved-out)
-    (error "fresh fleet output directory required" resolved-out))
+  (assert-fresh-non-symlink-dir-path! resolved-out "fresh fleet output directory required")
   (create-directory* resolved-out)
   (def resolved-cache-dir (and cache-dir (path-expand cache-dir repo-root)))
   (def keypair
@@ -448,22 +446,16 @@
                  ("payloadSha256" fleet-sha)
                  ("signature" fleet-sig)))))
   (def fleet-report-path (path-expand "fleet-report.json" resolved-out))
-  (call-with-output-file fleet-report-path
-    (lambda (port)
-      (write-json port fleet-doc)
-      (newline port)))
+  (write-json-file-atomic! fleet-report-path fleet-doc)
   (def fleet-bundle-path #f)
   (def trust-bundle-path #f)
   (def dsse-statement-path #f)
   (when (and emit-bundles? all-admitted?)
     (set! fleet-bundle-path (path-expand "fleet-evidence-bundle.v1.json" resolved-out))
-    (call-with-output-file fleet-bundle-path
-      (lambda (port)
-        (write-json port
-          (hash ("schema" "de.attestation.fleet-evidence-bundle.v1")
-                ("fleetReport" fleet-doc)
-                ("childReports" child-docs-ht)))
-        (newline port)))
+    (write-json-file-atomic! fleet-bundle-path
+      (hash ("schema" "de.attestation.fleet-evidence-bundle.v1")
+            ("fleetReport" fleet-doc)
+            ("childReports" child-docs-ht)))
     (set! trust-bundle-path (path-expand "trust-bundle.v1.json" resolved-out))
     (let ((effective-ts (or trust-store
                             (make-ed25519-trust-store (list (.get keypair public-key))))))
@@ -510,10 +502,7 @@
                    ("signatures"
                     (list (hash ("keyid" (.get keypair key-id))
                                 ("sig" dsse-sig)))))))
-      (call-with-output-file dsse-statement-path
-        (lambda (port)
-          (write-json port dsse-env)
-          (newline port)))))
+      (write-json-file-atomic! dsse-statement-path dsse-env)))
   (.o bind-these: #f
       fleet-report-path: fleet-report-path
       fleet-bundle-path: fleet-bundle-path
@@ -540,8 +529,7 @@
   (def affected-keys (map (lambda (s) (.get s subject-key)) affected-specs))
   (def resolved-out (and output-dir (path-expand output-dir repo-root)))
   (when resolved-out
-    (when (file-exists? resolved-out)
-      (error "fresh impact output directory required" resolved-out))
+    (assert-fresh-non-symlink-dir-path! resolved-out "fresh impact output directory required")
     (create-directory* resolved-out))
   (def total-executed 0)
   (def total-reused 0)

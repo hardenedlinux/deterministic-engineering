@@ -1,0 +1,220 @@
+;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+;; SPDX-License-Identifier: LGPL-2.1-or-later
+
+;;; Red-Team Security Hardening Suite for Verification Runner & Engine Ops (BUG-R23 / R24 / R25 / R26).
+;;; Verifies fail-closed controls across:
+;;;  - BUG-R23: Lean 4 `#print axioms` strict allowlist (blocks custom `axiom evil : False`,
+;;;             `sorryAx`, `Lean.ofReduceBool`, malformed brackets, truncated/missing theorems)
+;;;             and POSIX `lstat` symlink containment on repo engine paths
+;;;  - BUG-R24: Dangling-symlink rejection on fresh output directories (`lstat` vs `file-exists?`),
+;;;             symlinked keypair refusal in `ensure-cache-signing-keypair!`, and atomic JSON writes
+;;;  - BUG-R25: Fail-closed refusal of unknown leading-`-` CLI flags in `verification-flow-runner.ss`
+;;;  - BUG-R26: Strict fleet report schema, `allAdmitted`, duplicate `subjectKey`, and child
+;;;             `subjectId` binding checks in `verify-fleet-report-with-trust-store`
+(import :std/test
+        :tao3k/yuanxu/testing
+        :std/encoding/json
+        :std/io/tempfile
+        :std/misc/ports
+        :std/misc/process
+        :clan/poo/object
+        :deterministic-engineering/library/verification-flow/attestation
+        "../../../support/repo-paths.ss"
+        "../../../support/offline-verifier/crypto.ss"
+        "../../../support/offline-verifier/test-helpers.ss"
+        "../../../support/verification-flow/engine-ops.ss"
+        "../../../support/verification-flow/cache-and-attestation.ss")
+(export verification-flow-runner-hardening-redteam-test)
+
+(def repo-root (resolve-repo-root))
+
+(def (make-signed-fleet-fixture fleet-path key-triple subjects-list
+                                 schema: (schema "deterministic-engineering.multi-method-fleet-report.v1")
+                                 all-admitted?: (all-admitted? #t))
+  (def fleet-id "fleet-r26")
+  (def sysml-sha "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+  (def entries
+    (map (lambda (s)
+           (list (hash-get s "subjectKey")
+                 (hash-get s "subjectId")
+                 (hash-get s "reportPayloadSha256")
+                 (eq? (hash-get s "replayValid") #t)
+                 (eq? (hash-get s "admitted") #t)))
+         subjects-list))
+  (def canonical (canonical-fleet-signing-payload fleet-id sysml-sha entries))
+  (def fsha (sha256-str canonical))
+  (def fsig (ed25519-sign-raw (cadr key-triple) canonical))
+  (def doc
+    (hash ("schema" schema)
+          ("fleetId" fleet-id)
+          ("sysmlSource" "sysml")
+          ("sysmlSha256" sysml-sha)
+          ("allAdmitted" all-admitted?)
+          ("subjects" subjects-list)
+          ("attestation"
+           (hash ("algorithm" "Ed25519")
+                 ("keyId" (car key-triple))
+                 ("publicKeyPath" (caddr key-triple))
+                 ("payloadSha256" fsha)
+                 ("signature" fsig)))))
+  (write-json-file-atomic! fleet-path doc)
+  fleet-path)
+
+(def verification-flow-runner-hardening-redteam-test
+  (test-suite "Verification-flow runner Red-Team hardening controls (BUG-R23 / R24 / R25 / R26)"
+    (yuanxu-test-case "BUG-R23: verify-lean-axioms-output enforces strict standard axioms & rejects custom axioms/truncation"
+      (def thms '("Pkg.thm_a" "Pkg.thm_b"))
+      (def clean-out
+        (string-append
+          "'Pkg.thm_a' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
+          "'Pkg.thm_b' does not depend on any axioms\n"))
+      (check-equal? (verify-lean-axioms-output clean-out thms) #t)
+
+      ;; Custom unsound axiom (`axiom evil : False`) MUST be refused even with zero `sorryAx`!
+      (def custom-ax-out
+        (string-append
+          "'Pkg.thm_a' depends on axioms: [propext, evil]\n"
+          "'Pkg.thm_b' does not depend on any axioms\n"))
+      (check-equal? (verify-lean-axioms-output custom-ax-out thms) #f)
+
+      ;; `Lean.ofReduceBool` / `Lean.trustCompiler` MUST be refused!
+      (def reduce-bool-out
+        (string-append
+          "'Pkg.thm_a' depends on axioms: [propext, Lean.ofReduceBool]\n"
+          "'Pkg.thm_b' does not depend on any axioms\n"))
+      (check-equal? (verify-lean-axioms-output reduce-bool-out thms) #f)
+
+      ;; `sorryAx` MUST be refused!
+      (def sorry-out
+        (string-append
+          "'Pkg.thm_a' depends on axioms: [propext, sorryAx]\n"
+          "'Pkg.thm_b' does not depend on any axioms\n"))
+      (check-equal? (verify-lean-axioms-output sorry-out thms) #f)
+
+      ;; Truncated output missing `Pkg.thm_b` MUST be refused!
+      (def truncated-out "'Pkg.thm_a' depends on axioms: [propext]\n")
+      (check-equal? (verify-lean-axioms-output truncated-out thms) #f)
+
+      ;; Empty theorem list MUST be refused (no vacuous Lean pass)!
+      (check-equal? (verify-lean-axioms-output clean-out '()) #f)
+
+      ;; POSIX lstat repo containment: symlink inside workdir pointing outside MUST be refused!
+      (call-with-temporary-directory "de-r23-work-"
+        (lambda (work)
+          (call-with-temporary-directory "de-r23-out-"
+            (lambda (outside)
+              (def outside-file (path-expand "secret.qnt" outside))
+              (call-with-output-file outside-file (lambda (p) (display "module x {}" p)))
+              (def link-file (path-expand "escape.qnt" work))
+              (def link-dir (path-expand "escape-dir" work))
+              (run-process (list "ln" "-s" outside-file link-file))
+              (run-process (list "ln" "-s" outside link-dir))
+              (def real-file (path-expand "real.qnt" work))
+              (call-with-output-file real-file (lambda (p) (display "module r {}" p)))
+              (check-equal? (string? (assert-contained-repo-path! work "quint-file" "real.qnt" 'regular)) #t)
+              (check-equal? (throws? (lambda () (assert-contained-repo-path! work "quint-file" "escape.qnt" 'regular))) #t)
+              (check-equal? (throws? (lambda () (assert-contained-repo-path! work "lake-root" "escape-dir" 'directory))) #t)
+              (check-equal? (throws? (lambda () (assert-contained-repo-path! work "quint-file" "escape-dir/secret.qnt" 'regular))) #t))))))
+
+    (yuanxu-test-case "BUG-R24: dangling symlink output dirs, symlinked keypairs, and symlinked atomic JSON writes fail closed"
+      (call-with-temporary-directory "de-r24-"
+        (lambda (work)
+          (def dangling-out (path-expand "dangling-out" work))
+          (run-process (list "ln" "-s" (path-expand "nonexistent-target" work) dangling-out))
+          ;; Confirm standard `file-exists?` is fooled by dangling symlink, while our lstat guard refuses it!
+          (check-equal? (file-exists? dangling-out) #f)
+          (check-equal? (throws? (lambda () (assert-fresh-non-symlink-dir-path! dangling-out))) #t)
+
+          ;; Symlinked private key inside key-dir MUST be rejected by `ensure-cache-signing-keypair!`
+          (def bad-key-dir (path-expand "bad-keys" work))
+          (create-directory bad-key-dir)
+          (run-process (list "ln" "-s" "/tmp/attacker-priv.pem" (path-expand "attestation-ed25519.pem" bad-key-dir)))
+          (check-equal? (throws? (lambda () (ensure-cache-signing-keypair! bad-key-dir))) #t)
+
+          ;; Atomic JSON writer refuses symlink targets and leaves zero `.tmp-*` files on normal write
+          (def good-dir (path-expand "atomic-ok" work))
+          (def good-json (path-expand "out.json" good-dir))
+          (write-json-file-atomic! good-json (hash ("ok" #t)))
+          (check-equal? (regular-non-symlink-file? good-json) #t)
+          (check-equal? (directory-files good-dir) '("out.json"))
+          (def sym-json (path-expand "sym-out.json" good-dir))
+          (run-process (list "ln" "-s" (path-expand "victim.json" work) sym-json))
+          (check-equal? (throws? (lambda () (write-json-file-atomic! sym-json (hash ("pwn" #t))))) #t))))
+
+    (yuanxu-test-case "BUG-R25: verification-flow-runner.ss refuses unknown leading-dash CLI flags fail-closed"
+      (call-with-temporary-directory "de-r25-"
+        (lambda (work)
+          (def script-path (path-expand "t/support/verification-flow-runner.ss" repo-root))
+          (def bogus-flag "--definitely-unknown-flag-r25")
+          (def proc
+            (open-process
+              (list path: "gxi"
+                    arguments: (list "-:max-heap=2G,debug=q" script-path bogus-flag)
+                    directory: work
+                    environment: (list (string-append "GERBIL_PATH=" (path-expand ".gerbil" repo-root))
+                                       (string-append "GERBIL_LOADPATH=" (path-expand ".gerbil/lib" repo-root))
+                                       (string-append "PATH=" (getenv "PATH" "/usr/bin:/bin")))
+                    stdin-redirection: #f
+                    stdout-redirection: #t
+                    stderr-redirection: #t)))
+          (def out (read-all-as-string proc))
+          (def raw-st (process-status proc))
+          (close-port proc)
+          (check-equal? (not (= raw-st 0)) #t)
+          (check-equal? (and (string-contains out "unknown verification-flow-runner option") #t) #t)
+          (check-equal? (file-exists? (path-expand bogus-flag work)) #f))))
+
+    (yuanxu-test-case "BUG-R26: verify-fleet-report-with-trust-store refuses allAdmitted=false, wrong schema, duplicate subjectKey, and mismatched child subjectId"
+      (call-with-temporary-directory "de-r26-"
+        (lambda (work)
+          (def keys-dir (path-expand "keys" work))
+          (create-directory keys-dir)
+          (def k1 (gen-ed25519-pair-native keys-dir "k1"))
+          (def ts (make-ed25519-trust-store (list (caddr k1))))
+
+          (def fleet-dir (path-expand "fleet" work))
+          (create-directory* (path-expand "sub-a" fleet-dir))
+          (def child-a (path-expand "sub-a/report.json" fleet-dir))
+          (def child-a-sha (build-signed-report-fixture child-a k1 request-id: "req-a"))
+          (def valid-sub
+            (hash ("subjectKey" "sub-a")
+                  ("subjectId" "subject.demo")
+                  ("reportRelativePath" "sub-a/report.json")
+                  ("reportPayloadSha256" child-a-sha)
+                  ("replayValid" #t)
+                  ("admitted" #t)))
+
+          ;; Control 1: Clean fleet passes
+          (def fleet-ok (make-signed-fleet-fixture (path-expand "fleet-ok.json" fleet-dir) k1 (list valid-sub)))
+          (check-equal? (verify-fleet-report-with-trust-store fleet-ok ts) #t)
+
+          ;; Control 2: Validly signed fleet with `allAdmitted: false` MUST fail!
+          (def fleet-not-admitted
+            (make-signed-fleet-fixture (path-expand "fleet-not-admitted.json" fleet-dir)
+                                       k1 (list valid-sub) all-admitted?: #f))
+          (check-equal? (verify-fleet-report-with-trust-store fleet-not-admitted ts) #f)
+
+          ;; Control 3: Validly signed fleet with wrong schema MUST fail!
+          (def fleet-bad-schema
+            (make-signed-fleet-fixture (path-expand "fleet-bad-schema.json" fleet-dir)
+                                       k1 (list valid-sub) schema: "evil.schema.v999"))
+          (check-equal? (verify-fleet-report-with-trust-store fleet-bad-schema ts) #f)
+
+          ;; Control 4: Duplicate subjectKey padding MUST fail!
+          (def fleet-dup
+            (make-signed-fleet-fixture (path-expand "fleet-dup.json" fleet-dir)
+                                       k1 (list valid-sub valid-sub)))
+          (check-equal? (verify-fleet-report-with-trust-store fleet-dup ts) #f)
+
+          ;; Control 5: Subject entry claiming wrong `subjectId` vs child report's signed `"subject"` MUST fail!
+          (def mismatched-sub
+            (hash ("subjectKey" "sub-a")
+                  ("subjectId" "spoofed-subject-id")
+                  ("reportRelativePath" "sub-a/report.json")
+                  ("reportPayloadSha256" child-a-sha)
+                  ("replayValid" #t)
+                  ("admitted" #t)))
+          (def fleet-mismatch
+            (make-signed-fleet-fixture (path-expand "fleet-mismatch.json" fleet-dir)
+                                       k1 (list mismatched-sub)))
+          (check-equal? (verify-fleet-report-with-trust-store fleet-mismatch ts) #f))))))

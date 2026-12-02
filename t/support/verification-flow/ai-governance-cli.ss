@@ -10,6 +10,9 @@
   (only-in :std/string/misc string-any)
   :clan/poo/object
   :deterministic-engineering/library/verification-flow/rules
+  (only-in "../offline-verifier/crypto.ss"
+           assert-fresh-non-symlink-dir-path!
+           write-json-file-atomic!)
   "engine-ops.ss"
   "pipeline.ss")
 (export
@@ -200,9 +203,9 @@
              (let ((safe-ref (assert-safe-git-ref! (.get opts base-ref))))
                (filter (lambda (ln) (> (string-length ln) 0))
                        (string-split
-                         (run-process (list "git" "diff" "--name-only" safe-ref "--")
+                         (run-process (list "git" "-c" "core.quotepath=false" "diff" "--name-only" "-z" safe-ref "--")
                                       directory: repo-root)
-                         #\newline)))))
+                         #\nul)))))
          (extra-steps-rows
            (map (lambda (p) (list (cadr p) (car p) (caddr p) (cadddr p) (list-ref p 4)))
                 (.get opts extra-steps)))
@@ -293,8 +296,7 @@
         receipt-path: #f
         json-doc: doc))
    ((null? affected-keys)
-    (when (file-exists? resolved-out)
-      (error "fresh output directory required for --verify-ai-diff" resolved-out))
+    (assert-fresh-non-symlink-dir-path! resolved-out "fresh output directory required for --verify-ai-diff")
     (create-directory* resolved-out)
     (hash-put! doc "ok" #t)
     (hash-put! doc "executed" 0)
@@ -302,8 +304,7 @@
     (hash-put! doc "nextAction"
                (if stepup? "human-approver-cosign-required" "no-formal-subjects-impacted"))
     (let ((rpath (path-expand "ai-diff-receipt.v1.json" resolved-out)))
-      (call-with-output-file rpath
-        (lambda (p) (write-json p doc) (newline p)))
+      (write-json-file-atomic! rpath doc)
       (.o bind-these: #f
           ok?: #t
           opts: (.get diff-res opts)
@@ -331,8 +332,7 @@
                      "human-approver-cosign-required"
                      "ready-for-policy-gate")))
       (let ((rpath (path-expand "ai-diff-receipt.v1.json" resolved-out)))
-        (call-with-output-file rpath
-          (lambda (p) (write-json p doc) (newline p)))
+        (write-json-file-atomic! rpath doc)
         (.o bind-these: #f
             ok?: all-ok?
             opts: (.get diff-res opts)

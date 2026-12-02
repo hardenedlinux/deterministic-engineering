@@ -331,10 +331,11 @@ build-offline-verifier:
     '
     ls -lh "$PWD/.gerbil/bin/de-offline-verifier"
 
-# Native Gerbil Scheme offline attestation adversarial qualification gates (modularized <1,000 lines).
+# Native Gerbil Scheme offline attestation & runner hardening adversarial gates (modularized <1,000 lines).
 check-offline-verifier-scheme:
     t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/offline-verifier-adversarial-test.ss ".*" 180s
     t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/offline-verifier-policy-and-dsse-test.ss ".*" 180s
+    t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/runner-hardening-redteam-test.ss ".*" 180s
 
 # Portable zero-dependency (<100ms) Bun/TS cross-implementation offline attestation audit CLI & 76-control gate.
 verify-multi-method-fast *args:

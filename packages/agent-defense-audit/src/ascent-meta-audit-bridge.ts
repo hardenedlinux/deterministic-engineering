@@ -24,6 +24,7 @@
  */
 
 import {spawnSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {ContentAddressedKvStore, sha256Digest} from './durable-merkle-store.ts';
@@ -168,7 +169,22 @@ const BEGIN_MARKER = 'BEGIN_ASCENT_META_AUDIT_JSON';
 const END_MARKER = 'END_ASCENT_META_AUDIT_JSON';
 
 export function escapeSchemeString(s: string): string {
-  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;
+  let out = '"';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!;
+    const code = s.charCodeAt(i);
+    if (ch === '\\') out += '\\\\';
+    else if (ch === '"') out += '\\"';
+    else if (ch === '\n') out += '\\n';
+    else if (ch === '\r') out += '\\r';
+    else if (ch === '\t') out += '\\t';
+    else if (code < 0x20 || code === 0x7f) {
+      out += `\\x${code.toString(16).padStart(2, '0')};`;
+    } else {
+      out += ch;
+    }
+  }
+  return `${out}"`;
 }
 
 function dedupeTuples<T extends string[]>(rows: T[]): T[] {
@@ -675,13 +691,23 @@ export function serializeFactBundleToSchemeAlist(bundle: MetaAuditFactBundle): s
   return `(${entries.join('\n ')})\n`;
 }
 
-export function parseFramedAscentOutput(rawStdout: string): AscentOracleRunVerdict {
-  const start = rawStdout.indexOf(BEGIN_MARKER);
-  const end = rawStdout.indexOf(END_MARKER);
+export function parseFramedAscentOutput(
+  rawStdout: string,
+  markers?: {beginMarker: string; endMarker: string},
+): AscentOracleRunVerdict {
+  const beginMarker = markers?.beginMarker ?? BEGIN_MARKER;
+  const endMarker = markers?.endMarker ?? END_MARKER;
+  const start = rawStdout.indexOf(beginMarker);
+  const lastStart = rawStdout.lastIndexOf(beginMarker);
+  const end = rawStdout.indexOf(endMarker);
+  const lastEnd = rawStdout.lastIndexOf(endMarker);
   if (start === -1 || end === -1 || end <= start) {
     return {kind: 'SetupDefect', reason: 'missing-framed-ascent-json-markers'};
   }
-  const body = rawStdout.slice(start + BEGIN_MARKER.length, end).trim();
+  if (start !== lastStart || end !== lastEnd) {
+    return {kind: 'SetupDefect', reason: 'ambiguous-framed-ascent-markers'};
+  }
+  const body = rawStdout.slice(start + beginMarker.length, end).trim();
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -691,7 +717,7 @@ export function parseFramedAscentOutput(rawStdout: string): AscentOracleRunVerdi
       reason: `invalid-ascent-json: ${err instanceof Error ? err.message : String(err)}`,
     };
   }
-  if (!parsed || typeof parsed !== 'object') {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return {kind: 'SetupDefect', reason: 'ascent-json-not-object'};
   }
   const obj = parsed as Record<string, unknown>;
@@ -730,8 +756,14 @@ export function parseFramedAscentOutput(rawStdout: string): AscentOracleRunVerdi
     'release_admitted',
   ];
   for (const field of requiredFields) {
-    if (!Array.isArray(obj[field])) {
+    const rel = obj[field];
+    if (!Array.isArray(rel)) {
       return {kind: 'SetupDefect', reason: `missing-ascent-output-relation:${field}`};
+    }
+    for (const row of rel) {
+      if (!Array.isArray(row) || !row.every(cell => typeof cell === 'string')) {
+        return {kind: 'SetupDefect', reason: `malformed-ascent-output-row:${field}`};
+      }
     }
   }
   const output = obj as unknown as AscentMetaAuditOutput;
@@ -780,22 +812,17 @@ export function runLiveGerbilAscentMetaAudit(
     return {kind: 'PendingMethod', reason: 'gerbil-runtime-unavailable'};
   }
 
+  const frameNonce = randomBytes(16).toString('hex');
+  const beginMarker = `${BEGIN_MARKER}_${frameNonce}`;
+  const endMarker = `${END_MARKER}_${frameNonce}`;
+
   const schemeDriver = `
 (import :clan/poo/object
+        :std/encoding/json
         :deterministic-engineering/library/defensive-governance/func)
 (let* ((facts (read))
        (res (reason-durable-governance-meta-audit facts))
        (rows-of (.ref res 'rows-of))
-       (emit-str (lambda (s) (write s)))
-       (emit-list (lambda (xs emit-item)
-                    (display "[")
-                    (let loop ((rem xs) (first #t))
-                      (when (pair? rem)
-                        (unless first (display ","))
-                        (emit-item (car rem))
-                        (loop (cdr rem) #f)))
-                    (display "]")))
-       (emit-rows (lambda (rows) (emit-list rows (lambda (r) (emit-list r emit-str)))))
        (keys '(effectively_revoked belief_poisoned tainted_value exfiltration_violation
                equivocation_violation byzantine_witness_equivocation invalid_witness_cosign
                quorum_3_verified sub_quorum_finality_violation split_world_finality_breach
@@ -809,16 +836,12 @@ export function runLiveGerbilAscentMetaAudit(
                geo_residency_violation geo_cross_border_violation
                fed_reciprocity_violation fed_dispute_freeze_violation
                model_weight_violation model_adapter_violation
-               release_disqualified release_admitted)))
-  (display "${BEGIN_MARKER}\\n{")
-  (let loop ((ks keys) (first #t))
-    (when (pair? ks)
-      (unless first (display ","))
-      (emit-str (symbol->string (car ks)))
-      (display ":")
-      (emit-rows (rows-of (car ks)))
-      (loop (cdr ks) #f)))
-  (display "}\\n${END_MARKER}\\n"))
+               release_disqualified release_admitted))
+       (out (make-hash-table)))
+  (for-each (lambda (k) (hash-put! out (symbol->string k) (rows-of k))) keys)
+  (display "${beginMarker}\\n")
+  (write-json (current-output-port) out)
+  (display "\\n${endMarker}\\n"))
 `;
 
   const inputSexpr = serializeFactBundleToSchemeAlist(bundle);
@@ -853,7 +876,7 @@ export function runLiveGerbilAscentMetaAudit(
     };
   }
 
-  const parsed = parseFramedAscentOutput(proc.stdout);
+  const parsed = parseFramedAscentOutput(proc.stdout, {beginMarker, endMarker});
   if (parsed.kind === 'Verified') {
     const verified: AscentOracleRunVerdict = {...parsed, durationMs};
     if (cacheKey) LIVE_ASCENT_M1_CACHE.set(cacheKey, verified);
