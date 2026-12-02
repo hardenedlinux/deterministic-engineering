@@ -59,6 +59,8 @@
         dag-receipt: subject->dag-receipt
         dag-runtime-manifest: subject->dag-runtime-manifest
         monitoring-catalog: DeModuleMonitoringCatalog
+        canonical-asp-lenses: DeCanonicalAspLenses
+        lookup-monitoring-spec: lookup-de-monitoring-spec
         project-yuanxu-intent: project-yuanxu-init-intent
         project-monitoring: project-de-monitoring-from-yuanxu-intent
         formal-library-catalog: DeFormalLibraryCatalog

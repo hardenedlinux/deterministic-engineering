@@ -351,6 +351,19 @@ describe('Phase 14 Unified End-to-End Durable AI Governance Pipeline (10.162 / 3
           modifiedFiles: {
             'src/evasive.ts': `export function load(): string[] { try { return ['x']; } catch (e) { console.error(e); return []; } }`,
           },
+          aspOpenEdbSummary: {
+            schema: 'semantic-open-edb.v1',
+            signals: ['defensive-swallow-candidate'],
+            evidence: [
+              {
+                signal: 'defensive-swallow-candidate',
+                file: 'src/evasive.ts',
+                line: 1,
+                symbol: 'load',
+                detail: 'ASP Open-EDB detected catch log-and-swallow fallback',
+              },
+            ],
+          },
         },
         {
           agentId: 'agent-c',

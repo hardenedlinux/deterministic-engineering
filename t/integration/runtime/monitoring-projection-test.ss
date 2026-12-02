@@ -4,7 +4,9 @@
 (import :std/test
         :clan/poo/object
         (only-in :deterministic-engineering/library/verification-flow/monitoring-projection
+                 DeCanonicalAspLenses
                  DeModuleMonitoringCatalog
+                 lookup-de-monitoring-spec
                  project-yuanxu-init-intent
                  project-de-monitoring-from-yuanxu-intent))
 (export monitoring-projection-test)
@@ -78,4 +80,36 @@
          open-edb-signals: '("toctou-check-mutate")))
       (check-equal? (.get proj activation-mode) "signal-inferred-fallback")
       (check-equal? (if (member "mvcc-ssi-write-skew" (.get proj enabled-modules)) #t #f) #t)
-      (check-equal? (> (length DeModuleMonitoringCatalog) 5) #t))))
+      (check-equal? (> (length DeModuleMonitoringCatalog) 10) #t))
+
+    (test-case "aligns Marlin ASP Open EDB domain signals (B14-B21, R11-R17) and case-insensitive paths"
+      ;; Canonical ASP lens SSOT covers all Marlin open_edb.rs + focus_signals.rs lenses
+      (check-equal? (if (member "toctou-check-mutate" DeCanonicalAspLenses) #t #f) #t)
+      (check-equal? (if (member "defensive-swallow-candidate" DeCanonicalAspLenses) #t #f) #t)
+      (check-equal? (if (member "crypto-boundary" DeCanonicalAspLenses) #t #f) #t)
+
+      ;; B18-B21 signals from Marlin open_edb.rs activate defensive-governance + B18-B21 Quint models
+      (def proj-b18
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: "tenant-service"
+         changed-paths: '("src/handler.rs")
+         open-edb-signals: '("zk_selective" "geo_residency" "model_weight")))
+      (check-equal? (if (member "defensive-governance" (.get proj-b18 enabled-modules)) #t #f) #t)
+      (def b18-model-ids (map (lambda (m) (.get m model-id)) (.get proj-b18 recommended-formal-models)))
+      (check-equal? (if (member "zk-selective-disclosure" b18-model-ids) #t #f) #t)
+      (check-equal? (if (member "geo-residency-sovereignty" b18-model-ids) #t #f) #t)
+      (check-equal? (if (member "federated-org-reciprocity" b18-model-ids) #t #f) #t)
+      (check-equal? (if (member "model-weight-inference-attestation" b18-model-ids) #t #f) #t)
+
+      ;; Frontier pillars R11/R13/R15/R17 activate on ASP signals & case-insensitive paths
+      (def proj-frontier
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: "AgentHarness"
+         changed-paths: '("src/AuthHandler.ts" "src/McpRegistry.rs")
+         open-edb-signals: '("MEMORY_GRAFT" "multi-agent-delegation" "sandbox-escape")))
+      (check-equal? (if (member "gateway-profiles" (.get proj-frontier enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "mcp-tool-supply-chain-integrity" (.get proj-frontier enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "memory-graft-provenance-fence" (.get proj-frontier enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "multi-agent-delegation-fence" (.get proj-frontier enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "skill-supply-chain-sandbox-fence" (.get proj-frontier enabled-modules)) #t #f) #t)
+      (check-equal? (object? (lookup-de-monitoring-spec "transparency-witness-quorum")) #t))))

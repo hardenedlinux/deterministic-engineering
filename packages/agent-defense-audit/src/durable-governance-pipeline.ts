@@ -30,7 +30,11 @@ import {
   LiveM3Capability,
   sha256Digest,
 } from './durable-merkle-store.ts';
-import {auditTypeScriptSource} from './ts-ast-auditor.ts';
+import {
+  evaluateAspOpenEdbSummary,
+  type AspOpenEdbReviewSummary,
+  type AstAuditFinding,
+} from './asp-finding-contract.ts';
 import {
   CapabilityDelegationAuthority,
   DelegationCertificate,
@@ -68,6 +72,10 @@ export interface DelegatedAgentSubmission {
   delegationChain: DelegationCertificate[];
   modifiedFiles: Record<string, string>;
   untrustedProseClaim?: string;
+  /** Structured ASP (`semantic-open-edb.v1`) review summary emitted by Marlin/ASP */
+  aspOpenEdbSummary?: AspOpenEdbReviewSummary;
+  /** Optional pre-mapped structured ASP G2 findings keyed by file path */
+  aspFindingsByFile?: Record<string, readonly AstAuditFinding[]>;
 }
 
 export interface StagedReleaseBatch {
@@ -195,15 +203,27 @@ export class UnifiedDurableGovernancePipeline {
       if (!delegationOk) continue;
 
       let astOk = true;
-      for (const [relPath, src] of Object.entries(sub.modifiedFiles)) {
-        // Case-insensitive TS/TSX/MTS/CTS match (BUG-R84): blocks `.TS`/`.mts` AST audit evasion!
-        if (/\.(?:[mc]?tsx?)$/i.test(relPath)) {
-          const audit = auditTypeScriptSource(src, relPath);
-          if (!audit.passed) {
+      if (sub.aspOpenEdbSummary) {
+        const aspReports = evaluateAspOpenEdbSummary(sub.aspOpenEdbSummary);
+        for (const report of aspReports) {
+          if (!report.passed) {
+            rejectedByAstAudit.push({
+              agentId: sub.agentId,
+              filePath: report.fileName,
+              rules: report.findings.map(f => f.rule),
+            });
+            astOk = false;
+            break;
+          }
+        }
+      }
+      if (astOk && sub.aspFindingsByFile) {
+        for (const [relPath, findings] of Object.entries(sub.aspFindingsByFile)) {
+          if (findings.length > 0) {
             rejectedByAstAudit.push({
               agentId: sub.agentId,
               filePath: relPath,
-              rules: audit.findings.map(f => f.rule),
+              rules: findings.map(f => f.rule),
             });
             astOk = false;
             break;

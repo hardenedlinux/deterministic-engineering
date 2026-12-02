@@ -4,7 +4,7 @@
 (import (only-in :clan/poo/object .def .o .get)
         "types.ss"
         "config.ss"
-        "func.ss")
+        (rename-in "func.ss" (decompose-zero-hit-stems search-decompose-zero-hit-stems)))
 (export SearchEngine)
 
 (.def SearchEngine
@@ -20,6 +20,6 @@
                        select-mmr-diverse: select-mmr-diverse-items
                        diversity-coverage: compute-diversity-coverage-report
                        hybrid-impact-coverage: compute-hybrid-impact-coverage
-                       decompose-zero-hit-stems: decompose-zero-hit-stems
+                       decompose-zero-hit-stems: search-decompose-zero-hit-stems
                        classify-tier: classify-search-tier-intent))
   features: (.o))

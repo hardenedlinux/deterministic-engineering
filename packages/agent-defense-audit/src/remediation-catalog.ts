@@ -12,7 +12,7 @@
  *     log-and-swallow, @ts-ignore, conditional assertions, or silent assertion deletion.
  */
 
-import type {AstAuditFinding, HallucinationClass} from './ts-ast-auditor.ts';
+import type {AstAuditFinding, HallucinationClass} from './asp-finding-contract.ts';
 import type {MultiLangAuditReport} from './multi-lang-auditor.ts';
 
 export interface RemediationDirective {

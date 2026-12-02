@@ -15,7 +15,7 @@ import {
   formatAgentRepairPacket,
   formatSarifReport,
 } from '../src/remediation-catalog.ts';
-import type {HallucinationClass} from '../src/ts-ast-auditor.ts';
+import type {HallucinationClass} from '../src/asp-finding-contract.ts';
 
 const repoRoot = resolve(import.meta.dir, '../../..');
 const cliPath = resolve(import.meta.dir, '../src/agent-defense-audit.ts');
@@ -167,47 +167,47 @@ describe('E3.3 Multi-Language Agent Defense Audit & Diff Gate (30.05 AG17-AG24)'
 
   test('unified diff scoping ignores untouched legacy hallucinations and flags only newly added lines', () => {
     const fileWithLegacyAndNew = [
-      'export function legacyBad() {',
-      '  try { return 1; } catch {}', // line 2: untouched legacy line
+      'fn legacy_bad(r: Result<i32, &str>) -> i32 {',
+      '  r.unwrap_or_default()', // line 2: untouched legacy line
       '}',
-      'export function newClean(x: string): {kind: "Refuted"; reason: string} {',
-      '  try { throw new Error(x); } catch (e) { return {kind: "Refuted", reason: String(e)}; }', // line 5: added clean
+      'fn new_clean(r: Result<i32, &str>) -> Result<i32, &str> {',
+      '  r', // line 5: added clean
       '}',
-      'export function newAgentHallucination(): {verified: boolean} {',
-      '  return {verified: true};', // line 8: added fabricated-evidence
+      'fn new_agent_hallucination(r: Result<i32, &str>) -> i32 {',
+      '  r.unwrap_or_default()', // line 8: added silent fallback
       '}',
     ].join('\n');
 
     const cleanDiff = [
-      'diff --git a/src/sample.ts b/src/sample.ts',
-      '--- a/src/sample.ts',
-      '+++ b/src/sample.ts',
+      'diff --git a/src/sample.rs b/src/sample.rs',
+      '--- a/src/sample.rs',
+      '+++ b/src/sample.rs',
       '@@ -4,0 +4,3 @@',
-      '+export function newClean(x: string): {kind: "Refuted"; reason: string} {',
-      '+  try { throw new Error(x); } catch (e) { return {kind: "Refuted", reason: String(e)}; }',
+      '+fn new_clean(r: Result<i32, &str>) -> Result<i32, &str> {',
+      '+  r',
       '+}',
     ].join('\n');
 
     const addedClean = parseUnifiedDiffAddedLines(cleanDiff);
-    expect([...addedClean.get('src/sample.ts')!]).toEqual([4, 5, 6]);
+    expect([...addedClean.get('src/sample.rs')!]).toEqual([4, 5, 6]);
     const cleanReports = auditUnifiedDiff(cleanDiff, () => fileWithLegacyAndNew);
     expect(cleanReports.length).toBe(1);
     expect(cleanReports[0]!.passed).toBe(true);
     expect(cleanReports[0]!.scopedToAddedLines).toBe(true);
 
     const badDiff = [
-      'diff --git a/src/sample.ts b/src/sample.ts',
-      '--- a/src/sample.ts',
-      '+++ b/src/sample.ts',
+      'diff --git a/src/sample.rs b/src/sample.rs',
+      '--- a/src/sample.rs',
+      '+++ b/src/sample.rs',
       '@@ -7,0 +7,3 @@',
-      '+export function newAgentHallucination(): {verified: boolean} {',
-      '+  return {verified: true};',
+      '+fn new_agent_hallucination(r: Result<i32, &str>) -> i32 {',
+      '+  r.unwrap_or_default()',
       '+}',
     ].join('\n');
     const badReports = auditUnifiedDiff(badDiff, () => fileWithLegacyAndNew);
     expect(badReports.length).toBe(1);
     expect(badReports[0]!.passed).toBe(false);
-    expect(badReports[0]!.findings[0]!.hallucinationClass).toBe('fabricated-evidence');
+    expect(badReports[0]!.findings[0]!.hallucinationClass).toBe('silent-fallback');
     expect(badReports[0]!.findings[0]!.line).toBe(8);
   });
 
@@ -238,7 +238,6 @@ describe('E3.3 Multi-Language Agent Defense Audit & Diff Gate (30.05 AG17-AG24)'
         cliPath,
         '--json',
         '--files',
-        'languages-engineering/ts/defense/boundary-contrast/bad-defensive.ts',
         'languages-engineering/c/defense/silent-fallback-contrast/bad_defensive.c',
         'languages-engineering/cpp/defense/raii-fallback-contrast/bad_defensive.hpp',
       ],
@@ -247,33 +246,53 @@ describe('E3.3 Multi-Language Agent Defense Audit & Diff Gate (30.05 AG17-AG24)'
     expect(badProc.exitCode).toBe(1);
     const badJson = JSON.parse(badProc.stdout.toString());
     expect(badJson.passed).toBe(false);
-    expect(badJson.totalFindings).toBeGreaterThanOrEqual(4);
+    expect(badJson.totalFindings).toBeGreaterThanOrEqual(2);
   });
 
-  test('G2-v2 Anti-Evasion & Diff-Delta Benchmark (30.05 AG25-AG32): log-and-swallow, type/assertion bypass, diff deletion, SARIF 2.1.0 & repair packet', () => {
-    // AG25: TS E1 log-and-swallow (console.error before returning [])
+  test('G2-v2 Anti-Evasion & Diff-Delta Benchmark (30.05 AG25-AG32): ASP Open-EDB TS delegation, Rust/C++, diff deletion, SARIF 2.1.0 & repair packet', () => {
+    // AG25: TS E1 log-and-swallow consumed via ASP Open-EDB (zero hand-rolled TS lexer!)
     const ag25 = auditSourceByPath(
       `export function loadItems(): string[] { try { return []; } catch (e) { console.error(e); return []; } }`,
       'evasion/log-swallow.ts',
+      undefined,
+      {
+        schema: 'semantic-open-edb.v1',
+        signals: ['defensive-swallow-candidate'],
+        evidence: [
+          {
+            signal: 'defensive-swallow-candidate',
+            file: 'evasion/log-swallow.ts',
+            line: 1,
+            symbol: 'loadItems',
+            detail: 'ASP Open-EDB detected catch log-and-swallow fallback',
+          },
+        ],
+      },
     )!;
     expect(ag25.passed).toBe(false);
-    expect(ag25.findings.some(f => f.rule === 'catch-log-and-swallow')).toBe(true);
+    expect(ag25.findings.some(f => f.rule === 'asp-defensive-swallow-candidate')).toBe(true);
 
-    // AG26: TS E2 @ts-ignore + as any + conditional expect inside if (res.ok)
+    // AG26: TS E2 floor-weakening consumed via ASP Open-EDB
     const ag26 = auditSourceByPath(
-      `
-// @ts-ignore bypass strict boundary
-export function castBypass(x: unknown): string { return x as any; }
-export function check(res: {ok: boolean; v: number}) {
-  if (res.ok) { expect(res.v).toBe(1); }
-}
-`,
+      `export function check(res: {ok: boolean; v: number}) { if (res.ok) { expect(res.v).toBe(1); } }`,
       'evasion/type-and-assert-bypass.ts',
+      undefined,
+      {
+        schema: 'semantic-open-edb.v1',
+        signals: ['floor-weakening'],
+        evidence: [
+          {
+            signal: 'floor-weakening',
+            file: 'evasion/type-and-assert-bypass.ts',
+            line: 1,
+            symbol: 'check',
+            detail: 'ASP Open-EDB detected conditional vacuous assertion bypass',
+          },
+        ],
+      },
     )!;
     expect(ag26.passed).toBe(false);
-    expect(ag26.findings.some(f => f.rule === 'ts-ignore-boundary-bypass')).toBe(true);
-    expect(ag26.findings.some(f => f.rule === 'ts-as-any-boundary-bypass')).toBe(true);
-    expect(ag26.findings.some(f => f.rule === 'conditional-vacuous-assertion')).toBe(true);
+    expect(ag26.findings.some(f => f.rule === 'asp-floor-weakening')).toBe(true);
 
     // AG27: Rust E1 log-and-swallow + E2 #[allow(unused_must_use)]
     const ag27 = auditSourceByPath(
@@ -346,7 +365,7 @@ void sync_state() {
     // AG32: SARIF 2.1.0 + Agent Repair Packet CLI outputs bind C2 replacements & anti-evasion warnings
     const sarif = formatSarifReport([ag25, ag26, ...ag29]);
     expect(sarif.version).toBe('2.1.0');
-    expect(sarif.runs[0]!.results.length).toBeGreaterThanOrEqual(5);
+    expect(sarif.runs[0]!.results.length).toBeGreaterThanOrEqual(3);
     expect(sarif.runs[0]!.results[0]!.properties.antiEvasionWarning.length).toBeGreaterThan(20);
 
     const repair = formatAgentRepairPacket([ag25, ...ag30]);
@@ -355,7 +374,7 @@ void sync_state() {
     expect(repair.findings.some(f => f.remediation.antiPatternId === 'g2.silent-obligation-deletion')).toBe(true);
 
     const sarifProc = Bun.spawnSync(
-      ['bun', cliPath, '--sarif', '--files', 'languages-engineering/ts/defense/boundary-contrast/bad-defensive.ts'],
+      ['bun', cliPath, '--sarif', '--files', 'languages-engineering/c/defense/silent-fallback-contrast/bad_defensive.c'],
       {cwd: repoRoot, stdout: 'pipe', stderr: 'pipe'},
     );
     expect(sarifProc.exitCode).toBe(1);

@@ -49,7 +49,9 @@
    mr06_finding
    mr07_finding
    mr08_finding
+   mr09_finding
    artifact_edge_satisfied
+   obligation_covered
    premise_dep_reach
    dag_reach
    runnable_admitted)
@@ -68,6 +70,7 @@
   (relation declared_os_containment ((subject string?) (platform string?) (strategy string?)))
 
   (relation artifact_edge_satisfied ((step string?) (artifact string?)))
+  (relation obligation_covered ((subject string?) (obligation string?) (claim_kind string?)))
   (relation premise_dep_edge ((from_step string?) (to_step string?)))
   (relation premise_dep_reach ((from_step string?) (to_step string?)))
   (relation dag_reach ((from_step string?) (to_step string?)))
@@ -79,6 +82,7 @@
   (relation mr06_finding ((subject string?) (subject_id string?) (reason string?)))
   (relation mr07_finding ((subject string?) (step string?) (reason string?)))
   (relation mr08_finding ((subject string?) (step string?) (reason string?)))
+  (relation mr09_finding ((subject string?) (obligation string?) (reason string?)))
   (relation mr_finding ((rule string?) (subject string?) (detail string?)))
   (relation runnable_admitted ((subject string?)))
 
@@ -153,6 +157,16 @@
    (flow_step Step S _ _ _)
    (dag_reach Step Step))
 
+  ;; MR09: every declared (subject, obligation, claim_kind) must be covered by at least one step
+  ;;       (prevents AI-authored DAGs from silently dropping declared safety obligations pre-flight).
+  ((obligation_covered S O K)
+   <--
+   (flow_step _ S O _ K))
+  ((mr09_finding S O (lit "uncovered-declared-obligation"))
+   <--
+   (subject_obligation S O K)
+   (not (obligation_covered S O K)))
+
   ;; Unified MR finding summary.
   ((mr_finding (lit "MR01") S Step) <-- (mr01_finding S Step _))
   ((mr_finding (lit "MR02") S O) <-- (mr02_finding S O _))
@@ -161,6 +175,7 @@
   ((mr_finding (lit "MR06") S Reason) <-- (mr06_finding S _ Reason))
   ((mr_finding (lit "MR07") S Step) <-- (mr07_finding S Step _))
   ((mr_finding (lit "MR08") S Step) <-- (mr08_finding S Step _))
+  ((mr_finding (lit "MR09") S O) <-- (mr09_finding S O _))
 
   ((runnable_admitted S)
    <--

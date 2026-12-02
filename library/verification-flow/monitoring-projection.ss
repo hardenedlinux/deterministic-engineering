@@ -28,10 +28,30 @@
 (export
   DeModuleMonitoringSpec.
   DeMonitoringProjection.
+  DeCanonicalAspLenses
   DeModuleMonitoringCatalog
   project-yuanxu-init-intent
   project-de-monitoring-from-yuanxu-intent
   lookup-de-monitoring-spec)
+
+;; Authoritative DE Library contract of Marlin ASP `semantic-open-edb.v1` lens IDs.
+;; Keeps DE Library as SSOT for required ASP queries consumed by Marlin + Aitia.
+(def DeCanonicalAspLenses
+  '("toctou-check-mutate"
+    "holds-lock-across-await"
+    "unsync-shared-mutation"
+    "state-reentry"
+    "concurrent-entry"
+    "unbounded-channel"
+    "blocking-in-async"
+    "unbounded-buffer-alloc"
+    "resource-lease-unbounded"
+    "auth-boundary-check"
+    "subprocess-exec"
+    "storage-state-mutation"
+    "defensive-swallow-candidate"
+    "crypto-boundary"
+    "dirty-string-template-concat"))
 
 (def (opt-slot obj key default)
   (if (and (object? obj) (.slot? obj key))
@@ -381,14 +401,162 @@
           (mk-de-formal-rec
            "post-quantum-crypto-agility" "quint" "@deterministic-engineering/quint-models"
            "DE `defensive-governance`: B17 dual-leg hybrid verification, anti-downgrade & single-use OTS leaf"
+           "defensive-governance")
+          (mk-de-formal-rec
+           "zk-selective-disclosure" "quint" "@deterministic-engineering/quint-models"
+           "DE `defensive-governance`: B18 zero-knowledge selective disclosure, subgroup check & nullifier anti-replay"
+           "defensive-governance")
+          (mk-de-formal-rec
+           "geo-residency-sovereignty" "quint" "@deterministic-engineering/quint-models"
+           "DE `defensive-governance`: B19 regional data residency confinement & cross-border permit enforcement"
+           "defensive-governance")
+          (mk-de-formal-rec
+           "federated-org-reciprocity" "quint" "@deterministic-engineering/quint-models"
+           "DE `defensive-governance`: B20 bilateral treaty reciprocity, org revocation & dispute freeze"
+           "defensive-governance")
+          (mk-de-formal-rec
+           "model-weight-inference-attestation" "quint" "@deterministic-engineering/quint-models"
+           "DE `defensive-governance`: B21 pinned weight roots, approved adapter allowlist & deterministic sampling"
            "defensive-governance"))
     asp-lenses: '("auth-boundary-check" "crypto-boundary")
     adversarial-obligations:
-    '("Verify supply-chain provenance, attestation nonce binding, key rotation epoch monotonicity, and anti-downgrade invariants.")
-    inferred-signals: '("crypto-boundary")
+    '("Verify supply-chain provenance, attestation nonce binding, key rotation epoch monotonicity, anti-downgrade, ZK nullifier anti-replay, geo-residency, federated reciprocity, and model weight integrity invariants.")
+    inferred-signals: '("crypto-boundary" "supply_chain" "enclave" "key_rotation"
+                        "post_quantum" "zk_selective" "geo_residency"
+                        "federated_org" "model_weight")
     inferred-path-tokens: '("supply_chain" "supply-chain" "enclave" "tee" "attestation"
                             "key_rotation" "shred" "post_quantum" "zk_selective"
-                            "geo_residency" "sovereignty" "federated_org" "model_weight"))))
+                            "geo_residency" "sovereignty" "federated_org" "model_weight"))
+
+   (make-monitoring-spec
+    module-id: "mcp-tool-supply-chain-integrity"
+    library-path: "packages/quint-models/engineering/defense/mcp-tool-supply-chain-integrity"
+    tags: '(engineering defense frontier r11 mcp)
+    formal-models:
+    (list (mk-de-formal-rec
+           "mcp-tool-supply-chain-integrity" "quint" "@deterministic-engineering/quint-models"
+           "DE R11: MCP tool schema pinning, cross-server shadow defense & ShareLock threshold coalition firewall"
+           "mcp-tool-supply-chain-integrity")
+          (mk-de-formal-rec
+           "FrontierDefenseSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "DE R11: Lean 4 kernel soundness of MCP tool quarantine & fail-closed admission"
+           "mcp-tool-supply-chain-integrity"))
+    asp-lenses: '("auth-boundary-check" "subprocess-exec" "defensive-swallow-candidate")
+    adversarial-obligations:
+    '("Verify install-time SHA-256 tool schema pinning, server identity binding, untrusted metadata isolation, and multi-tool ShareLock coalition quarantine.")
+    inferred-signals: '("mcp-tool-supply-chain" "mcp_tool")
+    inferred-path-tokens: '("mcp" "tool-supply-chain" "tool_supply_chain" "sharelock"))
+
+   (make-monitoring-spec
+    module-id: "memory-graft-provenance-fence"
+    library-path: "packages/quint-models/engineering/defense/memory-graft-provenance-fence"
+    tags: '(engineering defense frontier r13 memory tms)
+    formal-models:
+    (list (mk-de-formal-rec
+           "memory-graft-provenance-fence" "quint" "@deterministic-engineering/quint-models"
+           "DE R13: persistent agent memory provenance fence (MINJA/MemoryGraft/causal-zombie/anti-amnesia)"
+           "memory-graft-provenance-fence")
+          (mk-de-formal-rec
+           "durable-memory-tms" "quint" "@deterministic-engineering/quint-models"
+           "DE B8: ATMS grounded belief retraction and cycle-free provenance cascade"
+           "memory-graft-provenance-fence"))
+    asp-lenses: '("storage-state-mutation" "auth-boundary-check")
+    adversarial-obligations:
+    '("Verify untrusted query memory writes are quarantined, provenance digests remain intact, retracted ancestors cannot resurrect, and pinned constraints survive distillation.")
+    inferred-signals: '("memory-provenance" "memory_graft")
+    inferred-path-tokens: '("memory-graft" "memory_graft" "durable-memory-tms" "distillation"))
+
+   (make-monitoring-spec
+    module-id: "multi-agent-delegation-fence"
+    library-path: "packages/quint-models/engineering/defense/multi-agent-delegation-fence"
+    tags: '(engineering defense frontier r15 delegation)
+    formal-models:
+    (list (mk-de-formal-rec
+           "multi-agent-delegation-fence" "quint" "@deterministic-engineering/quint-models"
+           "DE R15: Proof-of-Intent delegation chain, monotonic attenuation, composition closure & visual deputy gate"
+           "multi-agent-delegation-fence")
+          (mk-de-formal-rec
+           "capability-attenuation" "quint" "@deterministic-engineering/quint-models"
+           "DE B3: monotonic capability attenuation and cascading revocation"
+           "multi-agent-delegation-fence"))
+    asp-lenses: '("auth-boundary-check" "concurrent-entry")
+    adversarial-obligations:
+    '("Verify strict monotonic capability/target attenuation, strictly decreasing non-negative hop budgets, cross-agent composition closure, and fail-closed multimodal critic receipts.")
+    inferred-signals: '("multi-agent-delegation" "delegation_chain")
+    inferred-path-tokens: '("delegation" "confused-deputy" "capability-attenuation"))
+
+   (make-monitoring-spec
+    module-id: "skill-supply-chain-sandbox-fence"
+    library-path: "packages/quint-models/engineering/defense/skill-supply-chain-sandbox-fence"
+    tags: '(engineering defense frontier r17 skill sandbox)
+    formal-models:
+    (list (mk-de-formal-rec
+           "skill-supply-chain-sandbox-fence" "quint" "@deterministic-engineering/quint-models"
+           "DE R17: skill manifest SHA-256 pinning, DDIPE/SCH semantic plan gate & loopback/control-plane air-gap"
+           "skill-supply-chain-sandbox-fence")
+          (mk-de-formal-rec
+           "OutboundHttpRedirectSsrfConfinement" "lean4" "@deterministic-engineering/lean-models"
+           "DE R17: Lean 4 loopback/metadata SSRF & sandbox escape confinement"
+           "skill-supply-chain-sandbox-fence"))
+    asp-lenses: '("subprocess-exec" "auth-boundary-check")
+    adversarial-obligations:
+    '("Verify skill bundle SHA-256 pinning, untrusted skill-doc authority isolation, monotonic sandbox confinement, and loopback/control-plane air-gap.")
+    inferred-signals: '("skill-supply-chain" "sandbox-escape")
+    inferred-path-tokens: '("skill-supply-chain" "sandbox-fence" "sandbox_escape" "loopback"))
+
+   (make-monitoring-spec
+    module-id: "frontier-defense-calibration"
+    library-path: "library/defensive-governance"
+    tags: '(engineering defense frontier r1 r2 r3 r4 r6)
+    formal-models:
+    (list (mk-de-formal-rec
+           "epistemic-answer-calibration" "quint" "@deterministic-engineering/quint-models"
+           "DE R1: calibrated epistemic answering & anti-sycophancy"
+           "frontier-defense-calibration")
+          (mk-de-formal-rec
+           "oracle-integrity-anti-cheating" "quint" "@deterministic-engineering/quint-models"
+           "DE R2: sealed oracle integrity & multi-agent anti-contagion"
+           "frontier-defense-calibration")
+          (mk-de-formal-rec
+           "argument-monotonic-confinement" "quint" "@deterministic-engineering/quint-models"
+           "DE R3: Progent monotonic argument confinement & FIDES dual-axis IFC"
+           "frontier-defense-calibration")
+          (mk-de-formal-rec
+           "dual-functional-exploit-oracle" "quint" "@deterministic-engineering/quint-models"
+           "DE R4: BaxBench/CWEval dual functional & dynamic exploit oracle"
+           "frontier-defense-calibration")
+          (mk-de-formal-rec
+           "vericoding-proof-integrity" "quint" "@deterministic-engineering/quint-models"
+           "DE R6: sealed spec lock, bounded Treefinement & prover escape-hatch firewall"
+           "frontier-defense-calibration"))
+    asp-lenses: '("defensive-swallow-candidate" "auth-boundary-check" "subprocess-exec")
+    adversarial-obligations:
+    '("Enforce Scheme-First `:gerbil-ascent` FrontierDefenseProgram conjunction across R1-R17 without static-only or LLM-judge substitution.")
+    inferred-signals: '("frontier-defense" "epistemic-calibration" "oracle-integrity")
+    inferred-path-tokens: '("epistemic" "oracle-integrity" "confinement" "vericoding" "frontier-defense"))
+
+   (make-monitoring-spec
+    module-id: "transparency-witness-quorum"
+    library-path: "packages/quint-models/engineering/defense/witness-quorum-finality"
+    tags: '(engineering defense quorum transparency b9 b10 b10c)
+    formal-models:
+    (list (mk-de-formal-rec
+           "transparency-log-equivocation" "quint" "@deterministic-engineering/quint-models"
+           "DE B9: RFC 6962 transparency log consistency & split-view equivocation detection"
+           "transparency-witness-quorum")
+          (mk-de-formal-rec
+           "witness-quorum-finality" "quint" "@deterministic-engineering/quint-models"
+           "DE B10: 2f+1 threshold witness cosigning quorum finality"
+           "transparency-witness-quorum")
+          (mk-de-formal-rec
+           "witness-epoch-reconfiguration" "quint" "@deterministic-engineering/quint-models"
+           "DE B10c: dynamic epoch handover & permanent slashing anti-reentry"
+           "transparency-witness-quorum"))
+    asp-lenses: '("crypto-boundary" "storage-state-mutation")
+    adversarial-obligations:
+    '("Verify canonical RFC 6962 inclusion/consistency proofs, distinct SPKI quorum witnesses, and permanent slashing across epoch reconfigurations.")
+    inferred-signals: '("witness-quorum" "transparency-log")
+    inferred-path-tokens: '("witness" "quorum" "transparency-log" "equivocation"))))
 
 (def (lookup-de-monitoring-spec module-id)
   (let loop ((xs DeModuleMonitoringCatalog))
@@ -510,21 +678,20 @@
      models)
     (reverse out)))
 
-(def (spec-matches-profile-or-context? spec joined-context sig-set joined-signals)
+(def (spec-matches-profile-or-context? spec joined-context-lc sig-set-lc)
   (let ((sig-hit?
          (let loop ((ss (.get spec inferred-signals)))
            (cond
             ((null? ss) #f)
-            ((or (hash-get sig-set (car ss))
-                 (str-has? joined-signals (car ss)))
-             #t)
+            ((hash-get sig-set-lc (string-downcase (car ss))) #t)
             (else (loop (cdr ss))))))
         (tok-hit?
          (let loop ((ts (.get spec inferred-path-tokens)))
            (cond
             ((null? ts) #f)
-            ((or (str-has? joined-context (car ts))
-                 (str-has? joined-signals (car ts)))
+            ((let ((tok-lc (string-downcase (car ts))))
+               (or (str-has? joined-context-lc tok-lc)
+                   (hash-get sig-set-lc tok-lc)))
              #t)
             (else (loop (cdr ts)))))))
     (or sig-hit? tok-hit?)))
@@ -542,11 +709,14 @@
          (y-disabled (if (and yi y-valid?) (.get yi disabled-modules) '()))
          (y-profiles (if (and yi y-valid?) (.get yi active-profiles) '()))
          (y-explicit? (and yi y-valid? (.get yi explicit-selection?)))
-         (sig-set (make-hash-table))
-         (_ (for-each (lambda (s) (when (non-empty-string? s) (hash-put! sig-set s #t)))
+         (sig-set-lc (make-hash-table))
+         (_ (for-each (lambda (s)
+                        (when (non-empty-string? s)
+                          (hash-put! sig-set-lc (string-downcase s) #t)))
                       open-edb-signals))
-         (joined-context (string-join (append (cons target-repo changed-paths) y-profiles) " "))
-         (joined-signals (string-join (filter non-empty-string? open-edb-signals) " "))
+         (joined-context-lc
+          (string-downcase
+           (string-join (append (cons target-repo changed-paths) y-profiles) " ")))
          (selected-specs
           (cond
            ((not y-valid?) '())
@@ -571,7 +741,7 @@
                (let ((mid (.get spec module-id)))
                  (and (not (member mid y-disabled))
                       (or (member mid y-enabled)
-                          (spec-matches-profile-or-context? spec joined-context sig-set joined-signals)))))
+                          (spec-matches-profile-or-context? spec joined-context-lc sig-set-lc)))))
              DeModuleMonitoringCatalog))))
          (active-mods
           (delete-duplicates/hash

@@ -21,8 +21,8 @@
   (only-in :std/list/list append-map delete-duplicates/hash filter filter-map)
   :gerbil-ascent/program/session
   (only-in :gerbil-ascent/rules/declaration rule-module-bindings)
-  "ascent-rules.ss")
-
+  "ascent-rules.ss"
+  "formal-catalog.ss")
 (export
   DeFormalLibraryEntry.
   DeFormalLibraryCatalog
@@ -115,182 +115,6 @@
                 (cons ready waves))
           #f)))))
 
-(.def DeFormalLibraryEntry.
-  kind: 'deterministic-engineering.formal-library-entry.v1
-  model-id: ""
-  domain-module: ""
-  quint-module: ""
-  quint-import-path: ""
-  lean-module: ""
-  invariants: '()
-  summary: "")
-
-(def (make-formal-entry
-      model-id: model-id
-      domain-module: domain-module
-      quint-module: (quint-module "")
-      quint-import-path: (quint-import-path "")
-      lean-module: (lean-module "")
-      invariants: (invariants '())
-      summary: (summary ""))
-  (.o (:: @ DeFormalLibraryEntry.)
-      (model-id := model-id)
-      (domain-module := domain-module)
-      (quint-module := quint-module)
-      (quint-import-path := quint-import-path)
-      (lean-module := lean-module)
-      (invariants := invariants)
-      (summary := summary)))
-
-;; Curated verified import index into DE's maintained packages/quint-models
-;; and packages/lean-models (all paths verified against packages/ on disk).
-(def DeFormalLibraryCatalog
-  (list
-    (make-formal-entry
-      model-id: "engineering.concurrency.backpressure-memory"
-      domain-module: "backpressure-memory"
-      quint-module: "BackpressureOwners"
-      quint-import-path: "./de-library/engineering/concurrency/backpressure-memory/BackpressureOwners"
-      lean-module: "DeterministicEngineering.Engineering.Backpressure"
-      invariants: '("memoryBoundInv" "permitConservationInv")
-      summary: "Bounded memory/permit ownership and backpressure conservation.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.fenced-coalescing-mailbox"
-      domain-module: "fenced-coalescing-mailbox"
-      quint-module: "concurrency_fenced_mailbox"
-      quint-import-path: "./de-library/engineering/concurrency/fenced-coalescing-mailbox/FencedCoalescingMailbox"
-      lean-module: "DeterministicEngineering.Core.Order"
-      invariants: '("safety")
-      summary: "Single-slot coalescing mailbox with monotonic epoch commit fence.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.lease-fencing-token"
-      domain-module: "lease-fencing-token"
-      quint-module: "lease_fencing_token"
-      quint-import-path: "./de-library/engineering/concurrency/lease-fencing-token/LeaseFencingToken"
-      lean-module: "DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback"
-      invariants: '("safety")
-      summary: "Monotonic lease fencing tokens and stale-epoch rejection.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.quiescence-resource-drain"
-      domain-module: "resource-lifetime"
-      quint-module: "concurrency_quiescence_drain"
-      quint-import-path: "./de-library/engineering/concurrency/quiescence-resource-drain/QuiescenceResourceDrain"
-      lean-module: "DeterministicEngineering.Core.Conservation"
-      invariants: '("safety")
-      summary: "Quiescent resource drain and bounded reclamation.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.structured-cancellation"
-      domain-module: "backpressure-tokio-rayon"
-      quint-module: "concurrency_structured_cancel"
-      quint-import-path: "./de-library/engineering/concurrency/structured-cancellation/StructuredCancellation"
-      lean-module: "DeterministicEngineering.Core.Containment"
-      invariants: '("safety")
-      summary: "Structured cancellation without orphan tasks or leaked permits.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.task-and-pool-cancellation-envelope"
-      domain-module: "bounded-capacity"
-      quint-module: "concurrency_task_and_pool_cancellation_envelope"
-      quint-import-path: "./de-library/engineering/concurrency/task-and-pool-cancellation-envelope/TaskAndPoolCancellationEnvelope"
-      lean-module: "DeterministicEngineering.Core.Budget"
-      invariants: '("safety")
-      summary: "Bounded task/permit pool cancellation without permanent queued-slot leak.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.bounded-projection-eviction"
-      domain-module: "bounded-capacity"
-      quint-module: "concurrency_bounded_projection_eviction"
-      quint-import-path: "./de-library/engineering/concurrency/bounded-projection-eviction/BoundedProjectionEviction"
-      lean-module: "DeterministicEngineering.Core.Budget"
-      invariants: '("safety")
-      summary: "Bounded map/cache eviction preventing unbounded memory growth.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.process-tree-reclamation"
-      domain-module: "rust-resources"
-      quint-module: "concurrency_process_tree_reclamation"
-      quint-import-path: "./de-library/engineering/concurrency/process-tree-reclamation/ProcessTreeReclamation"
-      lean-module: "DeterministicEngineering.Engineering.GitopsSubprocessConfinementAndArgInjection"
-      invariants: '("safety")
-      summary: "Process-group containment and OS subprocess tree reclamation.")
-    (make-formal-entry
-      model-id: "engineering.concurrency.buffer-ratchet-reclamation"
-      domain-module: "backpressure-memory"
-      quint-module: "concurrency_buffer_ratchet"
-      quint-import-path: "./de-library/engineering/concurrency/buffer-ratchet-reclamation/BufferRatchetReclamation"
-      lean-module: "DeterministicEngineering.Engineering.BoundaryConservation"
-      invariants: '("safety")
-      summary: "Buffer high-water-mark reclamation and anti-ratchet memory hygiene.")
-    (make-formal-entry
-      model-id: "engineering.defense.epistemic-state-lattice"
-      domain-module: "defensive-boundaries"
-      quint-module: "epistemic_state_lattice"
-      quint-import-path: "./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice"
-      lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
-      invariants: '("safety")
-      summary: "P1/P3 defense: preserve Conflict/PendingScope without silent fallback collapse.")
-    (make-formal-entry
-      model-id: "engineering.defense.unknown-effect-retry"
-      domain-module: "defensive-boundaries"
-      quint-module: "unknown_effect_retry"
-      quint-import-path: "./de-library/engineering/defense/unknown-effect-retry/UnknownEffectRetry"
-      lean-module: "DeterministicEngineering.Core.Stability"
-      invariants: '("safety")
-      summary: "P2 defense: TOCTOU authority check and idempotency gate under unknown remote effect.")
-    (make-formal-entry
-      model-id: "engineering.defense.tool-sandbox-rpc-boundary"
-      domain-module: "defensive-governance"
-      quint-module: "tool_sandbox_rpc_boundary"
-      quint-import-path: "./de-library/engineering/defense/tool-sandbox-rpc-boundary/ToolSandboxRpcBoundary"
-      lean-module: "DeterministicEngineering.Engineering.HookPolicyAndProtocolContractConfinement"
-      invariants: '("safety")
-      summary: "AR02 defense: fail-closed tool execution confinement across RPC/sandbox boundary.")
-    (make-formal-entry
-      model-id: "engineering.defense.agent-patch-governance"
-      domain-module: "defensive-governance"
-      quint-module: "agent_patch_governance"
-      quint-import-path: "./de-library/engineering/defense/agent-patch-governance/AgentPatchGovernance"
-      lean-module: "DeterministicEngineering.Core.AiGovernance"
-      invariants: '("safety")
-      summary: "AR01/AR05 defense: AI patch admission, non-self-certification, and human SoD.")
-    (make-formal-entry
-      model-id: "engineering.defense.capability-attenuation"
-      domain-module: "defensive-governance"
-      quint-module: "capability_attenuation"
-      quint-import-path: "./de-library/engineering/defense/capability-attenuation/CapabilityAttenuation"
-      lean-module: "DeterministicEngineering.Engineering.ControlPlaneAuthAndGovernanceConfinement"
-      invariants: '("safety")
-      summary: "AR03 defense: monotonic authority attenuation and live revocation.")
-    (make-formal-entry
-      model-id: "engineering.defense.difc-exfiltration-fence"
-      domain-module: "defensive-governance"
-      quint-module: "difc_exfiltration_fence"
-      quint-import-path: "./de-library/engineering/defense/difc-exfiltration-fence/DifcExfiltrationFence"
-      lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
-      invariants: '("safety")
-      summary: "AR04 defense: untrusted context IFC taint confinement and exfiltration fence.")
-    (make-formal-entry
-      model-id: "engineering.defense.policy-admission-sufficiency"
-      domain-module: "defense-profiles"
-      quint-module: "policy_admission_sufficiency"
-      quint-import-path: "./de-library/engineering/defense/policy-admission-sufficiency/PolicyAdmissionSufficiency"
-      lean-module: "DeterministicEngineering.Core.MetaGovernance"
-      invariants: '("safety")
-      summary: "Monotonic policy admission floor without blindspots or weakening.")
-    (make-formal-entry
-      model-id: "engineering.defense.release-sod-rollback"
-      domain-module: "defensive-governance"
-      quint-module: "release_sod_rollback"
-      quint-import-path: "./de-library/engineering/defense/release-sod-rollback/ReleaseSodRollback"
-      lean-module: "DeterministicEngineering.Engineering.HitlAndCoevolution"
-      invariants: '("safety")
-      summary: "AR05 defense: Separation of Duties and anti-rollback release governance.")
-    (make-formal-entry
-      model-id: "threat.zero-trust.zero-trust-pep-pdp"
-      domain-module: "gateway-profiles"
-      quint-module: "zero_trust_pep_pdp"
-      quint-import-path: "./de-library/threat/zero-trust/zero-trust-pep-pdp/ZeroTrustPepPdp"
-      lean-module: "DeterministicEngineering.Engineering.HostAuthorizationBridge"
-      invariants: '("safety")
-      summary: "Zero-trust PEP/PDP fail-closed authorization boundary.")))
-
 (def (non-empty-str? v)
   (and (string? v) (> (string-length v) 0)))
 
@@ -319,32 +143,6 @@
   (delete-duplicates/hash
    (filter non-empty-str?
            (map tok->str (if (list? v) v '())))))
-
-(def (lookup-de-formal-library-entry key)
-  (def target (tok->str key))
-  (let loop ((xs DeFormalLibraryCatalog))
-    (cond
-     ((null? xs) #f)
-     ((or (equal? (.get (car xs) model-id) target)
-          (equal? (.get (car xs) quint-module) target)
-          (equal? (.get (car xs) lean-module) target)
-          (equal? (.get (car xs) domain-module) target))
-      (car xs))
-     (else (loop (cdr xs))))))
-
-(def (project-formal-library-catalog-for-modules active-modules)
-  (def mods (normalize-str-list active-modules))
-  (def core-defense '("defensive-boundaries" "defensive-governance"))
-  (def matched
-    (filter
-      (lambda (entry)
-        (let ((dm (.get entry domain-module))
-              (mid (.get entry model-id)))
-          (or (member dm mods)
-              (member mid mods)
-              (member dm core-defense))))
-      DeFormalLibraryCatalog))
-  (if (pair? matched) matched (list (car DeFormalLibraryCatalog))))
 
 (def (normalize-pair-rows raw key-a key-b)
   (filter-map
@@ -490,6 +288,19 @@
   (def mr-rows-of (.get mr-res rows-of))
   (def mr-findings (mr-rows-of 'mr_finding))
   (def mr-open-premises (mr-rows-of 'mr03_open_premise))
+  (def ai-patch-touches-dep-rows
+    (map (lambda (p) (list subject (car p) (cadr p)))
+         (normalize-pair-rows
+           (dag-ref dag-datum 'aiPatchTouchesDep (dag-ref dag-datum 'ai-patch-touches-dep '()))
+           'step 'depKey)))
+  (def step-security-dep-rows
+    (normalize-pair-rows
+      (dag-ref dag-datum 'stepSecurityDeps (dag-ref dag-datum 'step-security-deps '()))
+      'step 'depKey))
+  (def ai-claimed-proof-reuse-rows
+    (map (lambda (st) (list subject st))
+         (normalize-str-list
+           (dag-ref dag-datum 'aiClaimedProofReuse (dag-ref dag-datum 'ai-claimed-proof-reuse '())))))
   ;; Run Phase 4 ASCENT (AR01-AR05)
   (def ar-res
     (run-dag-ascent-program
@@ -504,9 +315,9 @@
         (cons 'step_countermodel step-countermodel-rows)
         (cons 'declared_ai_control ai-control-rows)
         (cons 'declared_role_binding role-binding-rows)
-        (cons 'ai_patch_touches_dep '())
-        (cons 'step_security_dep '())
-        (cons 'ai_claimed_proof_reuse '()))))
+        (cons 'ai_patch_touches_dep ai-patch-touches-dep-rows)
+        (cons 'step_security_dep step-security-dep-rows)
+        (cons 'ai_claimed_proof_reuse ai-claimed-proof-reuse-rows))))
   (def ar-rows-of (.get ar-res rows-of))
   (def ar-findings (ar-rows-of 'ar_finding))
   (def step-ids (map (lambda (st) (.get st step-id)) parsed-steps))
@@ -517,6 +328,12 @@
               (or (not (member (car e) unique-step-ids))
                   (not (member (cadr e) unique-step-ids))))
             dag-edges))
+  ;; Resolve all DE Formal Library references triggered by the DAG (fail closed on hallucinated refs).
+  (def step-lib-refs
+    (delete-duplicates/hash
+      (filter non-empty-str? (map (lambda (st) (.get st de-library-ref)) parsed-steps))))
+  (def unresolved-lib-refs
+    (filter (lambda (ref) (not (lookup-de-formal-library-entry ref))) step-lib-refs))
   (def computed-waves
     (if (and (pair? parsed-steps) (not has-duplicate-steps?) (null? dangling-edges))
       (partition-dag-frontier-waves parsed-steps dag-edges)
@@ -536,6 +353,10 @@
       (if (pair? dangling-edges)
         '("verificationDag contains dagEdges referencing unknown step identifiers")
         '())
+      (if (pair? unresolved-lib-refs)
+        (map (lambda (ref) (string-append "verificationDag references unknown deLibraryRef: " ref))
+             unresolved-lib-refs)
+        '())
       (if wave-cycle?
         '("verificationDag contains a dependency cycle across explicit and implicit exclusivity edges")
         '())))
@@ -547,10 +368,6 @@
     (if (and admitted? (list? computed-waves))
       computed-waves
       '()))
-  ;; Resolve all DE Formal Library references triggered by the DAG.
-  (def step-lib-refs
-    (delete-duplicates/hash
-      (filter non-empty-str? (map (lambda (st) (.get st de-library-ref)) parsed-steps))))
   (def resolved-library-entries
     (delete-duplicates/hash
       (append
@@ -570,5 +387,6 @@
       funflow-waves: funflow-waves
       de-modules: de-modules
       step-library-refs: step-lib-refs
+      unresolved-library-refs: unresolved-lib-refs
       resolved-library-entries: resolved-library-entries
       step-count: (length parsed-steps)))

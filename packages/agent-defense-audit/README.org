@@ -18,18 +18,19 @@ zero Bun, zero Node.js, zero Python).
 **Role of This TypeScript Package (Secondary External Shim Only)**:
 =@deterministic-engineering/agent-defense-audit= is strictly an optional,
 lightweight external compatibility shim for:
-1. Third-party TypeScript/JavaScript repositories needing TS Compiler API AST
-   inspection (=ts-ast-auditor.ts=); and
+1. Consuming structured ASP (=agent-semantic-protocols= / =semantic-open-edb.v1=)
+   findings (=asp-finding-contract.ts=; TypeScript AST extraction is owned
+   exclusively by ASP + Marlin, never hand-rolled in DE Library); and
 2. Bootstrap CI environments where the native Scheme-linked =aitia= binary is
    not yet installed.
 
 All core Marlin Agent Core, Aitia sidecar, and Coding Review platform paths
-MUST drive G2 auditing natively through Gerbil Scheme (=aitia=), never through
-this TypeScript shim.
+MUST drive G2 auditing natively through Gerbil Scheme (=aitia=) and ASP
+(=agent-semantic-protocols=), never through a hand-rolled TS AST lexer.
 
-* Supported Languages (External Compatibility Shim)
+* Supported Surfaces (External Compatibility Shim)
 
-- TypeScript / JavaScript (=ts-ast-auditor.ts=)
+- TypeScript / JavaScript (=asp-finding-contract.ts= via ASP =semantic-open-edb.v1=)
 - C / C++ (=multi-lang-auditor.ts=)
 - Rust (=multi-lang-auditor.ts=)
 - Go (=multi-lang-auditor.ts=)

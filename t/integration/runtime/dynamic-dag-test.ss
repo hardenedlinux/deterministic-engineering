@@ -172,4 +172,54 @@
                 (edges . (("s1" "ghost-step")))))
              (res (evaluate-dynamic-verification-dag dag-dangling)))
         (check-equal? (.get res admitted?) #f)
-        (check (pair? (.get res schema-errors)) => #t)))))
+        (check (pair? (.get res schema-errors)) => #t)))
+
+    (test-case "MR09, AR01 proof-reuse wiring, hallucinated deLibraryRef refusal & 38-model formal catalog"
+      ;; 1. MR09: declared obligation with NO covering step MUST fail closed pre-flight
+      (let* ((dag-uncovered
+              `((subject . "dropped-obligation")
+                (obligations . (("ob-critical-safety" "bounded-interleaving")
+                                ("ob-trivial" "unbounded-invariant")))
+                (nodes . (((step . "s-only-trivial")
+                           (obligation . "ob-trivial")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))))
+             (res (evaluate-dynamic-verification-dag dag-uncovered)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res mr-admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "MR09")) (.get res mr-findings)) #t) => #t))
+
+      ;; 2. AR01: aiPatchTouchesDep + stepSecurityDeps + aiClaimedProofReuse MUST block invalid proof reuse
+      (let* ((dag-bad-reuse
+              `((subject . "stale-proof-reuse")
+                (aiPatchTouchesDep . (("s-lean" "dep-auth-policy")))
+                (stepSecurityDeps . (("s-lean" "dep-auth-policy")))
+                (aiClaimedProofReuse . ("s-lean"))
+                (nodes . (((step . "s-lean")
+                           (obligation . "ob-auth")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))))
+             (res (evaluate-dynamic-verification-dag dag-bad-reuse)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res ar-admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "AR01")) (.get res ar-findings)) #t) => #t))
+
+      ;; 3. Hallucinated deLibraryRef MUST fail closed in schema-errors
+      (let* ((dag-hallucinated-ref
+              `((subject . "hallucinated-ref")
+                (nodes . (((step . "s1")
+                           (obligation . "ob-x")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant")
+                           (deLibraryRef . "engineering.defense.nonexistent-model-xyz"))))))
+             (res (evaluate-dynamic-verification-dag dag-hallucinated-ref)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res unresolved-library-refs) '("engineering.defense.nonexistent-model-xyz"))
+        (check (pair? (.get res schema-errors)) => #t))
+
+      ;; 4. Expanded DeFormalLibraryCatalog covers R1-R17 & B14-B21 frontier models
+      (check (>= (length DeFormalLibraryCatalog) 38) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.mcp-tool-supply-chain-integrity")) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.skill-supply-chain-sandbox-fence")) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.zk-selective-disclosure")) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.model-weight-inference-attestation")) => #t))))

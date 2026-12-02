@@ -17,7 +17,11 @@
  */
 
 import {createHash} from 'node:crypto';
-import type {AstAuditFinding} from './ts-ast-auditor.ts';
+import {
+  evaluateAspOpenEdbSummary,
+  type AspOpenEdbReviewSummary,
+  type AstAuditFinding,
+} from './asp-finding-contract.ts';
 import {
   auditUnifiedDiff,
   detectAuditLanguage,
@@ -186,6 +190,8 @@ export interface AgentPatchProposal {
   files: Record<string, string>;
   /** Agent's prose claim — recorded strictly as untrusted telemetry, NEVER evidence */
   proseClaim: string;
+  /** Optional structured ASP (`semantic-open-edb.v1`) findings from Marlin/ASP */
+  aspOpenEdbSummary?: AspOpenEdbReviewSummary;
 }
 
 export interface IndependentOracleResult {
@@ -249,8 +255,16 @@ export function runGovernedAgentRepairLoop(options: GovernedRepairLoopOptions): 
     // Gate 1: Scope & Protected-File Fence
     const scopeReports = evaluateScopeFence(touchedFiles, options.scopePolicy);
 
-    // Gate 2: Multi-Language Added-Line AST + Diff-Delta Obligation Deletion Audit
-    const astAndDiffReports = auditUnifiedDiff(unifiedDiff, rel => effectiveFiles[rel] ?? null);
+    // Gate 2: ASP Open-EDB Findings + Diff-Delta Obligation Deletion Audit
+    const diffReports = auditUnifiedDiff(unifiedDiff, rel => effectiveFiles[rel] ?? null);
+    const aspReports: MultiLangAuditReport[] = proposal.aspOpenEdbSummary
+      ? evaluateAspOpenEdbSummary(proposal.aspOpenEdbSummary).map(r => ({
+          ...r,
+          language: detectAuditLanguage(r.fileName) ?? 'typescript',
+          scopedToAddedLines: true,
+        }))
+      : [];
+    const astAndDiffReports = [...diffReports, ...aspReports];
 
     const allAuditReports = [...scopeReports, ...astAndDiffReports];
     const scopeViolationCount = scopeReports.reduce((acc, r) => acc + r.findings.length, 0);

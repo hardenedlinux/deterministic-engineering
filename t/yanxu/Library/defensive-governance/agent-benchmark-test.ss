@@ -61,4 +61,30 @@
       (def r16 (audit-scheme-defensive-datums
                  (read-scheme-file-datums "library/defensive-governance/objects.ss")))
       (check-equal? (.get r16 passed?) #t)
-      (check-equal? (.get r16 findings) '()))))
+      (check-equal? (.get r16 findings) '()))
+
+    (yuanxu-test-case "catches Scheme #f/(void)/log-and-swallow, require-dependency-manifest?: #f & passed?: #t fabrication"
+      ;; with-catch returning #f
+      (def r-false (audit-scheme-defensive-datums
+                    '((def (swallow-f x) (with-catch (lambda (_) #f) (lambda () (check x)))))))
+      (check-equal? (.get r-false passed?) #f)
+      (check-equal? (and (memq 'silent-fallback (map car (.get r-false findings))) #t) #t)
+
+      ;; with-catch returning (void) after logging
+      (def r-log (audit-scheme-defensive-datums
+                  '((def (swallow-log x)
+                      (with-catch (lambda (e) (displayln e) (void)) (lambda () (check x)))))))
+      (check-equal? (.get r-log passed?) #f)
+      (check-equal? (and (memq 'silent-fallback (map car (.get r-log findings))) #t) #t)
+
+      ;; floor-weakening via require-dependency-manifest?: #f
+      (def r-dep (audit-scheme-defensive-datums
+                  '((def weak (.o require-dependency-manifest?: #f)))))
+      (check-equal? (.get r-dep passed?) #f)
+      (check-equal? (and (memq 'floor-weakening (map car (.get r-dep findings))) #t) #t)
+
+      ;; fabricated-evidence via passed?: #t paired with evidence: '()
+      (def r-pass (audit-scheme-defensive-datums
+                   '((def stub (.o passed?: #t evidence: '())))))
+      (check-equal? (.get r-pass passed?) #f)
+      (check-equal? (and (memq 'fabricated-evidence (map car (.get r-pass findings))) #t) #t))))

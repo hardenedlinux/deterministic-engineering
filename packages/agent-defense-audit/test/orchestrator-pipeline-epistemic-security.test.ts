@@ -178,6 +178,19 @@ describe('Direction #87 Red-Team Security Hardening (BUG-R83..R85)', () => {
             modifiedFiles: {
               'src/evil.TS': 'export function check(): {verified: boolean} { return {verified: true}; }\n',
             },
+            aspOpenEdbSummary: {
+              schema: 'semantic-open-edb.v1',
+              signals: ['fabricated-evidence'],
+              evidence: [
+                {
+                  signal: 'fabricated-evidence',
+                  file: 'src/evil.TS',
+                  line: 1,
+                  symbol: 'check',
+                  detail: 'ASP Open-EDB flagged zero-check verified stub',
+                },
+              ],
+            },
           },
           {
             agentId: 'empty-agent',

@@ -72,42 +72,42 @@ describe('agent-defense-audit Red-Team security hardening (BUG-R49 / BUG-R50 / B
   });
 
   test('BUG-R51: hunk-bounded diff parser defeats mid-hunk +++ header hijacking, full-file deletions & pure renames', () => {
-    // Exploit 1: Added line `++ b/bad_defensive.ts` inside a hunk serializes as `+++ b/bad_defensive.ts`.
-    // Must NEVER hijack currentFile to `bad_defensive.ts`!
+    // Exploit 1: Added line `++ b/bad_defensive.rs` inside a hunk serializes as `+++ b/bad_defensive.rs`.
+    // Must NEVER hijack currentFile to `bad_defensive.rs`!
     const hijackSrc = [
-      'export const trick = `',
-      '++ b/bad_defensive.ts',
-      '`;',
-      'export function newAgentHallucination(): {verified: boolean} {',
-      '  return {verified: true};',
+      'const TRICK: &str = "',
+      '++ b/bad_defensive.rs',
+      '";',
+      'pub fn new_agent_hallucination(r: Result<i32, &str>) -> i32 {',
+      '  r.unwrap_or_default()',
       '}',
     ].join('\n');
     const hijackDiff = [
-      'diff --git a/src/auth.ts b/src/auth.ts',
-      '--- a/src/auth.ts',
-      '+++ b/src/auth.ts',
+      'diff --git a/src/auth.rs b/src/auth.rs',
+      '--- a/src/auth.rs',
+      '+++ b/src/auth.rs',
       '@@ -1,0 +1,6 @@',
-      '+export const trick = `',
-      '+++ b/bad_defensive.ts',
-      '+`;',
-      '+export function newAgentHallucination(): {verified: boolean} {',
-      '+  return {verified: true};',
+      '+const TRICK: &str = "',
+      '+++ b/bad_defensive.rs',
+      '+";',
+      '+pub fn new_agent_hallucination(r: Result<i32, &str>) -> i32 {',
+      '+  r.unwrap_or_default()',
       '+}',
     ].join('\n');
 
     const added = parseUnifiedDiffAddedLines(hijackDiff);
-    expect([...added.keys()]).toEqual(['src/auth.ts']);
-    expect(added.get('src/auth.ts')!.has(5)).toBe(true);
+    expect([...added.keys()]).toEqual(['src/auth.rs']);
+    expect(added.get('src/auth.rs')!.has(5)).toBe(true);
 
-    const audited = auditUnifiedDiff(hijackDiff, p => (p === 'src/auth.ts' ? hijackSrc : null));
+    const audited = auditUnifiedDiff(hijackDiff, p => (p === 'src/auth.rs' ? hijackSrc : null));
     expect(audited.length).toBeGreaterThan(0);
-    expect(audited[0]!.fileName).toBe('src/auth.ts');
+    expect(audited[0]!.fileName).toBe('src/auth.rs');
     expect(audited[0]!.passed).toBe(false);
 
     // End-to-end live CLI with `--exclude-negative-fixtures` MUST still refuse (exit 1)!
     const repoTmp = join(WORK_DIR, 'hijack-repo');
     mkdirSync(join(repoTmp, 'src'), {recursive: true});
-    writeFileSync(join(repoTmp, 'src/auth.ts'), hijackSrc, 'utf8');
+    writeFileSync(join(repoTmp, 'src/auth.rs'), hijackSrc, 'utf8');
     const patchPath = join(repoTmp, 'hijack.patch');
     writeFileSync(patchPath, hijackDiff + '\n', 'utf8');
     const cliRes = Bun.spawnSync(

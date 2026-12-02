@@ -6,7 +6,7 @@
  *
  * Covers 6 languages used across this repository and consuming production repos
  * with zero external parser dependencies and exact 1-based line/column locations:
- *   - TypeScript / JavaScript (.ts, .tsx, .js, .mjs) -> delegates to ts-ast-auditor.ts
+ *   - TypeScript / JavaScript (.ts, .tsx, .js, .mjs) -> delegated to ASP (`agent-semantic-protocols` / `asp-finding-contract.ts`); zero hand-rolled TS lexer
  *   - C / C++ (.c, .h, .cc, .cpp, .hpp)             -> balanced C-family lexer & block auditor
  *   - Rust (.rs)                                     -> nested-comment Rust lexer & structural auditor
  *   - Go (.go)                                       -> Go lexer (incl. raw backtick strings) & err/recover/stub auditor
@@ -18,11 +18,12 @@
 
 import {extname} from 'node:path';
 import {
-  auditTypeScriptSource,
+  evaluateAspOpenEdbSummary,
+  type AspOpenEdbReviewSummary,
   type AstAuditFinding,
   type HallucinationClass,
   type TsAgentAuditReport,
-} from './ts-ast-auditor.ts';
+} from './asp-finding-contract.ts';
 
 export type SupportedAuditLanguage = 'typescript' | 'c-cpp' | 'rust' | 'go' | 'scheme';
 
@@ -1595,14 +1596,19 @@ export function auditSourceByPath(
   sourceText: string,
   fileName: string,
   addedLines?: ReadonlySet<number>,
+  aspSummary?: AspOpenEdbReviewSummary,
 ): MultiLangAuditReport | null {
   const lang = detectAuditLanguage(fileName);
   if (!lang) return null;
 
   let raw: MultiLangAuditReport;
   if (lang === 'typescript') {
-    const tsReport = auditTypeScriptSource(sourceText, fileName);
-    raw = makeReport(fileName, 'typescript', tsReport.findings, false);
+    // TypeScript AST extraction is owned exclusively by ASP (`agent-semantic-protocols`)
+    // and Marlin (`open_edb.rs`); DE Library consumes structured ASP Open-EDB facts only.
+    const aspFindings = aspSummary
+      ? evaluateAspOpenEdbSummary(aspSummary, fileName).flatMap(r => r.findings)
+      : [];
+    raw = makeReport(fileName, 'typescript', aspFindings, false);
   } else if (lang === 'c-cpp') {
     raw = auditCCppAgentSource(sourceText, fileName);
   } else if (lang === 'rust') {

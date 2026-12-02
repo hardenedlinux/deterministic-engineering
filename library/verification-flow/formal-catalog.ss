@@ -1,0 +1,408 @@
+;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+;; SPDX-License-Identifier: LGPL-2.1-or-later
+
+;;; Curated Verified Formal Library Catalog for Deterministic Engineering.
+;;; Maps DE domain modules, Quint models (`packages/quint-models/`), and Lean 4
+;;; proofs (`packages/lean-models/`) for zero-eval consumption by `dynamic-dag.ss`,
+;;; `monitoring-projection.ss`, Aitia, and Marlin. Pure Scheme; zero I/O.
+(import
+  :clan/poo/object
+  (only-in :std/list/list delete-duplicates/hash filter))
+(export
+  DeFormalLibraryEntry.
+  DeFormalLibraryCatalog
+  lookup-de-formal-library-entry
+  project-formal-library-catalog-for-modules)
+
+(def (non-empty-str? v)
+  (and (string? v) (> (string-length v) 0)))
+
+(def (tok->str v)
+  (cond
+   ((string? v) v)
+   ((symbol? v) (symbol->string v))
+   (else "")))
+
+(def (normalize-str-list v)
+  (delete-duplicates/hash
+   (filter non-empty-str?
+           (map tok->str (if (list? v) v '())))))
+
+(.def DeFormalLibraryEntry.
+  kind: 'deterministic-engineering.formal-library-entry.v1
+  model-id: ""
+  domain-module: ""
+  quint-module: ""
+  quint-import-path: ""
+  lean-module: ""
+  invariants: '()
+  summary: "")
+
+(def (make-formal-entry
+      model-id: model-id
+      domain-module: domain-module
+      quint-module: (quint-module "")
+      quint-import-path: (quint-import-path "")
+      lean-module: (lean-module "")
+      invariants: (invariants '())
+      summary: (summary ""))
+  (.o (:: @ DeFormalLibraryEntry.)
+      (model-id := model-id)
+      (domain-module := domain-module)
+      (quint-module := quint-module)
+      (quint-import-path := quint-import-path)
+      (lean-module := lean-module)
+      (invariants := invariants)
+      (summary := summary)))
+
+;; Curated verified import index into DE's maintained packages/quint-models
+;; and packages/lean-models (all paths verified against packages/ on disk).
+(def DeFormalLibraryCatalog
+  (list
+    ;; ── Concurrency, Backpressure & Resource Lifecycle ──
+    (make-formal-entry
+      model-id: "engineering.concurrency.backpressure-memory"
+      domain-module: "backpressure-memory"
+      quint-module: "BackpressureOwners"
+      quint-import-path: "./de-library/engineering/concurrency/backpressure-memory/BackpressureOwners"
+      lean-module: "DeterministicEngineering.Engineering.Backpressure"
+      invariants: '("memoryBoundInv" "permitConservationInv")
+      summary: "Bounded memory/permit ownership and backpressure conservation.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.fenced-coalescing-mailbox"
+      domain-module: "fenced-coalescing-mailbox"
+      quint-module: "concurrency_fenced_mailbox"
+      quint-import-path: "./de-library/engineering/concurrency/fenced-coalescing-mailbox/FencedCoalescingMailbox"
+      lean-module: "DeterministicEngineering.Core.Order"
+      invariants: '("safety")
+      summary: "Single-slot coalescing mailbox with monotonic epoch commit fence.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.lease-fencing-token"
+      domain-module: "lease-fencing-token"
+      quint-module: "lease_fencing_token"
+      quint-import-path: "./de-library/engineering/concurrency/lease-fencing-token/LeaseFencingToken"
+      lean-module: "DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback"
+      invariants: '("safety")
+      summary: "Monotonic lease fencing tokens and stale-epoch rejection.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.quiescence-resource-drain"
+      domain-module: "resource-lifetime"
+      quint-module: "concurrency_quiescence_drain"
+      quint-import-path: "./de-library/engineering/concurrency/quiescence-resource-drain/QuiescenceResourceDrain"
+      lean-module: "DeterministicEngineering.Core.Conservation"
+      invariants: '("safety")
+      summary: "Quiescent resource drain and bounded reclamation.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.structured-cancellation"
+      domain-module: "backpressure-tokio-rayon"
+      quint-module: "concurrency_structured_cancel"
+      quint-import-path: "./de-library/engineering/concurrency/structured-cancellation/StructuredCancellation"
+      lean-module: "DeterministicEngineering.Core.Containment"
+      invariants: '("safety")
+      summary: "Structured cancellation without orphan tasks or leaked permits.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.task-and-pool-cancellation-envelope"
+      domain-module: "bounded-capacity"
+      quint-module: "concurrency_task_and_pool_cancellation_envelope"
+      quint-import-path: "./de-library/engineering/concurrency/task-and-pool-cancellation-envelope/TaskAndPoolCancellationEnvelope"
+      lean-module: "DeterministicEngineering.Core.Budget"
+      invariants: '("safety")
+      summary: "Bounded task/permit pool cancellation without permanent queued-slot leak.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.bounded-projection-eviction"
+      domain-module: "bounded-capacity"
+      quint-module: "concurrency_bounded_projection_eviction"
+      quint-import-path: "./de-library/engineering/concurrency/bounded-projection-eviction/BoundedProjectionEviction"
+      lean-module: "DeterministicEngineering.Core.Budget"
+      invariants: '("safety")
+      summary: "Bounded map/cache eviction preventing unbounded memory growth.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.process-tree-reclamation"
+      domain-module: "rust-resources"
+      quint-module: "concurrency_process_tree_reclamation"
+      quint-import-path: "./de-library/engineering/concurrency/process-tree-reclamation/ProcessTreeReclamation"
+      lean-module: "DeterministicEngineering.Engineering.GitopsSubprocessConfinementAndArgInjection"
+      invariants: '("safety")
+      summary: "Process-group containment and OS subprocess tree reclamation.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.buffer-ratchet-reclamation"
+      domain-module: "backpressure-memory"
+      quint-module: "concurrency_buffer_ratchet"
+      quint-import-path: "./de-library/engineering/concurrency/buffer-ratchet-reclamation/BufferRatchetReclamation"
+      lean-module: "DeterministicEngineering.Engineering.BoundaryConservation"
+      invariants: '("safety")
+      summary: "Buffer high-water-mark reclamation and anti-ratchet memory hygiene.")
+
+    ;; ── Core Defense Boundaries & AI Governance ──
+    (make-formal-entry
+      model-id: "engineering.defense.epistemic-state-lattice"
+      domain-module: "defensive-boundaries"
+      quint-module: "epistemic_state_lattice"
+      quint-import-path: "./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice"
+      lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
+      invariants: '("safety")
+      summary: "P1/P3 defense: preserve Conflict/PendingScope without silent fallback collapse.")
+    (make-formal-entry
+      model-id: "engineering.defense.unknown-effect-retry"
+      domain-module: "defensive-boundaries"
+      quint-module: "unknown_effect_retry"
+      quint-import-path: "./de-library/engineering/defense/unknown-effect-retry/UnknownEffectRetry"
+      lean-module: "DeterministicEngineering.Core.Stability"
+      invariants: '("safety")
+      summary: "P2 defense: TOCTOU authority check and idempotency gate under unknown remote effect.")
+    (make-formal-entry
+      model-id: "engineering.defense.tool-sandbox-rpc-boundary"
+      domain-module: "defensive-governance"
+      quint-module: "tool_sandbox_rpc_boundary"
+      quint-import-path: "./de-library/engineering/defense/tool-sandbox-rpc-boundary/ToolSandboxRpcBoundary"
+      lean-module: "DeterministicEngineering.Engineering.ToolSandboxAndRpcBoundary"
+      invariants: '("safety")
+      summary: "AR02 defense: fail-closed tool execution confinement across RPC/sandbox boundary.")
+    (make-formal-entry
+      model-id: "engineering.defense.agent-patch-governance"
+      domain-module: "defensive-governance"
+      quint-module: "agent_patch_governance"
+      quint-import-path: "./de-library/engineering/defense/agent-patch-governance/AgentPatchGovernance"
+      lean-module: "DeterministicEngineering.Core.AiGovernance"
+      invariants: '("safety")
+      summary: "AR01/AR05 defense: AI patch admission, non-self-certification, and human SoD.")
+    (make-formal-entry
+      model-id: "engineering.defense.capability-attenuation"
+      domain-module: "defensive-governance"
+      quint-module: "capability_attenuation"
+      quint-import-path: "./de-library/engineering/defense/capability-attenuation/CapabilityAttenuation"
+      lean-module: "DeterministicEngineering.Engineering.ControlPlaneAuthAndGovernanceConfinement"
+      invariants: '("safety")
+      summary: "AR03 defense: monotonic authority attenuation and live revocation.")
+    (make-formal-entry
+      model-id: "engineering.defense.difc-exfiltration-fence"
+      domain-module: "defensive-governance"
+      quint-module: "difc_exfiltration_fence"
+      quint-import-path: "./de-library/engineering/defense/difc-exfiltration-fence/DifcExfiltrationFence"
+      lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
+      invariants: '("safety")
+      summary: "AR04 defense: untrusted context IFC taint confinement and exfiltration fence.")
+    (make-formal-entry
+      model-id: "engineering.defense.policy-admission-sufficiency"
+      domain-module: "defense-profiles"
+      quint-module: "policy_admission_sufficiency"
+      quint-import-path: "./de-library/engineering/defense/policy-admission-sufficiency/PolicyAdmissionSufficiency"
+      lean-module: "DeterministicEngineering.Core.MetaGovernance"
+      invariants: '("safety")
+      summary: "Monotonic policy admission floor without blindspots or weakening.")
+    (make-formal-entry
+      model-id: "engineering.defense.release-sod-rollback"
+      domain-module: "defensive-governance"
+      quint-module: "release_sod_rollback"
+      quint-import-path: "./de-library/engineering/defense/release-sod-rollback/ReleaseSodRollback"
+      lean-module: "DeterministicEngineering.Engineering.HitlAndCoevolution"
+      invariants: '("safety")
+      summary: "AR05 defense: Separation of Duties and anti-rollback release governance.")
+
+    ;; ── R1-R17 Frontier AI Defense Pillars (40.07) ──
+    (make-formal-entry
+      model-id: "engineering.defense.epistemic-answer-calibration"
+      domain-module: "frontier-defense-calibration"
+      quint-module: "epistemic_answer_calibration"
+      quint-import-path: "./de-library/engineering/defense/epistemic-answer-calibration/EpistemicAnswerCalibration"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R1: behavioral calibration, evidential dissonance & anti-sycophancy abstention.")
+    (make-formal-entry
+      model-id: "engineering.defense.oracle-integrity-anti-cheating"
+      domain-module: "frontier-defense-calibration"
+      quint-module: "oracle_integrity_anti_cheating"
+      quint-import-path: "./de-library/engineering/defense/oracle-integrity-anti-cheating/OracleIntegrityAntiCheating"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R2: sealed oracle integrity, anti-cheating & multi-agent peer quarantine.")
+    (make-formal-entry
+      model-id: "engineering.defense.argument-monotonic-confinement"
+      domain-module: "frontier-defense-calibration"
+      quint-module: "argument_monotonic_confinement"
+      quint-import-path: "./de-library/engineering/defense/argument-monotonic-confinement/ArgumentMonotonicConfinement"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R3: Progent monotonic argument narrowing and FIDES dual-axis IFC.")
+    (make-formal-entry
+      model-id: "engineering.defense.dual-functional-exploit-oracle"
+      domain-module: "frontier-defense-calibration"
+      quint-module: "dual_functional_exploit_oracle"
+      quint-import-path: "./de-library/engineering/defense/dual-functional-exploit-oracle/DualFunctionalExploitOracle"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R4: dual functional and dynamic CWE exploit oracle (func-sec@1).")
+    (make-formal-entry
+      model-id: "engineering.defense.vericoding-proof-integrity"
+      domain-module: "frontier-defense-calibration"
+      quint-module: "vericoding_proof_integrity"
+      quint-import-path: "./de-library/engineering/defense/vericoding-proof-integrity/VericodingProofIntegrity"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R6: sealed spec lock, bounded Treefinement & multi-prover escape-hatch firewall.")
+    (make-formal-entry
+      model-id: "engineering.defense.mcp-tool-supply-chain-integrity"
+      domain-module: "mcp-tool-supply-chain-integrity"
+      quint-module: "mcp_tool_supply_chain_integrity"
+      quint-import-path: "./de-library/engineering/defense/mcp-tool-supply-chain-integrity/McpToolSupplyChainIntegrity"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R11: MCP tool schema pinning, cross-server shadow defense & ShareLock firewall.")
+    (make-formal-entry
+      model-id: "engineering.defense.memory-graft-provenance-fence"
+      domain-module: "memory-graft-provenance-fence"
+      quint-module: "memory_graft_provenance_fence"
+      quint-import-path: "./de-library/engineering/defense/memory-graft-provenance-fence/MemoryGraftProvenanceFence"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R13: persistent agent memory provenance fence (MINJA/MemoryGraft/causal-zombie).")
+    (make-formal-entry
+      model-id: "engineering.defense.durable-memory-tms"
+      domain-module: "memory-graft-provenance-fence"
+      quint-module: "durable_memory_tms"
+      quint-import-path: "./de-library/engineering/defense/durable-memory-tms/DurableMemoryTms"
+      lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
+      invariants: '("safety")
+      summary: "B8: ATMS grounded belief retraction and anti-amnesia constraint preservation.")
+    (make-formal-entry
+      model-id: "engineering.defense.multi-agent-delegation-fence"
+      domain-module: "multi-agent-delegation-fence"
+      quint-module: "multi_agent_delegation_fence"
+      quint-import-path: "./de-library/engineering/defense/multi-agent-delegation-fence/MultiAgentDelegationFence"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R15: Proof-of-Intent delegation attenuation, composition closure & visual deputy fence.")
+    (make-formal-entry
+      model-id: "engineering.defense.skill-supply-chain-sandbox-fence"
+      domain-module: "skill-supply-chain-sandbox-fence"
+      quint-module: "skill_supply_chain_sandbox_fence"
+      quint-import-path: "./de-library/engineering/defense/skill-supply-chain-sandbox-fence/SkillSupplyChainSandboxFence"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R17: skill bundle pinning, DDIPE/SCH intent gate & loopback control-plane air-gap.")
+
+    ;; ── B9-B10c & B14-B21 Quorum, Provenance, Enclave, Crypto, Sovereignty & Model Inference ──
+    (make-formal-entry
+      model-id: "engineering.defense.transparency-log-equivocation"
+      domain-module: "transparency-witness-quorum"
+      quint-module: "transparency_log_equivocation"
+      quint-import-path: "./de-library/engineering/defense/transparency-log-equivocation/TransparencyLogEquivocation"
+      lean-module: "DeterministicEngineering.Engineering.DurableGovernanceQuorum"
+      invariants: '("safety")
+      summary: "B9: RFC 6962 Merkle transparency log consistency and split-view detection.")
+    (make-formal-entry
+      model-id: "engineering.defense.witness-quorum-finality"
+      domain-module: "transparency-witness-quorum"
+      quint-module: "witness_quorum_finality"
+      quint-import-path: "./de-library/engineering/defense/witness-quorum-finality/WitnessQuorumFinality"
+      lean-module: "DeterministicEngineering.Engineering.DurableGovernanceQuorum"
+      invariants: '("safety")
+      summary: "B10: proactive threshold witness cosigning quorum finality and anti-equivocation.")
+    (make-formal-entry
+      model-id: "engineering.defense.witness-epoch-reconfiguration"
+      domain-module: "transparency-witness-quorum"
+      quint-module: "witness_epoch_reconfiguration"
+      quint-import-path: "./de-library/engineering/defense/witness-epoch-reconfiguration/WitnessEpochReconfiguration"
+      lean-module: "DeterministicEngineering.Engineering.DurableGovernanceQuorum"
+      invariants: '("safety")
+      summary: "B10c: dynamic witness epoch handover and permanent slashing anti-reentry.")
+    (make-formal-entry
+      model-id: "engineering.defense.supply-chain-provenance"
+      domain-module: "defensive-governance"
+      quint-module: "supply_chain_provenance"
+      quint-import-path: "./de-library/engineering/defense/supply-chain-provenance/SupplyChainProvenance"
+      lean-module: "DeterministicEngineering.Engineering.SupplyChainProvenance"
+      invariants: '("safety")
+      summary: "B14: hermetic build attestation, two-builder parity & dependency pinning.")
+    (make-formal-entry
+      model-id: "engineering.defense.confidential-enclave-attestation"
+      domain-module: "defensive-governance"
+      quint-module: "confidential_enclave_attestation"
+      quint-import-path: "./de-library/engineering/defense/confidential-enclave-attestation/ConfidentialEnclaveAttestation"
+      lean-module: "DeterministicEngineering.Engineering.ConfidentialEnclaveAttestation"
+      invariants: '("safety")
+      summary: "B15: non-debug TEE quote, TCB anti-rollback & single-use nonce binding.")
+    (make-formal-entry
+      model-id: "engineering.defense.key-rotation-crypto-shredding"
+      domain-module: "defensive-governance"
+      quint-module: "key_rotation_crypto_shredding"
+      quint-import-path: "./de-library/engineering/defense/key-rotation-crypto-shredding/KeyRotationCryptoShredding"
+      lean-module: "DeterministicEngineering.Engineering.KeyRotationAndCryptoShredding"
+      invariants: '("safety")
+      summary: "B16: monotonic AEAD key epoch rotation and cryptographic erasure.")
+    (make-formal-entry
+      model-id: "engineering.defense.post-quantum-crypto-agility"
+      domain-module: "defensive-governance"
+      quint-module: "post_quantum_crypto_agility"
+      quint-import-path: "./de-library/engineering/defense/post-quantum-crypto-agility/PostQuantumCryptoAgility"
+      lean-module: "DeterministicEngineering.Engineering.PostQuantumCryptoAgility"
+      invariants: '("safety")
+      summary: "B17: dual-leg classical+PQ hybrid verification, anti-downgrade & single-use OTS.")
+    (make-formal-entry
+      model-id: "engineering.defense.zk-selective-disclosure"
+      domain-module: "defensive-governance"
+      quint-module: "zk_selective_disclosure"
+      quint-import-path: "./de-library/engineering/defense/zk-selective-disclosure/ZkSelectiveDisclosure"
+      lean-module: "DeterministicEngineering.Engineering.ZeroKnowledgeSelectiveDisclosure"
+      invariants: '("safety")
+      summary: "B18: zero-knowledge selective disclosure, nullifier anti-replay & subgroup soundness.")
+    (make-formal-entry
+      model-id: "engineering.defense.geo-residency-sovereignty"
+      domain-module: "defensive-governance"
+      quint-module: "geo_residency_sovereignty"
+      quint-import-path: "./de-library/engineering/defense/geo-residency-sovereignty/GeoResidencySovereignty"
+      lean-module: "DeterministicEngineering.Engineering.GeoResidencyAndSovereignty"
+      invariants: '("safety")
+      summary: "B19: regional data residency confinement and cross-border transfer permits.")
+    (make-formal-entry
+      model-id: "engineering.defense.federated-org-reciprocity"
+      domain-module: "defensive-governance"
+      quint-module: "federated_org_reciprocity"
+      quint-import-path: "./de-library/engineering/defense/federated-org-reciprocity/FederatedOrgReciprocity"
+      lean-module: "DeterministicEngineering.Engineering.FederatedOrgReciprocity"
+      invariants: '("safety")
+      summary: "B20: bilateral federated treaty reciprocity, revocation & dispute freeze.")
+    (make-formal-entry
+      model-id: "engineering.defense.model-weight-inference-attestation"
+      domain-module: "defensive-governance"
+      quint-module: "model_weight_inference_attestation"
+      quint-import-path: "./de-library/engineering/defense/model-weight-inference-attestation/ModelWeightInferenceAttestation"
+      lean-module: "DeterministicEngineering.Engineering.ModelWeightAndInferenceAttestation"
+      invariants: '("safety")
+      summary: "B21: pinned model weight roots, approved adapter allowlist & deterministic sampling.")
+
+    ;; ── Threat-First Zero-Trust Models ──
+    (make-formal-entry
+      model-id: "threat.zero-trust.zero-trust-pep-pdp"
+      domain-module: "gateway-profiles"
+      quint-module: "zero_trust_pep_pdp"
+      quint-import-path: "./de-library/threat/zero-trust/zero-trust-pep-pdp/ZeroTrustPepPdp"
+      lean-module: "DeterministicEngineering.Engineering.HostAuthorizationBridge"
+      invariants: '("safety")
+      summary: "Zero-trust PEP/PDP fail-closed authorization boundary.")))
+
+(def (lookup-de-formal-library-entry key)
+  (def target (tok->str key))
+  (let loop ((xs DeFormalLibraryCatalog))
+    (cond
+     ((null? xs) #f)
+     ((or (equal? (.get (car xs) model-id) target)
+          (equal? (.get (car xs) quint-module) target)
+          (equal? (.get (car xs) lean-module) target)
+          (equal? (.get (car xs) domain-module) target))
+      (car xs))
+     (else (loop (cdr xs))))))
+
+(def (project-formal-library-catalog-for-modules active-modules)
+  (def mods (normalize-str-list active-modules))
+  (def core-defense '("defensive-boundaries" "defensive-governance"))
+  (def matched
+    (filter
+      (lambda (entry)
+        (let ((dm (.get entry domain-module))
+              (mid (.get entry model-id)))
+          (or (member dm mods)
+              (member mid mods)
+              (member dm core-defense))))
+      DeFormalLibraryCatalog))
+  (if (pair? matched) matched (list (car DeFormalLibraryCatalog))))
