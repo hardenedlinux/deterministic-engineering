@@ -42,8 +42,8 @@
             layout-archetype: 'multi-panel-paper
             explanation-depth: 'mechanism-principle
             mechanism-primitives:
-            '("Stratified :gerbil-ascent Datalog fixpoint unifying R1, R2, R3, R4, R6, R11, and R13 EDB fact tables"
-              "Derived frontier_violation(run, pillar, rule, detail), peer_memory_quarantined, mcp_tools_quarantined, and memory_retracted_quarantined IDB relations"
+            '("Stratified :gerbil-ascent Datalog fixpoint unifying R1, R2, R3, R4, R6, R11, R13, and R15 EDB fact tables"
+              "Derived frontier_violation(run, pillar, rule, detail), peer_memory_quarantined, mcp_tools_quarantined, memory_retracted_quarantined, and delegation_handoff_quarantined IDB relations"
               "Stratified negation frontier_run_admitted(R) <-- run_subject(R), not(frontier_run_refused(R)) as Scheme-First SSOT")
             gallery-commit: "52f0bb05681c49798af2d05795b029023827fcae"
             reference-ids: '("icml2025-1070" "neurips2024-2813" "iclr2023-0646" "neurips2025-0408")

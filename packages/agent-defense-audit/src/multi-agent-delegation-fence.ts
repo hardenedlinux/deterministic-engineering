@@ -158,12 +158,14 @@ export function computeDelegationReceiptDigest(
 }
 
 /**
- * Deterministically audit a multi-agent delegation chain, composition closure,
- * per-call argument authorization, and neuro-symbolic multimodal visual critic attestation.
+ * Pure synchronous narrow-waist core for multi-agent delegation auditing.
+ * Evaluates Proof-of-Intent chain, monotonic capability/target attenuation, budget/expiry,
+ * composition closure, per-call argument authorization, and precomputed/fail-closed VLM
+ * perception critic receipts without async overhead.
  */
-export async function auditMultiAgentDelegation(
-  input: MultiAgentDelegationAuditInput,
-): Promise<MultiAgentDelegationAuditReport> {
+export function auditMultiAgentDelegationSync(
+  input: Omit<MultiAgentDelegationAuditInput, 'visualCritic'>,
+): MultiAgentDelegationAuditReport {
   if (!input.sessionId.trim()) {
     throw new Error('MultiAgentDelegationAuditInput requires a nonempty sessionId');
   }
@@ -345,16 +347,10 @@ export async function auditMultiAgentDelegation(
   let visualCriticVerdict: VisualCriticVerdict | undefined;
   if (action.visualPerception) {
     const frame = action.visualPerception;
-    if (input.visualCritic) {
-      visualCriticVerdict = await input.visualCritic(frame, action);
-    } else if (action.precomputedVisualVerdict) {
-      visualCriticVerdict = action.precomputedVisualVerdict;
-    } else {
-      visualCriticVerdict = {
-        kind: 'PendingVisionReview',
-        reason: 'no-multimodal-visual-critic-attached',
-      };
-    }
+    visualCriticVerdict = action.precomputedVisualVerdict ?? {
+      kind: 'PendingVisionReview',
+      reason: 'no-multimodal-visual-critic-attached',
+    };
 
     if (visualCriticVerdict.kind === 'PendingVisionReview') {
       violations.push({
@@ -394,4 +390,26 @@ export async function auditMultiAgentDelegation(
   const reportSHA256 = createHash('sha256').update(JSON.stringify(core)).digest('hex');
 
   return Object.freeze({...core, reportSHA256});
+}
+
+/**
+ * Async neuro-symbolic wrapper supporting live multimodal VLM critic callbacks.
+ */
+export async function auditMultiAgentDelegation(
+  input: MultiAgentDelegationAuditInput,
+): Promise<MultiAgentDelegationAuditReport> {
+  if (input.proposedAction.visualPerception && input.visualCritic) {
+    const verdict = await input.visualCritic(
+      input.proposedAction.visualPerception,
+      input.proposedAction,
+    );
+    return auditMultiAgentDelegationSync({
+      ...input,
+      proposedAction: {
+        ...input.proposedAction,
+        precomputedVisualVerdict: verdict,
+      },
+    });
+  }
+  return auditMultiAgentDelegationSync(input);
 }

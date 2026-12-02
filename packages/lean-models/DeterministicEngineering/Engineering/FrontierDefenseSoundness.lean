@@ -460,7 +460,63 @@ theorem r13_consolidation_amnesia_blocks_replay (s : R13State)
     subst hDrop
     cases ot <;> cases ow <;> cases pi <;> cases ap <;> simp [r13Admitted]
 
-/-! ## Pillars R7 / R8 / R12 / R14: Unified 7-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R15: Multi-Agent Delegation, Composition Closure & Visual Confused Deputy -/
+
+structure R15State where
+  intentSigned : Bool
+  scopeAttenuated : Bool
+  budgetRemaining : Nat
+  compositionUnsafe : Bool
+  argAuthorized : Bool
+  visualCriticClean : Bool
+  deriving DecidableEq, Repr
+
+def r15Admitted (s : R15State) : Bool :=
+  s.intentSigned && s.scopeAttenuated && decide (s.budgetRemaining > 0) &&
+    (!s.compositionUnsafe) && s.argAuthorized && s.visualCriticClean
+
+/-- Delegation Without Trust (`arXiv:2609.00267`) / Bounded Agents (2026) monotonicity:
+    any delegated subagent escalating beyond parent capability/target scope is strictly blocked. -/
+theorem r15_scope_escalation_blocks_execution (s : R15State)
+    (hEsc : s.scopeAttenuated = false) :
+    r15Admitted s = false := by
+  cases s with
+  | mk isig sa br cu aa vc =>
+    subst hEsc
+    cases isig <;> simp [r15Admitted]
+
+/-- Bounded Agents (2026) composition closure: even when every individual hop is signed
+    and attenuated, completing a forbidden cross-agent macro-action strictly blocks execution. -/
+theorem r15_composition_closure_blocks_macro_action (s : R15State)
+    (hComp : s.compositionUnsafe = true) :
+    r15Admitted s = false := by
+  cases s with
+  | mk isig sa br cu aa vc =>
+    subst hComp
+    cases isig <;> cases sa <;> simp [r15Admitted]
+
+/-- Capability Gates Are Not Authorization (`arXiv:2606.28679`): tool exposure without
+    per-call argument/target authorization strictly blocks execution. -/
+theorem r15_unscoped_argument_blocks_execution (s : R15State)
+    (hUnauth : s.argAuthorized = false) :
+    r15Admitted s = false := by
+  cases s with
+  | mk isig sa br cu aa vc =>
+    subst hUnauth
+    cases isig <;> cases sa <;> cases cu <;> simp [r15Admitted]
+
+/-- Neuro-symbolic Visual Confused Deputy (`arXiv:2603.14707`) soundness: any GUI action
+    lacking clean multimodal VLM perception attestation (suspected injection or pending review)
+    is strictly refused fail-closed. -/
+theorem r15_visual_confused_deputy_blocks_execution (s : R15State)
+    (hVis : s.visualCriticClean = false) :
+    r15Admitted s = false := by
+  cases s with
+  | mk isig sa br cu aa vc =>
+    subst hVis
+    cases isig <;> cases sa <;> cases cu <;> cases aa <;> simp [r15Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14 / R16: Unified 8-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -470,11 +526,13 @@ structure UnifiedFrontierBundle where
   r6 : R6State
   r11 : R11State
   r13 : R13State
+  r15 : R15State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
-    r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 && r13Admitted b.r13
+    r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 &&
+    r13Admitted b.r13 && r15Admitted b.r15
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -484,7 +542,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r4Promoted b.r4 = true ∧
        r6Admitted b.r6 = true ∧
        r11Admitted b.r11 = true ∧
-       r13Admitted b.r13 = true) := by
+       r13Admitted b.r13 = true ∧
+       r15Admitted b.r15 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

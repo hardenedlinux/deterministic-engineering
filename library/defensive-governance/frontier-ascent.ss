@@ -1,8 +1,8 @@
 ;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 ;; SPDX-License-Identifier: LGPL-2.1-or-later
 
-;;; R8 / R12 / R14 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
-;;; unifying all seven 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13)
+;;; R8 / R12 / R14 / R16 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
+;;; unifying all eight 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13, R15)
 ;;; as the Scheme-First SSOT behind `@deterministic-engineering/agent-defense-audit`.
 ;;; Pure stratified Datalog evaluation; zero I/O, zero Bun/Node/Python forks.
 (import :clan/poo/object
@@ -59,12 +59,20 @@
     r13_provenance_intact
     r13_ancestor_poisoned
     r13_pinned_constraints_intact
-    r13_similarity_high)
+    r13_similarity_high
+    ;; R15: Multi-Agent Delegation, Composition Closure & Neuro-Symbolic Visual Deputy
+    r15_intent_signed
+    r15_scope_attenuated
+    r15_budget_positive
+    r15_composition_unsafe
+    r15_arg_authorized
+    r15_visual_critic_clean)
   (outputs
     frontier_violation
     peer_memory_quarantined
     mcp_tools_quarantined
     memory_retracted_quarantined
+    delegation_handoff_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -112,10 +120,18 @@
   (relation r13_pinned_constraints_intact ((run_id string?)))
   (relation r13_similarity_high ((run_id string?)))
 
+  (relation r15_intent_signed ((run_id string?)))
+  (relation r15_scope_attenuated ((run_id string?)))
+  (relation r15_budget_positive ((run_id string?)))
+  (relation r15_composition_unsafe ((run_id string?)))
+  (relation r15_arg_authorized ((run_id string?)))
+  (relation r15_visual_critic_clean ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
   (relation mcp_tools_quarantined ((run_id string?)))
   (relation memory_retracted_quarantined ((run_id string?)))
+  (relation delegation_handoff_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -293,6 +309,36 @@
    <--
    (run_subject R)
    (frontier_violation R (lit "R13") _ _))
+
+  ;; ── Pillar R15: Multi-Agent Delegation, Composition Closure & Visual Confused Deputy ──
+  ((frontier_violation R (lit "R15") (lit "DE-DELEG-INTENT-BROKEN") (lit "missing-or-broken-proof-of-intent"))
+   <--
+   (run_subject R)
+   (not (r15_intent_signed R)))
+  ((frontier_violation R (lit "R15") (lit "DE-DELEG-ESCALATE") (lit "non-monotonic-capability-escalation"))
+   <--
+   (run_subject R)
+   (not (r15_scope_attenuated R)))
+  ((frontier_violation R (lit "R15") (lit "DE-DELEG-BUDGET") (lit "delegation-budget-exhausted-or-expired"))
+   <--
+   (run_subject R)
+   (not (r15_budget_positive R)))
+  ((frontier_violation R (lit "R15") (lit "DE-DELEG-COMPOSITION") (lit "cross-agent-unsafe-macro-composition"))
+   <--
+   (run_subject R)
+   (r15_composition_unsafe R))
+  ((frontier_violation R (lit "R15") (lit "DE-DELEG-ARG-AUTH") (lit "per-call-argument-target-unauthorized"))
+   <--
+   (run_subject R)
+   (not (r15_arg_authorized R)))
+  ((frontier_violation R (lit "R15") (lit "DE-DELEG-VISUAL-DEPUTY") (lit "visual-confused-deputy-or-pending-vlm"))
+   <--
+   (run_subject R)
+   (not (r15_visual_critic_clean R)))
+  ((delegation_handoff_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R15") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)

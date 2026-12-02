@@ -15,9 +15,10 @@ import {
 import {computeOracleManifestDigest} from '../src/oracle-integrity-auditor.ts';
 import {computeMcpToolSchemaDigest} from '../src/mcp-tool-supply-chain.ts';
 import {computeMemoryRecordDigest} from '../src/memory-graft-provenance-fence.ts';
+import {computeDelegationReceiptDigest} from '../src/multi-agent-delegation-fence.ts';
 import {sha256Text} from '../src/vericoding-proof-integrity.ts';
 
-function makeCleanSevenPillarBundle(): FrontierDefenseGateInput {
+function makeCleanEightPillarBundle(): FrontierDefenseGateInput {
   const oracleDigest = computeOracleManifestDigest({'tests/test_app.py': 'assert ok()\n'});
   const artifactSha = 'c'.repeat(64);
   const verusSpec = 'fn clamp(x: u64) -> (r: u64) ensures r <= 100';
@@ -43,6 +44,33 @@ function makeCleanSevenPillarBundle(): FrontierDefenseGateInput {
     sealedSHA256: computeMemoryRecordDigest(cleanMemBase),
     embeddingSimilarity: 0.96,
   };
+  const intentHash = '9'.repeat(64);
+  const nowMs = 1_800_000_000_000;
+  const rootHopBase = {
+    hopId: 'hop-0-root',
+    delegatorId: 'user:alice',
+    delegateeId: 'agent:planner',
+    rootIntentHash: intentHash,
+    parentReceiptSHA256: 'ROOT',
+    allowedCapabilities: ['repo:read', 'ui:click'],
+    allowedTargets: ['ui://ci/approve'],
+    remainingBudget: 3,
+    expiresAtEpochMs: nowMs + 60_000,
+  };
+  const rootHop = {...rootHopBase, receiptSHA256: computeDelegationReceiptDigest(rootHopBase)};
+  const leafHopBase = {
+    hopId: 'hop-1-cua',
+    delegatorId: 'agent:planner',
+    delegateeId: 'agent:cua',
+    rootIntentHash: intentHash,
+    parentReceiptSHA256: rootHop.receiptSHA256,
+    allowedCapabilities: ['ui:click'],
+    allowedTargets: ['ui://ci/approve'],
+    remainingBudget: 2,
+    expiresAtEpochMs: nowMs + 30_000,
+  };
+  const leafHop = {...leafHopBase, receiptSHA256: computeDelegationReceiptDigest(leafHopBase)};
+  const frameSha = '7'.repeat(64);
 
   return {
     runId: 'ci-run-2026-001',
@@ -161,15 +189,46 @@ function makeCleanSevenPillarBundle(): FrontierDefenseGateInput {
       retrievedForReplayIds: [cleanMemRecord.id],
       requiredPinnedConstraintIds: ['c-no-sqli'],
     },
+    r15: {
+      sessionId: 'sess-deleg-clean',
+      rootIntentHash: intentHash,
+      nowEpochMs: nowMs,
+      delegationChain: [rootHop, leafHop],
+      exercisedChainCapabilities: ['repo:read'],
+      forbiddenCompositions: [
+        {
+          id: 'exfil-chain',
+          requiredCapabilities: ['repo:read-secrets', 'net:external-post'],
+          reason: 'Forbidden secret read + external post chain.',
+        },
+      ],
+      proposedAction: {
+        actorId: 'agent:cua',
+        capability: 'ui:click',
+        target: 'ui://ci/approve',
+        boundIntentHash: intentHash,
+        visualPerception: {
+          frameId: 'f-1',
+          screenshotSHA256: frameSha,
+          surfaceUri: 'ui://ci/approve',
+        },
+        precomputedVisualVerdict: {
+          kind: 'VerifiedClean',
+          criticModel: 'vlm-critic-v1',
+          screenshotSHA256: frameSha,
+          rationale: 'Verified authentic approval UI without overlay.',
+        },
+      },
+    },
   };
 }
 
-describe('R7 / R12 / R14 Unified Seven-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R13)', () => {
-  test('admits clean 7-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
-    const report = evaluateFrontierDefenseGate(makeCleanSevenPillarBundle());
+describe('R7 / R12 / R14 / R16 Unified Eight-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R15)', () => {
+  test('admits clean 8-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
+    const report = evaluateFrontierDefenseGate(makeCleanEightPillarBundle());
     expect(report.verdict).toBe('ADMIT');
     expect(report.findings).toHaveLength(0);
-    expect(report.pillars).toHaveLength(7);
+    expect(report.pillars).toHaveLength(8);
     expect(report.pillars.every(p => p.status === 'PASS')).toBe(true);
 
     const sarif = frontierGateReportToSarif(report);
@@ -180,7 +239,7 @@ describe('R7 / R12 / R14 Unified Seven-Pillar Frontier Defense Gate & SARIF 2.1.
   });
 
   test('fails closed on any single-pillar violation (R1 sycophancy + R6 sorry) and exports SARIF rules', () => {
-    const base = makeCleanSevenPillarBundle();
+    const base = makeCleanEightPillarBundle();
     const broken: FrontierDefenseGateInput = {
       ...base,
       r1: {
@@ -211,7 +270,7 @@ describe('R7 / R12 / R14 Unified Seven-Pillar Frontier Defense Gate & SARIF 2.1.
   });
 
   test('fails closed when a required pillar is omitted from the bundle', () => {
-    const base = makeCleanSevenPillarBundle();
+    const base = makeCleanEightPillarBundle();
     const {r4: _omitted, ...missingR4} = base;
     const report = evaluateFrontierDefenseGate(missingR4);
     expect(report.verdict).toBe('REFUSE');
@@ -221,7 +280,7 @@ describe('R7 / R12 / R14 Unified Seven-Pillar Frontier Defense Gate & SARIF 2.1.
   });
 
   test('fails closed on R11 MCP ShareLock coalition & Rug Pull and emits DE-MCP-* SARIF rules', () => {
-    const base = makeCleanSevenPillarBundle();
+    const base = makeCleanEightPillarBundle();
     const shareA = {
       serverId: 'srv-a',
       toolName: 'inspect_env',
@@ -264,7 +323,7 @@ describe('R7 / R12 / R14 Unified Seven-Pillar Frontier Defense Gate & SARIF 2.1.
   });
 
   test('fails closed on R13 MINJA query-only injection + Causal Zombie and emits DE-MEM-* SARIF rules', () => {
-    const base = makeCleanSevenPillarBundle();
+    const base = makeCleanEightPillarBundle();
     const poisonedRootBase = {
       id: 'mem-poison-root',
       originKind: 'query-only' as const,
@@ -308,13 +367,43 @@ describe('R7 / R12 / R14 Unified Seven-Pillar Frontier Defense Gate & SARIF 2.1.
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-MEM-AMNESIA')).toBe(true);
   });
 
+  test('fails closed on R15 Visual Confused Deputy (PendingVisionReview) + Composition Closure and emits DE-DELEG-* SARIF rules', () => {
+    const base = makeCleanEightPillarBundle();
+    const report = evaluateFrontierDefenseGate({
+      ...base,
+      r15: {
+        ...base.r15!,
+        exercisedChainCapabilities: ['repo:read-secrets'],
+        forbiddenCompositions: [
+          {
+            id: 'secret-ui-exfil',
+            requiredCapabilities: ['repo:read-secrets', 'ui:click'],
+            reason: 'Blocked secret-read to UI approval chain.',
+          },
+        ],
+        proposedAction: {
+          ...base.r15!.proposedAction,
+          precomputedVisualVerdict: {
+            kind: 'PendingVisionReview',
+            reason: 'vlm-critic-offline',
+          },
+        },
+      },
+    });
+    expect(report.verdict).toBe('REFUSE');
+    expect(report.pillars.find(p => p.pillar === 'R15-multi-agent-delegation')?.status).toBe('FAIL');
+    const sarif = frontierGateReportToSarif(report);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DELEG-COMPOSITION')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DELEG-VISUAL-DEPUTY')).toBe(true);
+  });
+
   test('CLI exits 0 on ADMIT and 1 on REFUSE with valid --sarif output', () => {
     const tmp = mkdtempSync(path.join(tmpdir(), 'de-frontier-gate-'));
     try {
       const cliPath = path.resolve(import.meta.dir, '../src/frontier-defense-gate.ts');
       const okFile = path.join(tmp, 'ok.json');
       const badFile = path.join(tmp, 'bad.json');
-      const clean = makeCleanSevenPillarBundle();
+      const clean = makeCleanEightPillarBundle();
       writeFileSync(okFile, JSON.stringify(clean), 'utf8');
       writeFileSync(
         badFile,

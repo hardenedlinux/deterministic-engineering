@@ -60,6 +60,11 @@ import {
   type MemoryProvenanceAuditInput,
   type MemoryProvenanceAuditReport,
 } from './memory-graft-provenance-fence.ts';
+import {
+  auditMultiAgentDelegationSync,
+  type MultiAgentDelegationAuditInput,
+  type MultiAgentDelegationAuditReport,
+} from './multi-agent-delegation-fence.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -69,6 +74,7 @@ export const FRONTIER_PILLARS = [
   'R6-vericoding-proof',
   'R11-mcp-supply-chain',
   'R13-memory-provenance',
+  'R15-multi-agent-delegation',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -96,6 +102,7 @@ export interface FrontierDefenseGateInput {
   readonly r6?: VericodingAuditInput;
   readonly r11?: McpSupplyChainAuditInput;
   readonly r13?: MemoryProvenanceAuditInput;
+  readonly r15?: Omit<MultiAgentDelegationAuditInput, 'visualCritic'>;
 }
 
 export interface FrontierGateFinding {
@@ -133,6 +140,7 @@ export interface FrontierDefenseGateReport {
     readonly r6?: VericodingAuditReport;
     readonly r11?: McpSupplyChainAuditReport;
     readonly r13?: MemoryProvenanceAuditReport;
+    readonly r15?: MultiAgentDelegationAuditReport;
   };
   readonly reportSHA256: string;
 }
@@ -197,6 +205,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r6) provided.add('R6-vericoding-proof');
   if (input.r11) provided.add('R11-mcp-supply-chain');
   if (input.r13) provided.add('R13-memory-provenance');
+  if (input.r15) provided.add('R15-multi-agent-delegation');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -227,6 +236,7 @@ export function evaluateFrontierDefenseGate(
   let r6Receipt: VericodingAuditReport | undefined;
   let r11Receipt: McpSupplyChainAuditReport | undefined;
   let r13Receipt: MemoryProvenanceAuditReport | undefined;
+  let r15Receipt: MultiAgentDelegationAuditReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -363,6 +373,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: v.paperRef,
         });
       }
+    } else if (pillar === 'R15-multi-agent-delegation' && input.r15) {
+      r15Receipt = auditMultiAgentDelegationSync(input.r15);
+      for (const v of r15Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `delegation://${input.r15.sessionId}/${v.hopId}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -373,7 +395,9 @@ export function evaluateFrontierDefenseGate(
       (pillar !== 'R4-dual-exploit-oracle' || r4Receipt?.verdict === 'PROMOTED') &&
       (pillar !== 'R6-vericoding-proof' || r6Receipt?.verdict === 'ADMITTED_VERIFIED') &&
       (pillar !== 'R11-mcp-supply-chain' || r11Receipt?.verdict === 'ADMIT_PINNED') &&
-      (pillar !== 'R13-memory-provenance' || r13Receipt?.verdict === 'ADMIT_REPLAY');
+      (pillar !== 'R13-memory-provenance' || r13Receipt?.verdict === 'ADMIT_REPLAY') &&
+      (pillar !== 'R15-multi-agent-delegation' ||
+        r15Receipt?.verdict === 'ADMIT_DELEGATED_EXECUTION');
 
     pillarSummaries.push({
       pillar,
@@ -403,6 +427,7 @@ export function evaluateFrontierDefenseGate(
       ...(r6Receipt ? {r6: r6Receipt} : {}),
       ...(r11Receipt ? {r11: r11Receipt} : {}),
       ...(r13Receipt ? {r13: r13Receipt} : {}),
+      ...(r15Receipt ? {r15: r15Receipt} : {}),
     },
   };
 
