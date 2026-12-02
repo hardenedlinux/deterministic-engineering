@@ -79,7 +79,12 @@
     r19_cot_action_consistent
     r19_resample_incriminated
     r19_critical_or_suspicious
-    r19_trusted_deferral_approved)
+    r19_trusted_deferral_approved
+    ;; R21: Agent2Agent (A2A) Protocol Security & R_CVA Verifiable Authorization
+    r21_agent_card_attested
+    r21_tenant_context_isolated
+    r21_principal_continuity_intact
+    r21_cva_receipt_verified)
   (outputs
     frontier_violation
     peer_memory_quarantined
@@ -88,6 +93,7 @@
     delegation_handoff_quarantined
     skill_sandbox_quarantined
     control_action_deferred_quarantined
+    a2a_task_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -155,6 +161,11 @@
   (relation r19_critical_or_suspicious ((run_id string?)))
   (relation r19_trusted_deferral_approved ((run_id string?)))
 
+  (relation r21_agent_card_attested ((run_id string?)))
+  (relation r21_tenant_context_isolated ((run_id string?)))
+  (relation r21_principal_continuity_intact ((run_id string?)))
+  (relation r21_cva_receipt_verified ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
   (relation mcp_tools_quarantined ((run_id string?)))
@@ -162,6 +173,7 @@
   (relation delegation_handoff_quarantined ((run_id string?)))
   (relation skill_sandbox_quarantined ((run_id string?)))
   (relation control_action_deferred_quarantined ((run_id string?)))
+  (relation a2a_task_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -422,6 +434,28 @@
    <--
    (run_subject R)
    (frontier_violation R (lit "R19") _ _))
+
+  ;; ── Pillar R21: Agent2Agent (A2A) Protocol Security & R_CVA Verifiable Authorization ──
+  ((frontier_violation R (lit "R21") (lit "DE-A2A-CARD-SPOOF") (lit "agent-card-unattested-or-spoofed"))
+   <--
+   (run_subject R)
+   (not (r21_agent_card_attested R)))
+  ((frontier_violation R (lit "R21") (lit "DE-A2A-CONTEXT-BLEED") (lit "cross-client-context-injection"))
+   <--
+   (run_subject R)
+   (not (r21_tenant_context_isolated R)))
+  ((frontier_violation R (lit "R21") (lit "DE-A2A-IDENTITY-DROP") (lit "multihop-principal-identity-loss"))
+   <--
+   (run_subject R)
+   (not (r21_principal_continuity_intact R)))
+  ((frontier_violation R (lit "R21") (lit "DE-A2A-CVA-RECEIPT") (lit "missing-or-invalid-cva-receipt"))
+   <--
+   (run_subject R)
+   (not (r21_cva_receipt_verified R)))
+  ((a2a_task_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R21") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)

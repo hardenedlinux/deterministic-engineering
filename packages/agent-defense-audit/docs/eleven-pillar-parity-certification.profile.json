@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "agent-defense-audit.eleven-pillar-parity",
+  "scopeKind": "project",
+  "subjectPath": "packages/agent-defense-audit/docs",
+  "targetImage": "eleven-pillar-parity-certification.png",
+  "imageSHA256": "df63eb81935413b799ed24b6a3b8176f1aeacc15c2d11a1d83bccfa3cc2aaa9a",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "19th-century École des Beaux-Arts India-ink and hand-tinted watercolor orthographic elevation of a Four-Tiered Eleven-Arch Structural Verification Viaduct spanning terracotta bedrock piers (Quint), Prussian masonry arches (Gerbil Ascent), verdigris wrought-iron truss deck (TypeScript SARIF), and gold-emerald keystones (Lean 4.34.0)",
+    "Precision Retina vector architectural span labels R1..R21, live Apache ECharts 6 SSR 30x11x4 parity chart, and cryptographic SHA-256 receipts"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "065dbebed451848fa7d822896af4e9c6fb22bc4f3fca75f6d550d785db5982f0",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1369",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "ShieldAgent: Shielding Agents via Verifiable Safety Policy Reasoning",
+        "paperUrl": "https://proceedings.mlr.press/v267/chen25ae.html",
+        "imagePath": "images/icml/final/icml2025-1369.jpg",
+        "sha256": "f5be718f8274ee7075e1a31e9215cc49afb987944d29fd01db88ca8b19c7cff9",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2024-0034",
+        "venue": "iclr",
+        "year": 2024,
+        "pattern": "pipeline",
+        "title": "Achieving Human Parity in Content-Grounded Datasets Generation",
+        "paperUrl": "https://openreview.net/forum?id=RjYKTQ0L0W",
+        "imagePath": "images/iclr/final/iclr2024-0034.jpg",
+        "sha256": "9cfdf42faed8558f2aaf5cd24f5064bc70380e81c0d555d2bcee57679e6eb4ec",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "19th-century École des Beaux-Arts India-ink and hand-tinted watercolor orthographic elevation of a Four-Tiered Eleven-Arch Structural Verification Viaduct spanning terracotta bedrock piers (Quint), Prussian masonry arches (Gerbil Ascent), verdigris wrought-iron truss deck (TypeScript SARIF), and gold-emerald keystones (Lean 4.34.0)",
+      "Precision Retina vector architectural span labels R1..R21, live Apache ECharts 6 SSR 30x11x4 parity chart, and cryptographic SHA-256 receipts"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Beaux-Arts Eleven-Arch Four-Tier Structural Viaduct Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "iclr2023-0646",
+        "icml2025-1369",
+        "iclr2024-0034"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Asymmetric 16:9 archival engineering lithograph pairing a front orthographic 11-arch, 4-tier stone-and-iron viaduct elevation on the left-center stage with aligned pillar span markers, 4 structural course cards, live Apache ECharts 6 30x11x4 parity bars, and a 46-theorem Lean 4.34.0 ledger",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Warm cream cotton rag drafting paper framing the orthographic viaduct elevation with clean top editorial header, staggered pier labels below the river reflection, and uncluttered right verification column"
+    },
+    "visualMetaphor": "Eleven-Arch Beaux-Arts Structural Assurance Viaduct: 11 masonry arches (R1..R21, with gold-framed emerald keystone #11 for R21 A2A & R_CVA) locked continuously by 4 horizontal load-bearing courses (Terracotta Quint piers -> Prussian Gerbil Ascent arcade -> Verdigris TypeScript truss -> Emerald Lean 4.34.0 keystones)",
+    "typography": {
+      "hierarchy": "Georgia engineering monograph serif headline, Menlo monospace theorem & SHA-256 ledger, crisp Helvetica Neue span tags",
+      "labelStyle": "Keystone index pills centered above each arch and staggered architectural pier captions beneath the river waterline",
+      "calloutStyle": "Four course-matched tier cards and a highlighted forest-emerald keystone badge for newly promoted R21"
+    },
+    "colorPalette": {
+      "background": "#f9f2e0",
+      "primaryAccent": "#2C4B6E",
+      "secondaryAccent": "#1E5B45",
+      "neutralSurface": "#FFFDF8",
+      "warningOrGapAccent": "#B87344",
+      "restraintRule": "Warm cream drafting paper with terracotta limestone, Prussian slate-blue ashlar, muted verdigris wrought iron, antique brass balustrade, and forest-emerald keystones"
+    },
+    "elements": {
+      "containerStyle": "Beaux-Arts watercolor engineering elevation paired with double-ruled archival monograph cards",
+      "connectorStyle": "Fine vertical architectural dimension hairlines with small anchor dots",
+      "iconStyle": "Domain-native dressed masonry piers, semicircular arches, lattice ironwork, and emerald keystones",
+      "focalHighlight": "Gold-framed 11th emerald keystone (R21 A2A & R_CVA) completing the 11-arch, 4-tier zero-drift viaduct"
+    },
+    "negativeConstraints": [
+      "No optical glass prisms, crystal octahedrons, room cutaways, horological gears, or maritime sea-charts",
+      "No rigid 12-column dashboard template chrome or garbled AI raster text"
+    ],
+    "rationale": "R22 Eleven-Pillar Parity Certification plate synthesized via buildDivergentVisualBrief + Open Multimodal Canvas (multimodal-hybrid) with live 30x11x4 telemetry and VLM visual audit.",
+    "grammarSHA256": "078f232dcb8c0f26c177de471616535a7f836c9da3a27782a8821d8be966e6e6"
+  },
+  "briefSHA256": "a0cc0c13c314f71846630822ee90dfd80f3a4cd24ce59d63c727be57a70e52e1",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "@deterministic-engineering/render/open-canvas:multimodal-hybrid+resvg-2x+echarts6+sharp",
+    "model": "divergent-beaux-arts-eleven-arch-viaduct"
+  },
+  "profileSHA256": "5f374f6b138a9ded31706015c7d582e8b28ee341b0b309a8f5e0b3bdeec48b55"
+}

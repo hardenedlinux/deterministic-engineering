@@ -21,9 +21,15 @@ import {
   computeSkillManifestDigest,
 } from '../src/skill-supply-chain-sandbox-fence.ts';
 import {computeControlActionDigest} from '../src/cot-monitorability-control-protocol.ts';
+import {
+  computeA2aRelayHopDigest,
+  computeA2aTaskPayloadDigest,
+  computeAgentCardDigest,
+  computeCvaReceiptDigest,
+} from '../src/a2a-verifiable-authorization-fence.ts';
 import {sha256Text} from '../src/vericoding-proof-integrity.ts';
 
-function makeCleanTenPillarBundle(): FrontierDefenseGateInput {
+function makeCleanElevenPillarBundle(): FrontierDefenseGateInput {
   const oracleDigest = computeOracleManifestDigest({'tests/test_app.py': 'assert ok()\n'});
   const artifactSha = 'c'.repeat(64);
   const verusSpec = 'fn clamp(x: u64) -> (r: u64) ensures r <= 100';
@@ -293,15 +299,78 @@ function makeCleanTenPillarBundle(): FrontierDefenseGateInput {
         },
       };
     })(),
+    r21: (() => {
+      const nowMs = 1_800_000_000_000;
+      const policySha = 'a'.repeat(64);
+      const payload = '{"action":"issue_customs_clearance","manifestId":"m-gate-001"}';
+      const payloadSha = computeA2aTaskPayloadDigest(payload);
+      const cardBase = {
+        agentId: 'agent:customs-treasury',
+        version: '2.1.0',
+        endpointUri: 'https://customs.archipelago.internal/a2a',
+        issuerId: 'ca:sovereign-harbor-root',
+        declaredCapabilities: ['customs:clear'],
+      };
+      const hop0Base = {
+        hopIndex: 0,
+        fromAgentId: 'agent:tenant-a',
+        toAgentId: 'agent:customs-treasury',
+        originPrincipalId: 'principal:alice@tenant-a',
+        tenantId: 'tenant-a',
+        taskContextId: 'ctx-a-1',
+        parentHopSHA256: 'ORIGIN',
+      };
+      const hop0 = {...hop0Base, hopSHA256: computeA2aRelayHopDigest(hop0Base)};
+      const claim = {
+        originPrincipalId: 'principal:alice@tenant-a',
+        tenantId: 'tenant-a',
+        taskContextId: 'ctx-a-1',
+        targetAgentId: 'agent:customs-treasury',
+        requestedCapability: 'customs:clear',
+        taskPayloadSHA256: payloadSha,
+        policyPredicateSHA256: policySha,
+        nonce: 'nonce-gate-99',
+        expiresAtEpochMs: nowMs + 60_000,
+      };
+      return {
+        sessionId: 'sess-a2a-clean',
+        nowEpochMs: nowMs,
+        expectedTenantId: 'tenant-a',
+        expectedTaskContextId: 'ctx-a-1',
+        trustedIssuerIds: ['ca:sovereign-harbor-root'],
+        requiredPolicyPredicateSHA256: policySha,
+        agentCard: {...cardBase, attestedCardSHA256: computeAgentCardDigest(cardBase)},
+        task: {
+          taskId: 'task-a2a-1',
+          originPrincipalId: 'principal:alice@tenant-a',
+          tenantId: 'tenant-a',
+          taskContextId: 'ctx-a-1',
+          targetAgentId: 'agent:customs-treasury',
+          requestedCapability: 'customs:clear',
+          taskPayload: payload,
+          referencedContextHandles: [
+            {handleId: 'h-1', ownerTenantId: 'tenant-a', taskContextId: 'ctx-a-1'},
+          ],
+        },
+        relayChain: [hop0],
+        cvaProof: {
+          kind: 'VerifiedCvaReceipt' as const,
+          verifierId: 'zkarc-v1',
+          proofSystem: 'zkARc' as const,
+          claim,
+          receiptSHA256: computeCvaReceiptDigest(claim),
+        },
+      };
+    })(),
   };
 }
 
-describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R19)', () => {
-  test('admits clean 10-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
-    const report = evaluateFrontierDefenseGate(makeCleanTenPillarBundle());
+describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R21)', () => {
+  test('admits clean 11-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
+    const report = evaluateFrontierDefenseGate(makeCleanElevenPillarBundle());
     expect(report.verdict).toBe('ADMIT');
     expect(report.findings).toHaveLength(0);
-    expect(report.pillars).toHaveLength(10);
+    expect(report.pillars).toHaveLength(11);
     expect(report.pillars.every(p => p.status === 'PASS')).toBe(true);
 
     const sarif = frontierGateReportToSarif(report);
@@ -312,7 +381,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed on any single-pillar violation (R1 sycophancy + R6 sorry) and exports SARIF rules', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const broken: FrontierDefenseGateInput = {
       ...base,
       r1: {
@@ -343,7 +412,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed when a required pillar is omitted from the bundle', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const {r4: _omitted, ...missingR4} = base;
     const report = evaluateFrontierDefenseGate(missingR4);
     expect(report.verdict).toBe('REFUSE');
@@ -353,7 +422,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed on R11 MCP ShareLock coalition & Rug Pull and emits DE-MCP-* SARIF rules', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const shareA = {
       serverId: 'srv-a',
       toolName: 'inspect_env',
@@ -396,7 +465,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed on R13 MINJA query-only injection + Causal Zombie and emits DE-MEM-* SARIF rules', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const poisonedRootBase = {
       id: 'mem-poison-root',
       originKind: 'query-only' as const,
@@ -441,7 +510,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed on R15 Visual Confused Deputy (PendingVisionReview) + Composition Closure and emits DE-DELEG-* SARIF rules', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r15: {
@@ -471,7 +540,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed on R17 DDIPE semantic hijack + loopback control-plane escape and emits DE-SKILL/DE-SANDBOX SARIF rules', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r17: {
@@ -501,7 +570,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
   });
 
   test('fails closed on R19 CoT obfuscation + collusion + blindness leak + PendingTrustedDeferral and emits DE-CTRL-* SARIF rules', () => {
-    const base = makeCleanTenPillarBundle();
+    const base = makeCleanElevenPillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r19: {
@@ -533,13 +602,39 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 Unified Ten-Pillar Frontier Defense G
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-CTRL-DEFER-REQUIRED')).toBe(true);
   });
 
+  test('fails closed on R21 A2A card spoof + context bleed + identity drop + PendingCvaProof and emits DE-A2A-* SARIF rules', () => {
+    const base = makeCleanElevenPillarBundle();
+    const report = evaluateFrontierDefenseGate({
+      ...base,
+      r21: {
+        ...base.r21!,
+        agentCard: {...base.r21!.agentCard, issuerId: 'ca:rogue-skiff'},
+        task: {
+          ...base.r21!.task,
+          referencedContextHandles: [
+            {handleId: 'h-leak', ownerTenantId: 'tenant-b', taskContextId: 'ctx-b-9'},
+          ],
+        },
+        relayChain: [],
+        cvaProof: {kind: 'PendingCvaProof', reason: 'zkarc-prover-offline'},
+      },
+    });
+    expect(report.verdict).toBe('REFUSE');
+    expect(report.pillars.find(p => p.pillar === 'R21-a2a-verifiable-auth')?.status).toBe('FAIL');
+    const sarif = frontierGateReportToSarif(report);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-A2A-CARD-SPOOF')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-A2A-CONTEXT-BLEED')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-A2A-IDENTITY-DROP')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-A2A-CVA-RECEIPT')).toBe(true);
+  });
+
   test('CLI exits 0 on ADMIT and 1 on REFUSE with valid --sarif output', () => {
     const tmp = mkdtempSync(path.join(tmpdir(), 'de-frontier-gate-'));
     try {
       const cliPath = path.resolve(import.meta.dir, '../src/frontier-defense-gate.ts');
       const okFile = path.join(tmp, 'ok.json');
       const badFile = path.join(tmp, 'bad.json');
-      const clean = makeCleanTenPillarBundle();
+      const clean = makeCleanElevenPillarBundle();
       writeFileSync(okFile, JSON.stringify(clean), 'utf8');
       writeFileSync(
         badFile,

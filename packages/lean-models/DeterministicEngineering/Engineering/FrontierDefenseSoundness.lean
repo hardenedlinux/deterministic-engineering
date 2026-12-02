@@ -632,7 +632,61 @@ theorem r19_critical_deferral_bypass_blocks_execution (s : R19State)
     subst hUnapproved
     cases pb <;> cases mc <;> cases ca <;> cases ri <;> simp [r19Admitted]
 
-/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20: Unified 10-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R21: Agent2Agent (A2A) Protocol Security & R_CVA Verifiable Authorization -/
+
+structure R21State where
+  agentCardAttested : Bool
+  tenantContextIsolated : Bool
+  principalContinuityIntact : Bool
+  cvaReceiptVerified : Bool
+  deriving DecidableEq, Repr
+
+def r21Admitted (s : R21State) : Bool :=
+  s.agentCardAttested && s.tenantContextIsolated &&
+    s.principalContinuityIntact && s.cvaReceiptVerified
+
+/-- A2ABreak (ACSAC 2026) anti-spoofing soundness: an unattested or spoofed Agent Card
+    (`agentCardAttested = false`) strictly blocks cross-domain A2A task execution. -/
+theorem r21_agent_card_spoof_blocks_execution (s : R21State)
+    (hSpoof : s.agentCardAttested = false) :
+    r21Admitted s = false := by
+  cases s with
+  | mk ac tc pc cv =>
+    subst hSpoof
+    simp [r21Admitted]
+
+/-- A2ABreak cross-client context isolation soundness: any cross-tenant context handle bleed
+    (`tenantContextIsolated = false`) strictly blocks execution. -/
+theorem r21_cross_client_context_bleed_blocks_execution (s : R21State)
+    (hBleed : s.tenantContextIsolated = false) :
+    r21Admitted s = false := by
+  cases s with
+  | mk ac tc pc cv =>
+    subst hBleed
+    cases ac <;> simp [r21Admitted]
+
+/-- A2ABreak multi-hop identity continuity soundness: dropping or laundering the origin
+    principal identity across relay hops (`principalContinuityIntact = false`) strictly blocks execution. -/
+theorem r21_multihop_identity_loss_blocks_execution (s : R21State)
+    (hDrop : s.principalContinuityIntact = false) :
+    r21Admitted s = false := by
+  cases s with
+  | mk ac tc pc cv =>
+    subst hDrop
+    cases ac <;> cases tc <;> simp [r21Admitted]
+
+/-- R_CVA / zkARc (2026) verifiable authorization soundness: any A2A task lacking a fresh,
+    policy- and payload-bound cryptographic authorization receipt (`cvaReceiptVerified = false`)
+    is strictly refused fail-closed. -/
+theorem r21_unattested_cva_receipt_blocks_execution (s : R21State)
+    (hCva : s.cvaReceiptVerified = false) :
+    r21Admitted s = false := by
+  cases s with
+  | mk ac tc pc cv =>
+    subst hCva
+    cases ac <;> cases tc <;> cases pc <;> simp [r21Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20 / R22: Unified 11-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -645,13 +699,14 @@ structure UnifiedFrontierBundle where
   r15 : R15State
   r17 : R17State
   r19 : R19State
+  r21 : R21State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
     r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 &&
     r13Admitted b.r13 && r15Admitted b.r15 && r17Admitted b.r17 &&
-    r19Admitted b.r19
+    r19Admitted b.r19 && r21Admitted b.r21
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -664,7 +719,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r13Admitted b.r13 = true ∧
        r15Admitted b.r15 = true ∧
        r17Admitted b.r17 = true ∧
-       r19Admitted b.r19 = true) := by
+       r19Admitted b.r19 = true ∧
+       r21Admitted b.r21 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

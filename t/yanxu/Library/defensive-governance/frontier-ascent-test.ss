@@ -50,7 +50,11 @@
     (r19_monitor_collusion_free . ((,run-id)))
     (r19_cot_action_consistent . ((,run-id)))
     (r19_critical_or_suspicious . ((,run-id)))
-    (r19_trusted_deferral_approved . ((,run-id)))))
+    (r19_trusted_deferral_approved . ((,run-id)))
+    (r21_agent_card_attested . ((,run-id)))
+    (r21_tenant_context_isolated . ((,run-id)))
+    (r21_principal_continuity_intact . ((,run-id)))
+    (r21_cva_receipt_verified . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -218,4 +222,23 @@
       (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-COLLUSION-RISK" "monitor-collusion-or-honeypot-fail") viols) #t) #t)
       (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-COT-OBFUSCATION" "cot-obfuscation-or-action-divergence") viols) #t) #t)
       (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-RESAMPLE-INCRIMINATED" "blind-resample-incriminated-side-task") viols) #t) #t)
-      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-DEFER-REQUIRED" "missing-trusted-deferral-receipt") viols) #t) #t))))
+      (check-equal? (and (member '("run-r19" "R19" "DE-CTRL-DEFER-REQUIRED" "missing-trusted-deferral-receipt") viols) #t) #t))
+
+    (yuanxu-test-case "R21 A2A card spoof + context bleed + identity drop + missing R_CVA derive a2a_task_quarantined"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r21
+        (override-fact
+          (override-fact
+            (override-fact
+              (override-fact (make-clean-facts "run-r21") 'r21_agent_card_attested '())
+              'r21_tenant_context_isolated '())
+            'r21_principal_continuity_intact '())
+          'r21_cva_receipt_verified '()))
+      (def res (reason bad-r21))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'a2a_task_quarantined) '(("run-r21")))
+      (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CARD-SPOOF" "agent-card-unattested-or-spoofed") viols) #t) #t)
+      (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CONTEXT-BLEED" "cross-client-context-injection") viols) #t) #t)
+      (check-equal? (and (member '("run-r21" "R21" "DE-A2A-IDENTITY-DROP" "multihop-principal-identity-loss") viols) #t) #t)
+      (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CVA-RECEIPT" "missing-or-invalid-cva-receipt") viols) #t) #t))))

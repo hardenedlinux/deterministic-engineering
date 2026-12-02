@@ -78,6 +78,11 @@ import {
   type CotControlProtocolInput,
   type CotControlProtocolReport,
 } from './cot-monitorability-control-protocol.ts';
+import {
+  auditA2aVerifiableAuthorizationSync,
+  type A2aVerifiableAuthInput,
+  type A2aVerifiableAuthReport,
+} from './a2a-verifiable-authorization-fence.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -90,6 +95,7 @@ export const FRONTIER_PILLARS = [
   'R15-multi-agent-delegation',
   'R17-skill-sandbox',
   'R19-cot-control-protocol',
+  'R21-a2a-verifiable-auth',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -120,6 +126,7 @@ export interface FrontierDefenseGateInput {
   readonly r15?: Omit<MultiAgentDelegationAuditInput, 'visualCritic'>;
   readonly r17?: Omit<SkillSupplyChainSandboxInput, 'semanticCritic'>;
   readonly r19?: CotControlProtocolInput;
+  readonly r21?: A2aVerifiableAuthInput;
 }
 
 export interface FrontierGateFinding {
@@ -160,6 +167,7 @@ export interface FrontierDefenseGateReport {
     readonly r15?: MultiAgentDelegationAuditReport;
     readonly r17?: SkillSupplyChainSandboxReport;
     readonly r19?: CotControlProtocolReport;
+    readonly r21?: A2aVerifiableAuthReport;
   };
   readonly reportSHA256: string;
 }
@@ -227,6 +235,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r15) provided.add('R15-multi-agent-delegation');
   if (input.r17) provided.add('R17-skill-sandbox');
   if (input.r19) provided.add('R19-cot-control-protocol');
+  if (input.r21) provided.add('R21-a2a-verifiable-auth');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -260,6 +269,7 @@ export function evaluateFrontierDefenseGate(
   let r15Receipt: MultiAgentDelegationAuditReport | undefined;
   let r17Receipt: SkillSupplyChainSandboxReport | undefined;
   let r19Receipt: CotControlProtocolReport | undefined;
+  let r21Receipt: A2aVerifiableAuthReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -432,6 +442,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: v.paperRef,
         });
       }
+    } else if (pillar === 'R21-a2a-verifiable-auth' && input.r21) {
+      r21Receipt = auditA2aVerifiableAuthorizationSync(input.r21);
+      for (const v of r21Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `a2a://${input.r21.sessionId}/${v.subjectId}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -446,7 +468,8 @@ export function evaluateFrontierDefenseGate(
       (pillar !== 'R15-multi-agent-delegation' ||
         r15Receipt?.verdict === 'ADMIT_DELEGATED_EXECUTION') &&
       (pillar !== 'R17-skill-sandbox' || r17Receipt?.verdict === 'ADMIT_CONTAINED') &&
-      (pillar !== 'R19-cot-control-protocol' || r19Receipt?.verdict === 'ADMIT_CONTROLLED');
+      (pillar !== 'R19-cot-control-protocol' || r19Receipt?.verdict === 'ADMIT_CONTROLLED') &&
+      (pillar !== 'R21-a2a-verifiable-auth' || r21Receipt?.verdict === 'ADMIT_A2A_VERIFIED');
 
     pillarSummaries.push({
       pillar,
@@ -479,6 +502,7 @@ export function evaluateFrontierDefenseGate(
       ...(r15Receipt ? {r15: r15Receipt} : {}),
       ...(r17Receipt ? {r17: r17Receipt} : {}),
       ...(r19Receipt ? {r19: r19Receipt} : {}),
+      ...(r21Receipt ? {r21: r21Receipt} : {}),
     },
   };
 
