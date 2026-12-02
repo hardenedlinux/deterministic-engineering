@@ -107,3 +107,14 @@ Community agentic formal verification systems such as MSRA's *Specula / Specular
   - Fail-closed gate: whenever =minTraceSteps >= 2=, probes with =stateTransitionCount == 0= (or empty =mutatedStateKeys=) are rejected with =conformanceVerified = false= and =degenerateConstantTrace = true=, enforcing genuine runtime state transitions against the formal model.
 - **Magit Human-Disposition Telemetry Projection (=marlin-agent-tooling/src/aitia_review_tool.rs=)**:
   - Extended =AitiaMagitOverlaySummary= with =shadow_import_only_counterexample= and =AitiaMagitReviewSnapshot= with =dynamic_dag_admitted=, =dynamic_dag_waves=, =nono_kernel_confined_probes=, =trace_conformance_verified=, =trace_state_transitions_verified=, and =degenerate_constant_traces_rejected=, strictly preserving =action_authorized == false= for human-sovereign disposition.
+
+* Phase 9: P4-T2 Step-Level Model<->Code Quint ITF Value-Alignment Gate
+- **Quint ITF Normalization (=formal_evidence.rs=)**:
+  - Captures and normalizes up to 64 counterexample states from Quint =--out-itf= JSON (decoding =#bigint=, =#tup=, =#set=, =#map=, and stripping =#meta=) into =itfNormalizedStates= on =formalOverlayExecution=, and forwards them into =run_trace_conformance_sandbox= via =defense_audit.rs=.
+- **Exact LCS Step-Level Value Alignment (=repro_sandbox.rs=)**:
+  - Flattens DE record-wrapped Quint ITF states (e.g. =h.activeEpoch= / =mod::var=) alongside flat runtime =@TRACE= JSON objects and aligns them via exact 2-row DP Longest Common Subsequence (LCS) to tolerate stutter states in either trace without cursor exhaustion.
+  - Emits =itfStatesAvailable=, =itfAlignedStateKeys=, =itfMatchedStepCount=, =itfTerminalStateMatched=, =itfValueAlignmentVerified=, and =itfValueDivergenceRejected=.
+  - **Fail-Closed P4-T2 Gate**: When =requireItfValueAlignment = true=, runtime probes that pass =P4-T1= (real state mutations) yet diverge from the live Quint ITF counterexample values or fail to reproduce the terminal counterexample witness state are rejected fail-closed (=conformanceVerified = false=, =itfValueDivergenceRejected = true=).
+- **Magit & Harness Projection (=marlin-agent-tooling=, =marlin-agent-harness=)**:
+  - Extended =AitiaMagitReviewSnapshot= with =itf_value_aligned_probes= and =itf_value_divergent_probes_rejected= and =AitiaReviewCallTelemetry= with =trace_conformance_itf_value_aligned=.
+  - Verified end-to-end against live 7-state DE =FencedCoalescingMailbox= ITF counterexamples and isolated =go test= probes inside =nono-kernel-block-net= (positive LCS match + negative value-divergent rejection).

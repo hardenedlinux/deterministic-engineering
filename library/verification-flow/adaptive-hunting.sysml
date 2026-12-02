@@ -61,6 +61,7 @@ package AdaptiveFormalHuntingArchitecture {
         attribute validatesRuntimeTraceAgainstOverlay : Boolean;
         attribute rejectsJunkFormalization : Boolean;
         attribute rejectsConstantStateTraceProbe : Boolean;
+        attribute enforcesItfValueLevelAlignment : Boolean;
         assert constraint modelCodeConformance {
             runsOnlyInIsolatedWorktree
             and enforcesNonoKernelBlockNet
@@ -68,6 +69,7 @@ package AdaptiveFormalHuntingArchitecture {
             and validatesRuntimeTraceAgainstOverlay
             and rejectsJunkFormalization
             and rejectsConstantStateTraceProbe
+            and enforcesItfValueLevelAlignment
         }
     }
 
