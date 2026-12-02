@@ -65,4 +65,31 @@
                          (member "tool" stems)
                          (member "consistency" stems)
                          #t)
+                    #t))
+
+    (yuanxu-test-case "Red-Team hardening: rejects NaN/Inf MMR lambda, defeats NaN candidate poisoning & splits CamelCase acronyms"
+      ;; Non-finite lambda-weight or non-integer limit MUST fail closed
+      (check-exception
+        (select-mmr-diverse-items '((a 1.0)) 1 +nan.0 cadr (lambda (_a _b) 0.0))
+        true)
+      (check-exception
+        (select-mmr-diverse-items '((a 1.0)) 1 +inf.0 cadr (lambda (_a _b) 0.0))
+        true)
+      (check-exception
+        (select-niche-diverse-rows '(("a" 1)) 1.5)
+        true)
+
+      ;; A candidate with +nan.0 relevance MUST NOT poison cur-score and starve valid items
+      (def mmr-res
+        (select-mmr-diverse-items
+          '((bad-nan +nan.0) (good-a 0.9) (good-b 0.8))
+          2 0.5 cadr (lambda (_a _b) 0.0)))
+      (check-equal? (map car mmr-res) '(good-a good-b))
+
+      ;; Acronym boundary splitting: HTTPServer -> http + server
+      (def acro-stems (decompose-zero-hit-stems "HTTPServerHandler"))
+      (check-equal? (and (member "http" acro-stems)
+                         (member "server" acro-stems)
+                         (member "handler" acro-stems)
+                         #t)
                     #t))))

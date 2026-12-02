@@ -116,7 +116,12 @@
   ((blocked U O W) <-- (extra_input U O W K))
   ((applicable U O W) <-- (candidate U O M W) (not (blocked U O W)))
   ((support U O W V A) <-- (applicable U O W) (witness W O M V (lit 'pass)) (checked W V A))
-  ((counter U O W V A) <-- (applicable U O W) (witness W O M V (lit 'fail)) (checked W V A))
+  ((counter U O W V A)
+   <--
+   (applicable U O W)
+   (witness W O M V R)
+   (if (R) (not (eq? R 'pass)))
+   (checked W V A))
   ((supported U O) <-- (support U O W V A))
   ;; Support is a retained observation, not a verdict. An applicable counter
   ;; prevents even this narrow unopposed-support conclusion; it grants no authority.

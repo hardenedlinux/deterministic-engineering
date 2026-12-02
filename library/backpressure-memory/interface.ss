@@ -16,7 +16,6 @@
                                   contract-path: '(contracts config)))
           scope-contract: (.get BackpressureScopeContract value-contract)
           exports: (.o (:: scope)
-                     self: scope
                      config: Config
                      declaration: (.get scope config declaration)
                      entry: (.get scope config entry)

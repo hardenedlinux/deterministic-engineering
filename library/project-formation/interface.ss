@@ -17,7 +17,6 @@
                                   contract-path: '(contracts config)))
           scope-contract: (.get FormationScopeContract value-contract)
           exports: (.o (:: module-scope)
-                     self: module-scope
                      library: Library
                      config: Config
                      semantics: Config

@@ -66,7 +66,7 @@
   (def be (cdr (assq 'body-end step-decl)))
   (def edit
     (if (eq? (cdr (assq 'body-kind step-decl)) 'AnyExpr)
-      (let ((bounds (find-brace-bounds bytes bs be)))
+      (let ((bounds (require-brace-bounds bytes bs be "quint-span-extend-step")))
         (span-edit-insert (cdr bounds) (string-append ", " extra-branch " ") label: "extend-step"))
       (let ((old-body (utf8-byte-slice bytes bs be)))
         (span-edit-replace bs be (string-append "any { " old-body ", " extra-branch " }")
@@ -92,11 +92,17 @@
        (else (loop (- i 1))))))
   (cons open-pos close-pos))
 
+(def (require-brace-bounds bytes start end context-label)
+  (def bounds (find-brace-bounds bytes start end))
+  (unless (and (car bounds) (cdr bounds))
+    (error "Expected brace-delimited Quint block for structural SpanEdit" context-label))
+  bounds)
+
 (def (decl-collision-key d)
   (def k (cdr (assq 'kind d)))
   (if (eq? k 'ImportDeclaration)
     #f
-    (cons k (cdr (assq 'name d)))))
+    (cdr (assq 'name d))))
 
 (def (mergeable-decl? d)
   (def k (cdr (assq 'kind d)))
@@ -227,7 +233,7 @@
         (set! added-fields (reverse added-fields))
         (set! new-decls (reverse new-decls))
         (when (pair? new-decls)
-          (let ((b-bounds (find-brace-bounds base-bytes (cdr (assq 'body-start b-st)) (cdr (assq 'body-end b-st)))))
+          (let ((b-bounds (require-brace-bounds base-bytes (cdr (assq 'body-start b-st)) (cdr (assq 'body-end b-st)) "compose-state")))
             (add-edit!
               (span-edit-insert
                 (cdr b-bounds)
@@ -268,7 +274,7 @@
           o-fields)
         (set! new-inits (reverse new-inits))
         (when (pair? new-inits)
-          (let ((b-bounds (find-brace-bounds base-bytes (cdr (assq 'body-start b-init)) (cdr (assq 'body-end b-init)))))
+          (let ((b-bounds (require-brace-bounds base-bytes (cdr (assq 'body-start b-init)) (cdr (assq 'body-end b-init)) "compose-init")))
             (add-edit!
               (span-edit-insert
                 (cdr b-bounds)
@@ -294,11 +300,11 @@
                (o-be (cdr (assq 'body-end o-step)))
                (ov-branches
                 (if (eq? (cdr (assq 'body-kind o-step)) 'AnyExpr)
-                  (let ((o-bounds (find-brace-bounds ov-bytes o-bs o-be)))
+                  (let ((o-bounds (require-brace-bounds ov-bytes o-bs o-be "compose-step-overlay")))
                     (utf8-byte-slice ov-bytes (+ (car o-bounds) 1) (cdr o-bounds)))
                   (utf8-byte-slice ov-bytes o-bs o-be))))
           (if (eq? (cdr (assq 'body-kind b-step)) 'AnyExpr)
-            (let ((b-bounds (find-brace-bounds base-bytes b-bs b-be)))
+            (let ((b-bounds (require-brace-bounds base-bytes b-bs b-be "compose-step-base")))
               (add-edit!
                 (span-edit-insert (cdr b-bounds) (string-append ", " ov-branches) label: "compose-step")))
             (let ((old-body (utf8-byte-slice base-bytes b-bs b-be)))
@@ -428,12 +434,17 @@
       (def line (string-trim raw-line))
       (cond
        ((string-prefix? "// @quint-model " line)
-        (set! hdr-model-id (string->symbol (qnt-first-token (qnt-after-prefix line "// @quint-model ")))))
+        (let ((tok (qnt-first-token (qnt-after-prefix line "// @quint-model "))))
+          (unless (> (string-length tok) 0)
+            (error "parse-quint-model-spec: empty @quint-model identifier" line))
+          (set! hdr-model-id (string->symbol tok))))
        ((string-prefix? "// @verify " line)
         (let ((ms (qnt-extract-kv line "max-steps")))
           (when ms
             (let ((n (string->number ms)))
-              (when (exact-integer? n) (set! hdr-verify-depth n))))))
+              (unless (and (exact-integer? n) (> n 0))
+                (error "parse-quint-model-spec: @verify max-steps must be a positive exact integer" ms line))
+              (set! hdr-verify-depth n)))))
        ((string-prefix? "// @countermodel " line)
         (let* ((rest (string-trim (qnt-after-prefix line "// @countermodel ")))
                (guard-str (qnt-first-token rest))
@@ -445,18 +456,20 @@
           (unless (member step-str all-op-names)
             (error "parse-quint-model-spec: @countermodel step action not found in .qnt CST"
                    step-str mod-name))
-          (when ms-str
-            (let ((n (string->number ms-str)))
-              (when (and (exact-integer? n) (not hdr-cm-depth))
-                (set! hdr-cm-depth n))))
-          (set! parsed-cms
-                (cons (.o dropped-guard: (string->symbol guard-str)
-                          step-action: step-str
-                          max-steps: (if (and ms-str (exact-integer? (string->number ms-str)))
-                                       (string->number ms-str)
-                                       6)
-                          expected-itf-predicate: itf-str)
-                      parsed-cms))))
+          (let ((cm-steps
+                 (if ms-str
+                   (let ((n (string->number ms-str)))
+                     (unless (and (exact-integer? n) (> n 0))
+                       (error "parse-quint-model-spec: @countermodel max-steps must be a positive exact integer" ms-str line))
+                     (unless hdr-cm-depth (set! hdr-cm-depth n))
+                     n)
+                   6)))
+            (set! parsed-cms
+                  (cons (.o dropped-guard: (string->symbol guard-str)
+                            step-action: step-str
+                            max-steps: cm-steps
+                            expected-itf-predicate: itf-str)
+                        parsed-cms)))))
        ((string-prefix? "// Limits: " line)
         (set! hdr-limits-text (string-trim (qnt-after-prefix line "// Limits: "))))))
     (qnt-split-lines source))

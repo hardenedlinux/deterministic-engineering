@@ -455,6 +455,11 @@
                    (eq? (.get value entry) (.get value config entry))
                    (eq? (.get value declaration) (.get value config declaration)))
             (error "Library Config associations diverged before Scope normalization"))
+          ;; Detach any outer ObjectContract wrapper installed by prior Config admission
+          ;; so nested close-validation does not collide on active-validation-types for 'entry.
+          (def raw-entry (.get value config entry))
+          (def raw-declaration (.get value config declaration))
+          (def plain-config (.o entry: raw-entry declaration: raw-declaration))
           (def graph
             (close-validation
              (lambda (reference)
@@ -464,9 +469,9 @@
                         entry: (reference 'entry)
                         declaration: (reference 'declaration))))
                (list
-                (list 'entry entry-type (.get value entry))
-                (list 'declaration declaration-type (.get value declaration))
-                (list 'config config-shape (.get value config))))
+                (list 'entry entry-type raw-entry)
+                (list 'declaration declaration-type raw-declaration)
+                (list 'config config-shape plain-config)))
              3))
           (.cc value 'entry (closed-ref graph 'entry)
                'declaration (closed-ref graph 'declaration)

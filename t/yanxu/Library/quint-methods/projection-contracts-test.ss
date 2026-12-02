@@ -341,4 +341,24 @@
           (.o entry: BftQuorumLockModel
               config: (.o entry: BftQuorumLockModel)
               image-profile: (.cc valid-img-profile 'scope-identity 'other.module.wrong-scope)))
-        TypeError?))))
+        TypeError?))
+
+    (yuanxu-test-case "Red-Team hardening: rejects 0/negative max-steps, empty @quint-model & cross-kind overlay symbol collision"
+      ;; 1. Zero / negative / malformed max-steps in @verify or @countermodel MUST fail closed
+      (for-each
+        (lambda (bad-hdr)
+          (check-exception
+            (parse-quint-model-spec
+              (string-append bad-hdr "\nmodule m {\n  var x: int\n  action init = x' = 0\n  action step = x' = x\n  val safety = x >= 0\n}\n"))
+            true))
+        '("// @quint-model m\n// @verify max-steps=0"
+          "// @quint-model m\n// @verify max-steps=-3"
+          "// @quint-model m\n// @verify max-steps=1.5"
+          "// @quint-model m\n// @countermodel g step=step max-steps=0 itf=\"x < 0\""
+          "// @quint-model m\n// @countermodel g step=step max-steps=bad itf=\"x < 0\""
+          "// @quint-model    "))
+
+      ;; 2. Cross-kind symbol collision (val foo vs const foo) in overlay composition MUST fail closed
+      (def base-qnt "module base_m {\n  val foo = 1\n  action init = true\n  action step = true\n  val safety = foo == 1\n}\n")
+      (def ov-qnt "module ov_m {\n  const foo: int\n}\n")
+      (check-exception (quint-span-compose-overlay base-qnt ov-qnt) true))))

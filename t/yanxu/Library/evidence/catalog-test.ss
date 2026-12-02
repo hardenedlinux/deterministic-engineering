@@ -9,12 +9,20 @@
   :clan/poo/object
   :deterministic-engineering/init
   :gerbil-ascent/program/session
-  (only-in :clan/poo/type TypeError?))
+  (only-in :gerbil-ascent/rules/declaration rule-module-program)
+  (only-in :clan/poo/type TypeError?)
+  (only-in "../../../../library/rust-resources/interface.ss" RustResources))
 (export evidence-catalog-test)
 
 (def evidence (.get deterministic-engineering.init.exports Library evidence))
 (def generic (.get deterministic-engineering.init.exports Library backpressure-memory entry))
-(def rust (.get deterministic-engineering.init.exports Library rust-resources entry))
+(def rust (.get RustResources core exports entry))
+(def (open-review entry profile usage snapshot scopes)
+  (def session (gerbil-ascent-open-session (rule-module-program ((.get evidence make-evidence)))))
+  (gerbil-ascent-session-replace-sources!
+   session
+   ((.get evidence sources) entry profile usage snapshot scopes))
+  session)
 (def (rows result relation) ((.get result rows-of) relation))
 (def (same-rows? actual expected)
   (and (= (length actual) (length expected))
@@ -25,9 +33,9 @@
     (yuanxu-test-case "Tokio and Rayon imply handoff only in the selected specialization"
       (def profile (.o factors: '(tokio rayon)))
       (def parent-session
-        ((.get evidence open-review) generic profile 'parent "cut/parent" '()))
+        (open-review generic profile 'parent "cut/parent" '()))
       (def child-session
-        ((.get evidence open-review) rust profile 'child "cut/child" '()))
+        (open-review rust profile 'child "cut/child" '()))
       (check-equal? (.get generic factor-implications) '())
       (check-equal? (rows (gerbil-ascent-session-run parent-session) 'obligation) '())
       (def frozen (gerbil-ascent-session-run child-session))
@@ -42,7 +50,7 @@
 
     (yuanxu-test-case "binary rules chain to a finite fixed point without crossing entry or usage"
       (def session
-        ((.get evidence open-review) generic (.o factors: '()) 'unused "cut/unused" '()))
+        (open-review generic (.o factors: '()) 'unused "cut/unused" '()))
       (gerbil-ascent-session-replace-sources! session
         (list
           (cons 'application '((u1 "cut/1" first) (u2 "cut/2" second) (u3 "cut/3" first)))
@@ -63,7 +71,7 @@
 
     (yuanxu-test-case "same-named obligations retain each Catalog's dependency set"
       (def session
-        ((.get evidence open-review) generic (.o factors: '()) 'unused "cut/unused" '()))
+        (open-review generic (.o factors: '()) 'unused "cut/unused" '()))
       (gerbil-ascent-session-replace-sources! session
         (list
           (cons 'application '((u1 "cut/1" first) (u2 "cut/2" second)))
@@ -80,7 +88,7 @@
       (for-each
         (lambda (invalid)
           (check-exception
-            ((.get evidence open-review)
+            ((.get evidence sources)
               (.cc rust 'factor-implications invalid)
               (.o factors: '(tokio rayon)) 'bad "cut/bad" '())
             TypeError?))

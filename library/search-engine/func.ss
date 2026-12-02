@@ -16,6 +16,8 @@
 ;;; niche order) and draws round-robin across niches up to `limit`, preventing a
 ;;; single high-frequency niche from starving minority niches in bounded windows.
 (def (select-niche-diverse-rows rows limit (niche-key-fn car))
+  (when (and limit (not (exact-integer? limit)))
+    (error "select-niche-diverse-rows expects #f or an exact integer limit" limit))
   (cond
     ((or (not limit) (<= limit 0) (null? rows))
      (if (and limit (<= limit 0)) '() rows))
@@ -58,20 +60,36 @@
 ;;;   - `relevance-fn`: `(item -> real)`
 ;;;   - `similarity-fn`: `(item item -> real)`
 (def (select-mmr-diverse-items items limit lambda-weight relevance-fn similarity-fn)
+  (unless (exact-integer? limit)
+    (error "select-mmr-diverse-items expects an exact integer limit" limit))
+  (unless (and (real? lambda-weight) (finite? lambda-weight))
+    (error "select-mmr-diverse-items expects a finite real lambda-weight" lambda-weight))
   (let ((lam (max 0.0 (min 1.0 (exact->inexact lambda-weight)))))
     (let loop ((remaining items) (selected '()) (n limit))
       (if (or (<= n 0) (null? remaining))
         (reverse selected)
-        (let* ((score-item
+        (let* ((safe-real
+                 (lambda (v)
+                   (let ((x (and (real? v) (exact->inexact v))))
+                     (if (and x (finite? x)) x #f))))
+               (score-item
                  (lambda (cand)
-                   (let* ((rel (exact->inexact (relevance-fn cand)))
-                          (max-sim
-                            (if (null? selected)
-                              0.0
-                              (apply max
-                                (map (lambda (s) (exact->inexact (similarity-fn cand s)))
-                                     selected)))))
-                     (- (* lam rel) (* (- 1.0 lam) max-sim)))))
+                   (let ((rel (safe-real (relevance-fn cand))))
+                     (if (not rel)
+                       -inf.0
+                       (let ((max-sim
+                               (if (null? selected)
+                                 0.0
+                                 (let sim-loop ((ss selected) (acc -inf.0))
+                                   (if (null? ss)
+                                     acc
+                                     (let ((sv (safe-real (similarity-fn cand (car ss)))))
+                                       (if (not sv)
+                                         +inf.0
+                                         (sim-loop (cdr ss) (max acc sv)))))))))
+                         (if (finite? max-sim)
+                           (- (* lam rel) (* (- 1.0 lam) max-sim))
+                           -inf.0))))))
                (best
                  (let pick ((rest (cdr remaining))
                             (cur-best (car remaining))
@@ -165,11 +183,19 @@
         (let ((ch (string-ref raw-pattern i)))
           (cond
             ((char-alphabetic? ch)
-             (if (and (char-upper-case? ch) prev-lower? (pair? cur))
-               (begin
-                 (record! cur)
-                 (loop (+ i 1) (list ch) #f))
-               (loop (+ i 1) (cons ch cur) (char-lower-case? ch))))
+             (cond
+               ((and (char-upper-case? ch) prev-lower? (pair? cur))
+                (record! cur)
+                (loop (+ i 1) (list ch) #f))
+               ((and (char-upper-case? ch)
+                     (not prev-lower?)
+                     (pair? cur)
+                     (< (+ i 1) len)
+                     (char-lower-case? (string-ref raw-pattern (+ i 1))))
+                (record! cur)
+                (loop (+ i 1) (list ch) #f))
+               (else
+                (loop (+ i 1) (cons ch cur) (char-lower-case? ch)))))
             (else
              (record! cur)
              (loop (+ i 1) '() #f))))))))
