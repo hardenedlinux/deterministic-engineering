@@ -451,25 +451,30 @@
                (step-str (qnt-extract-kv rest "step"))
                (ms-str (qnt-extract-kv rest "max-steps"))
                (itf-str (qnt-extract-kv rest "itf")))
-          (unless (and (> (string-length guard-str) 0) step-str itf-str)
+          (unless (and (> (string-length guard-str) 0)
+                       (string? step-str) (> (string-length step-str) 0)
+                       (string? itf-str) (> (string-length itf-str) 0))
             (error "parse-quint-model-spec: malformed @countermodel directive" line))
-          (unless (member step-str all-op-names)
-            (error "parse-quint-model-spec: @countermodel step action not found in .qnt CST"
-                   step-str mod-name))
-          (let ((cm-steps
-                 (if ms-str
-                   (let ((n (string->number ms-str)))
-                     (unless (and (exact-integer? n) (> n 0))
-                       (error "parse-quint-model-spec: @countermodel max-steps must be a positive exact integer" ms-str line))
-                     (unless hdr-cm-depth (set! hdr-cm-depth n))
-                     n)
-                   6)))
-            (set! parsed-cms
-                  (cons (.o dropped-guard: (string->symbol guard-str)
-                            step-action: step-str
-                            max-steps: cm-steps
-                            expected-itf-predicate: itf-str)
-                        parsed-cms)))))
+          (let ((guard-sym (string->symbol guard-str)))
+            (when (ormap (lambda (cm) (eq? (.get cm dropped-guard) guard-sym)) parsed-cms)
+              (error "parse-quint-model-spec: duplicate @countermodel dropped-guard" guard-sym line))
+            (unless (member step-str all-op-names)
+              (error "parse-quint-model-spec: @countermodel step action not found in .qnt CST"
+                     step-str mod-name))
+            (let ((cm-steps
+                   (if ms-str
+                     (let ((n (string->number ms-str)))
+                       (unless (and (exact-integer? n) (> n 0))
+                         (error "parse-quint-model-spec: @countermodel max-steps must be a positive exact integer" ms-str line))
+                       (unless hdr-cm-depth (set! hdr-cm-depth n))
+                       n)
+                     6)))
+              (set! parsed-cms
+                    (cons (.o dropped-guard: guard-sym
+                              step-action: step-str
+                              max-steps: cm-steps
+                              expected-itf-predicate: itf-str)
+                          parsed-cms))))))
        ((string-prefix? "// Limits: " line)
         (set! hdr-limits-text (string-trim (qnt-after-prefix line "// Limits: "))))))
     (qnt-split-lines source))

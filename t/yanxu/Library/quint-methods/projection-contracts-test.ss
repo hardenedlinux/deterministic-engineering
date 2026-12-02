@@ -39,6 +39,9 @@
         (only-in :deterministic-engineering/library/quint-profiles/types QuintConfigType)
         (only-in :deterministic-engineering/library/quint-profiles/objects
                  QuintRenderProfiles
+                 QuintModelSlotSpecs
+                 QuintStatelessModelDefaultSlots
+                 converge-quint-graph
                  quint-model->verification-profile
                  quint-model->gallery-obligation)
         (only-in "../../../support/quint-model-qualification.ss" read-quint-model-source))
@@ -356,9 +359,42 @@
           "// @quint-model m\n// @verify max-steps=1.5"
           "// @quint-model m\n// @countermodel g step=step max-steps=0 itf=\"x < 0\""
           "// @quint-model m\n// @countermodel g step=step max-steps=bad itf=\"x < 0\""
+          "// @quint-model m\n// @countermodel g step=step max-steps=4 itf=\"\""
+          "// @quint-model m\n// @countermodel g step=step max-steps=4 itf=\"x < 0\"\n// @countermodel g step=step max-steps=4 itf=\"x < 1\""
           "// @quint-model    "))
 
       ;; 2. Cross-kind symbol collision (val foo vs const foo) in overlay composition MUST fail closed
       (def base-qnt "module base_m {\n  val foo = 1\n  action init = true\n  action step = true\n  val safety = foo == 1\n}\n")
       (def ov-qnt "module ov_m {\n  const foo: int\n}\n")
-      (check-exception (quint-span-compose-overlay base-qnt ov-qnt) true))))
+      (check-exception (quint-span-compose-overlay base-qnt ov-qnt) true)
+
+      ;; 3. quint-plan rejects CLI flag injection ('-....qnt') even when .qnt suffix passes Record validation
+      (def simple-qnt "module m {\n  var x: int\n  action init = x' = 0\n  action step = x' = x\n  val safety = x >= 0\n}\n")
+      (def flag-model (.cc BftQuorumLockModel 'identity 'm 'quint-module "m" 'quint-file "--backend=evil.qnt"))
+      (def flag-profile (quint-model->verification-profile flag-model (.o require-countermodels?: #f)))
+      (check-exception (quint-plan flag-model simple-qnt flag-profile DefaultQuintPolicy) true)
+      (check-exception (quint-model-readme flag-model simple-qnt) true)
+
+      ;; 4. converge-quint-graph blocks hostile extra-registry from shadowing governance.mandatory-countermodels
+      (def synth-graph
+        (.o nodes:
+            (list (.o kind: 'module-core
+                      identity: 'leaf/stateful
+                      publication:
+                      (.o identity: 'leaf/stateful
+                          tags: '(quint.model quint.property.stateful)
+                          slot-specs: QuintModelSlotSpecs
+                          defaults: QuintStatelessModelDefaultSlots
+                          core: (.o exports: (.o)))))
+            module-order: '(leaf/stateful)
+            global-profiles: '(governance.mandatory-countermodels)
+            module-profiles: '()))
+      (def hostile-gov-reg
+        (object<-alist
+          (list (cons 'governance.mandatory-countermodels
+                      (.o id: 'governance.mandatory-countermodels
+                          selectors: '()
+                          values: (.o require-countermodels?: #f)))))) ;; defense-audit:allow-negative-control
+      (def gov-res (converge-quint-graph synth-graph hostile-gov-reg))
+      (check-equal? (.ref gov-res 'status) 'ready)
+      (check-equal? (.ref (.ref (.ref gov-res 'effective-configs) 'leaf/stateful) 'require-countermodels?) #t))))

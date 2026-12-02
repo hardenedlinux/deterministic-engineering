@@ -211,10 +211,22 @@
       (cons 'render.cvpr-pipeline (.get QuintRenderProfiles cvpr-pipeline))
       (cons 'render.neurips-conceptual (.get QuintRenderProfiles neurips-conceptual)))))
 
+(def QuintGovernanceRegistry
+  (object<-alist
+    (list
+      (cons 'governance.mandatory-countermodels (.get QuintGovernanceProfiles mandatory-countermodels))
+      (cons 'governance.zero-trust-assurance (.get QuintGovernanceProfiles zero-trust-assurance)))))
+
 (def (converge-quint-graph graph (extra-registry #f))
+  ;; Merge built-in governance.* Band-5 floors OVER any caller extra-registry so
+  ;; untrusted caller registries can never shadow or weaken mandatory assurance floors.
+  (def effective-registry
+    (if extra-registry
+      (.+ extra-registry QuintGovernanceRegistry)
+      QuintProfileRegistry))
   (converge-selected-graph graph
-    global-profile-registry: extra-registry
-    module-profile-registry: extra-registry))
+    global-profile-registry: effective-registry
+    module-profile-registry: effective-registry))
 
 (def (apply-quint-runtime-profile graph assembly-result runtime-overrides)
   (apply-graph-runtime-overlay graph assembly-result runtime-overrides))

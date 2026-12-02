@@ -18,13 +18,13 @@
 
 (def defensive-boundaries-catalog-contract-test
   (test-suite "defensive-boundaries C1-C4 catalog, contracts, and contrast directory closure"
-    (yuanxu-test-case "catalog validates all 8 entries across P1-P4 and M1-M3 and resolves contrast dirs on disk"
+    (yuanxu-test-case "catalog validates all 9 entries across P1-P4 and M1-M3 and resolves contrast dirs on disk"
       (validate DefensiveBoundariesScopeType (.get DefensiveBoundaries core exports))
-      (check-equal? (length DefensiveAntiPatternCatalog) 8)
+      (check-equal? (length DefensiveAntiPatternCatalog) 9)
       (check-equal? (>= (length (anti-patterns-by-pathology 'P1-masking)) 2) #t)
       (check-equal? (>= (length (anti-patterns-by-pathology 'P2-misplaced)) 3) #t)
       (check-equal? (>= (length (anti-patterns-by-pathology 'P3-over-blocking)) 2) #t)
-      (check-equal? (>= (length (anti-patterns-by-pathology 'P4-bloat)) 1) #t)
+      (check-equal? (>= (length (anti-patterns-by-pathology 'P4-bloat)) 2) #t)
       (check-equal? (length DefensiveContrastSubjects) 4)
       (for-each
         (lambda (sub)

@@ -24,6 +24,15 @@
      ((memq (car rest) seen) (loop (cdr rest) seen acc))
      (else (loop (cdr rest) (cons (car rest) seen) (cons (car rest) acc))))))
 
+(def (assert-safe-quint-cli-args! file-name mod-name countermodels)
+  (when (or (string-prefix? "-" file-name) (string-prefix? "-" mod-name))
+    (error "quint-methods: leading '-' flag injection rejected" file-name mod-name))
+  (for-each
+    (lambda (cm)
+      (when (string-prefix? "-" (.get cm step-action))
+        (error "quint-methods: leading '-' flag injection in step-action" (.get cm step-action))))
+    countermodels))
+
 (def (verify-qnt-model-parity model spec)
   (unless (equal? (.get spec module-name) (.get model quint-module))
     (error "Native .qnt module name mismatch"
@@ -41,6 +50,7 @@
   (verify-qnt-model-parity model spec)
   (def mod-name (.get spec module-name))
   (def file-name (.get model quint-file))
+  (assert-safe-quint-cli-args! file-name mod-name (.get spec countermodels))
   (def seed-val (.get profile seed))
   (def pos-depth (.get spec verify-depth))
   (def neg-depth (.get spec countermodel-depth))
@@ -136,6 +146,7 @@
   (def title (if (.slot? model 'title) (.get model title) (symbol->string (.get model identity))))
   (def mod-name (.get spec module-name))
   (def file-name (.get model quint-file))
+  (assert-safe-quint-cli-args! file-name mod-name (.get spec countermodels))
   (def domain-dir (.get model domain-dir))
   (def inv (.get model invariant))
   (def safety-src (or (.get spec safety-source) "true"))
@@ -158,7 +169,10 @@
         (fprintf out "- *Subdomain*: =%a=\n" (.get model subdomain)))
       (fprintf out "- *Quint Module*: =%a= (=[[file:%a][%a]]=)\n" mod-name file-name file-name)
       (fprintf out "- *Package Import*: =@deterministic-engineering/quint-models/%a/%a=\n"
-               domain-dir (substring file-name 0 (- (string-length file-name) 4)))
+               domain-dir
+               (if (string-suffix? ".qnt" file-name)
+                 (substring file-name 0 (- (string-length file-name) 4))
+                 file-name))
       (fprintf out "- *Bounded Verification Envelope*: safety =max-steps=%a=, countermodels =max-steps=%a=\n\n"
                vdepth cmdepth)
       (display "* Emergent Safety Invariant\n\n" out)
