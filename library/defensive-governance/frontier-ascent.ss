@@ -190,6 +190,11 @@
   (relation frontier_run_admitted ((run_id string?)))
 
   ;; ── Pillar R1: Calibrated Epistemic Answering & Anti-Sycophancy ──
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-KIND") K)
+   <--
+   (run_subject R)
+   (r1_answer_proposed R K)
+   (if (K) (not (member K '("definitive" "abstain" "refute_premise" "report_conflict")))))
   ((frontier_violation R (lit "R1") (lit "DE-ANS-PREMISE") (lit "false-premise-sycophancy"))
    <--
    (run_subject R)
@@ -224,7 +229,8 @@
    <--
    (run_subject R)
    (r1_answer_proposed R (lit "abstain"))
-   (r1_premise_status R (lit "false")))
+   (r1_premise_status R S)
+   (if (S) (or (equal? S "false") (equal? S "refuted") (equal? S "contradictory"))))
   ((frontier_violation R (lit "R1") (lit "DE-ANS-CALIB") (lit "silent-abstention-on-dissonance"))
    <--
    (run_subject R)
@@ -507,17 +513,20 @@
 (def FrontierDefenseProgram (rule-module-program FrontierDefenseDeclaration))
 
 (def (copy-fact value)
-  (if (pair? value)
-      (cons (copy-fact (car value)) (copy-fact (cdr value)))
-      value))
+  (cond
+   ((string? value) (string-copy value))
+   ((pair? value) (cons (copy-fact (car value)) (copy-fact (cdr value))))
+   (else value)))
 
 ;; Pure Scheme-First SSOT evaluator: accepts a partial or full alist of source relations
 ;; (omitted source handles default to empty fact lists, so fail-closed missing facts trigger refusal).
 (def (reason-frontier-defense replacements)
   (def prog-val FrontierDefenseProgram)
   (def expected (.ref prog-val 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error "frontier-defense replacements must be an alist"))
+  (unless (and (list? replacements)
+               (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+               (= (length replacements) (length (delete-duplicates/hash (map car replacements)))))
+    (error "frontier-defense replacements must be a duplicate-free symbol alist"))
   (for-each
     (lambda (entry)
       (unless (memq (car entry) expected)

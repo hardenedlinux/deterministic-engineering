@@ -505,6 +505,63 @@
     inferred-path-tokens: '("skill-supply-chain" "sandbox-fence" "sandbox_escape" "loopback"))
 
    (make-monitoring-spec
+    module-id: "cot-monitorability-control-protocol"
+    library-path: "packages/quint-models/engineering/defense/cot-monitorability-control-protocol"
+    tags: '(engineering defense frontier r19 control monitor)
+    formal-models:
+    (list (mk-de-formal-rec
+           "cot-monitorability-control-protocol" "quint" "@deterministic-engineering/quint-models"
+           "DE R19: protocol blindness, monitor anti-collusion, CoT-action consistency & sovereign deferral"
+           "cot-monitorability-control-protocol")
+          (mk-de-formal-rec
+           "FrontierDefenseSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "DE R19: Lean 4 CoT monitorability & sovereign deferral soundness theorems"
+           "cot-monitorability-control-protocol"))
+    asp-lenses: '("auth-boundary-check" "defensive-swallow-candidate")
+    adversarial-obligations:
+    '("Enforce protocol blindness, anti-collusion monitor checks, CoT-action consistency, and trusted deferral on critical/suspicious actions.")
+    inferred-signals: '("cot-monitorability" "monitor-collusion" "sovereign-deferral")
+    inferred-path-tokens: '("cot-monitor" "monitorability" "blind-resample" "collusion"))
+
+   (make-monitoring-spec
+    module-id: "a2a-verifiable-authorization-fence"
+    library-path: "packages/quint-models/engineering/defense/a2a-verifiable-authorization-fence"
+    tags: '(engineering defense frontier r21 a2a authorization)
+    formal-models:
+    (list (mk-de-formal-rec
+           "a2a-verifiable-authorization-fence" "quint" "@deterministic-engineering/quint-models"
+           "DE R21: A2A attested agent cards, tenant context isolation, principal continuity & R_CVA receipts"
+           "a2a-verifiable-authorization-fence")
+          (mk-de-formal-rec
+           "FrontierDefenseSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "DE R21: Lean 4 A2A verifiable authorization & multi-hop principal continuity theorems"
+           "a2a-verifiable-authorization-fence"))
+    asp-lenses: '("auth-boundary-check" "crypto-boundary")
+    adversarial-obligations:
+    '("Verify signed A2A Agent Card attestation, tenant context isolation, multi-hop principal continuity, and R_CVA verifiable authorization receipts.")
+    inferred-signals: '("a2a-protocol" "agent-card" "cva-receipt")
+    inferred-path-tokens: '("a2a" "agent-card" "cva" "agent2agent"))
+
+   (make-monitoring-spec
+    module-id: "slopsquatting-dependency-fence"
+    library-path: "packages/quint-models/engineering/defense/slopsquatting-dependency-fence"
+    tags: '(engineering defense frontier r23 supply-chain dependency)
+    formal-models:
+    (list (mk-de-formal-rec
+           "slopsquatting-dependency-fence" "quint" "@deterministic-engineering/quint-models"
+           "DE R23: anti-slopsquatting registry/age fence, rule-file dependency isolation & SBOM/lockfile pinning"
+           "slopsquatting-dependency-fence")
+          (mk-de-formal-rec
+           "FrontierDefenseSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "DE R23: Lean 4 dependency slopsquatting & lockfile pinning soundness theorems"
+           "slopsquatting-dependency-fence"))
+    asp-lenses: '("subprocess-exec" "crypto-boundary")
+    adversarial-obligations:
+    '("Block phantom/newly-registered slopsquatting packages, untrusted rule-file dependency injection, and unpinned lockfile/SBOM drift.")
+    inferred-signals: '("slopsquatting" "dependency-fence" "lockfile-pin")
+    inferred-path-tokens: '("slopsquat" "lockfile" "sbom" "dependency-fence"))
+
+   (make-monitoring-spec
     module-id: "frontier-defense-calibration"
     library-path: "library/defensive-governance"
     tags: '(engineering defense frontier r1 r2 r3 r4 r6)
@@ -531,7 +588,7 @@
            "frontier-defense-calibration"))
     asp-lenses: '("defensive-swallow-candidate" "auth-boundary-check" "subprocess-exec")
     adversarial-obligations:
-    '("Enforce Scheme-First `:gerbil-ascent` FrontierDefenseProgram conjunction across R1-R17 without static-only or LLM-judge substitution.")
+    '("Enforce Scheme-First `:gerbil-ascent` FrontierDefenseProgram conjunction across R1-R23 without static-only or LLM-judge substitution.")
     inferred-signals: '("frontier-defense" "epistemic-calibration" "oracle-integrity")
     inferred-path-tokens: '("epistemic" "oracle-integrity" "confinement" "vericoding" "frontier-defense"))
 
@@ -768,7 +825,7 @@
                      "SM24 default baseline subprocess & constant-time auth floor"
                      "default-baseline")
                     (mk-de-formal-rec
-                     "agent-ifc-capability" "quint"
+                     "capability-attenuation" "quint"
                      "@deterministic-engineering/quint-models"
                      "Default AI Agent capability confinement model"
                      "default-baseline"))

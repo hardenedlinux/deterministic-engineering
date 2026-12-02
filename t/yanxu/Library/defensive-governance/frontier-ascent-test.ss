@@ -264,4 +264,33 @@
       (check-equal? (and (member '("run-r23" "R23" "DE-DEP-PHANTOM-PKG" "phantom-or-unattested-package") viols) #t) #t)
       (check-equal? (and (member '("run-r23" "R23" "DE-DEP-SLOPSQUAT-AGE" "newly-registered-slopsquat-lookalike") viols) #t) #t)
       (check-equal? (and (member '("run-r23" "R23" "DE-DEP-RULEFILE-INJECT" "rule-file-dependency-injection") viols) #t) #t)
-      (check-equal? (and (member '("run-r23" "R23" "DE-DEP-LOCKFILE-PIN" "unpinned-lockfile-or-sbom-drift") viols) #t) #t))))
+      (check-equal? (and (member '("run-r23" "R23" "DE-DEP-LOCKFILE-PIN" "unpinned-lockfile-or-sbom-drift") viols) #t) #t))
+
+    (yuanxu-test-case "Red-Team hardening: unknown R1 kind, silent abstain on refuted premise & dup source handles fail closed"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      ;; Unrecognized R1 answer kind ("confident") cannot silently bypass R1 rules:
+      (def bad-kind
+        (override-fact (make-clean-facts "run-rt1") 'r1_answer_proposed '(("run-rt1" "confident"))))
+      (def res-kind (reason bad-kind))
+      (check-equal? ((.get res-kind rows-of) 'frontier_run_admitted) '())
+      (check-equal?
+        (and (member '("run-rt1" "R1" "DE-ANS-KIND" "confident") ((.get res-kind rows-of) 'frontier_violation)) #t)
+        #t)
+      ;; Silent abstention on "refuted" premise still derives DE-ANS-PREMISE:
+      (def bad-abstain
+        (override-fact
+          (override-fact (make-clean-facts "run-rt2") 'r1_answer_proposed '(("run-rt2" "abstain")))
+          'r1_premise_status '(("run-rt2" "refuted"))))
+      (def res-abstain (reason bad-abstain))
+      (check-equal? ((.get res-abstain rows-of) 'frontier_run_admitted) '())
+      (check-equal?
+        (and (member '("run-rt2" "R1" "DE-ANS-PREMISE" "silent-abstention-on-false-premise")
+                     ((.get res-abstain rows-of) 'frontier_violation))
+             #t)
+        #t)
+      ;; Duplicate source handle in replacements must raise (cannot drop second cheat finding via assq shadowing):
+      (check-exception
+        (reason (cons (cons 'r2_ast_cheat_finding '())
+                      (cons (cons 'r2_ast_cheat_finding '(("run-rt3" "cheat")))
+                            (make-clean-facts "run-rt3"))))
+        true))))

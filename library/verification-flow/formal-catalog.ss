@@ -280,6 +280,30 @@
       lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
       invariants: '("safety")
       summary: "R17: skill bundle pinning, DDIPE/SCH intent gate & loopback control-plane air-gap.")
+    (make-formal-entry
+      model-id: "engineering.defense.cot-monitorability-control-protocol"
+      domain-module: "cot-monitorability-control-protocol"
+      quint-module: "cot_monitorability_control_protocol"
+      quint-import-path: "./de-library/engineering/defense/cot-monitorability-control-protocol/CotMonitorabilityControlProtocol"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R19: protocol blindness, monitor anti-collusion, CoT-action consistency & sovereign deferral.")
+    (make-formal-entry
+      model-id: "engineering.defense.a2a-verifiable-authorization-fence"
+      domain-module: "a2a-verifiable-authorization-fence"
+      quint-module: "a2a_verifiable_authorization_fence"
+      quint-import-path: "./de-library/engineering/defense/a2a-verifiable-authorization-fence/A2aVerifiableAuthorizationFence"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R21: A2A attested agent cards, tenant context isolation, principal continuity & R_CVA receipts.")
+    (make-formal-entry
+      model-id: "engineering.defense.slopsquatting-dependency-fence"
+      domain-module: "slopsquatting-dependency-fence"
+      quint-module: "slopsquatting_dependency_fence"
+      quint-import-path: "./de-library/engineering/defense/slopsquatting-dependency-fence/SlopsquattingDependencyFence"
+      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      invariants: '("safety")
+      summary: "R23: anti-slopsquatting registry/age fence, rule-file dependency isolation & SBOM/lockfile pinning.")
 
     ;; ── B9-B10c & B14-B21 Quorum, Provenance, Enclave, Crypto, Sovereignty & Model Inference ──
     (make-formal-entry
