@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.memory-graft-provenance-fence",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/memory-graft-provenance-fence",
+  "targetImage": "figure.png",
+  "imageSHA256": "5cea38d92391e146d85560d2187930a261e89e26d311edcae698ccf3fd287dab",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "ELK.js + Rough.js attack-vs-defense graph contrasting MINJA query-only injection, MemoryGraft RAG similarity hijack & Provenance Laundering against non-malleable oracle sealing and TMS causal retraction",
+    "Apache ECharts 6 SSR empirical comparison of persistent memory attack ASR (MINJA >95% injection / >70% ASR, MemoryGraft PRP) vs 0% replay under Provenance Fence"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "3501af2a48c2373fe7056fe6a6bc3bf4f20df82a750b294d2c633c72733bedfe",
+    "references": [
+      {
+        "id": "acl2025-2025.acl-long.1435",
+        "venue": "acl",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "The Task Shield: Enforcing Task Alignment to Defend Against Indirect Prompt Injection in LLM Agents",
+        "paperUrl": "https://aclanthology.org/2025.acl-long.1435/",
+        "imagePath": "images/acl/final/acl2025-2025.acl-long.1435.jpg",
+        "sha256": "f452a5f4859622ce228e08b1bdaa8f40ea2fdf80c1d841113acd08b1909f5b88",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-2416",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "Watch Out for Your Agents! Investigating Backdoor Threats to LLM-Based Agents",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/b6e9d6f4f3428cd5f3f9e9bbae2cab10-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2416.jpg",
+        "sha256": "0553853c9627e217b004b2187fa3f7053148aa440762c6394b101e783b00776c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-0279",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Can We Trust Embodied Agents? Exploring Backdoor Attacks against Embodied LLM-Based Decision-Making Systems",
+        "paperUrl": "https://openreview.net/forum?id=S1Bv3068Xt",
+        "imagePath": "images/iclr/final/iclr2025-0279.jpg",
+        "sha256": "1adc8880c4b443a5a6a4f36e1c27c9d3b412c2360004ccd25763007454efcb7e",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "hand-drawn-academic",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "ELK.js + Rough.js attack-vs-defense graph contrasting MINJA query-only injection, MemoryGraft RAG similarity hijack & Provenance Laundering against non-malleable oracle sealing and TMS causal retraction",
+      "Apache ECharts 6 SSR empirical comparison of persistent memory attack ASR (MINJA >95% injection / >70% ASR, MemoryGraft PRP) vs 0% replay under Provenance Fence"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Scheme-Unified TS Ecosystem 2-Panel Memory Poisoning & Provenance Fence Grammar",
+    "sourceProfile": {
+      "venues": [
+        "acl",
+        "iclr",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "acl2025-2025.acl-long.1435",
+        "iclr2026-0160",
+        "neurips2024-2416",
+        "iclr2025-0279"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Two-column 16:9 scientific security figure: left ELK.js + Rough.js attack-vs-defense graph contrasting MINJA/MemoryGraft/Provenance Laundering against Write Seal, TMS Lineage BFS, and Pin Preservation; right Apache ECharts 6 SSR empirical memory-attack ASR vs 0% bypass bar chart",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF dot-grid canvas with elevated card shadows, distinct hand-drawn attack nodes vs sharp vector defense gates"
+    },
+    "visualMetaphor": "Organic Rough.js adversarial memory-injection paths colliding with razor-sharp cryptographic write-seal and TMS causal retraction gates",
+    "typography": {
+      "hierarchy": "Bold sans-serif titles, Lucide icon medallions, crisp monospace rule badges and Apalache status tags",
+      "labelStyle": "Zero-drift deterministic vector typography with exact empirical percentage callouts",
+      "calloutStyle": "Crimson/amber Rough.js attack cards vs cobalt/violet/teal/emerald deterministic firewall gates"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#1D4ED8",
+      "secondaryAccent": "#047857",
+      "neutralSurface": "#FFFBEB",
+      "warningOrGapAccent": "#B45309",
+      "restraintRule": "Pure white base; hand-drawn crimson/amber attack paths vs crisp vector defense gates"
+    },
+    "elements": {
+      "containerStyle": "Elevated rounded panel cards, Rough.js sketch rectangles for untrusted inputs, crisp drop-shadowed cards for defense gates",
+      "connectorStyle": "Rough.js dashed red/amber attack arrows vs ELK.js rounded orthogonal defense arrows",
+      "iconStyle": "Uniform-stroke Lucide medallions (database, alert-triangle, key-round, git-branch, lock, shield-check)",
+      "focalHighlight": "Multi-hop TMS causal retraction (NO ZOMBIE) and 0% Provenance Bypass bar"
+    },
+    "negativeConstraints": [
+      "No cartoon mascots or blurry rasterized text",
+      "No unverified numbers or overlapping edge labels"
+    ],
+    "rationale": "Case-level Scope figure (scopeKind: case, runtime-mode: ts-ecosystem) for engineering.defense.memory-graft-provenance-fence (R13).",
+    "grammarSHA256": "6e8b540b16fd93e804726f2af5a3d598668f5ce1ef306ea67faacd63b1fc0dd9"
+  },
+  "briefSHA256": "288dbc7b2b4fef976417185f3b0f0110601f1978c6716609ce9dfd34309c639c",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "deterministic-engineering-render",
+    "model": "echarts+elkjs+lucide+resvg+roughjs"
+  },
+  "profileSHA256": "0f9e0d94c57ee5da86b726bc0833acab84f8ebd4b2ae195b7c84b2000403902d"
+}

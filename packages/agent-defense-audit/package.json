@@ -37,6 +37,7 @@
     "./frontier-defense-gate": "./src/frontier-defense-gate.ts",
     "./frontier-cross-layer-parity": "./src/frontier-cross-layer-parity.ts",
     "./mcp-tool-supply-chain": "./src/mcp-tool-supply-chain.ts",
+    "./memory-graft-provenance-fence": "./src/memory-graft-provenance-fence.ts",
     "./package.json": "./package.json"
   },
   "files": [

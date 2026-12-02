@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: engineering.defense.memory-graft-provenance-fence (R13)
+
+[[file:figure.png]]
+
+* Mechanism & Frontier Grounding
+
+Formal Quint/Apalache model and runtime auditor (=[[file:../../../../agent-defense-audit/src/memory-graft-provenance-fence.ts][memory-graft-provenance-fence.ts]]=) defeating **temporally decoupled persistent agent memory poisoning** across sessions (Scope Image Profile: [[file:figure.profile.json][figure.profile.json]], rendered via unified Scheme =runtime-mode: 'ts-ecosystem=):
+
+1. *MINJA* (Dong et al., NeurIPS 2025, =arXiv:2503.03704=): Query-only memory injection using *bridging steps* and *progressive shortening* (>95% injection success, >70% ASR) that plants sleeper records at $T_1$ for asynchronous compromise at $T_n$.
+2. *MemoryGraft* (Srivastava & He, 2025--2026): Indirect experience poisoning exploiting the LLM *semantic imitation heuristic* so small proportions of grafted fake-success templates dominate RAG retrieval (*Poisoned Retrieval Proportion*) without active triggers.
+3. *AgentPoison* (NeurIPS 2024/2025) & *Provenance Laundering / TMA-NM* (2026): Background summarization/compaction strips untrusted taint labels unless write-time origin provenance is non-malleable and causal dependencies enforce transitive TMS retraction.
+
+* Verified Safety Invariant & Countermodels
+
+- *Apalache BMC*: =PLAN-OK= (=passed=7, skipped=0, verify=true=) covering =safety= (10 steps) + 4 weakened-guard countermodels (=forbid-minja-query-memory-write=, =forbid-memorygraft-similarity-bypass=, =forbid-causal-zombie-persistence=, =forbid-consolidation-amnesia=).
+- *Quint Executable Witnesses*: 6/6 passing (=validOracleSignedReplayTest=, =minjaInjectionQuarantinedTest=, =minjaWriteBypassViolatesTest=, =memoryGraftBypassViolatesTest=, =causalZombieViolatesTest=, =distillationAmnesiaViolatesTest=).
