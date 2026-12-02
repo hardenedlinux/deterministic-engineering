@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #+TITLE: Deterministic Engineering — Dynamic Modular AI Anti-Defensive-Programming & Formal Verification Catalog
-#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-library.v2
+#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-library.v3
 #+PROPERTY: OWNER deterministic-engineering
 #+DESCRIPTION: Declarative Emacs Org-mode verification catalog loaded dynamically at runtime by lambda-aitia from a pinned Git REV (DE_LIBRARY_ROOT / DE_LIBRARY_REV). Covers DE Pathologies P1-masking, P2-misplaced, P3-over-blocking, P4-bloat, G2 AI Defensive Programming controls, and verified Quint/Lean bases with zero aitia recompilation.
 
@@ -9,6 +9,8 @@
 :PROPERTIES:
 :ID: de-mod:adp-p1-silent-fallback-on-defect
 :DE_MODULE: adp-p1-silent-fallback-on-defect
+:SUBDOMAIN: adp-core
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P1-masking
 :MUTABILITY: M1-immutable
 :G2_CLASS: silent-fallback
@@ -30,6 +32,8 @@ Detect AI-authored defensive programming that swallows missing data, parse failu
 :PROPERTIES:
 :ID: de-mod:adp-p1-conflict-last-writer-wins
 :DE_MODULE: adp-p1-conflict-last-writer-wins
+:SUBDOMAIN: adp-core
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P1-masking
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: silent-fallback
@@ -51,6 +55,8 @@ Detect silent last-writer-wins overwrites that erase contradictory records or co
 :PROPERTIES:
 :ID: de-mod:bounded-cache-invariants
 :DE_MODULE: bounded-cache-invariants
+:SUBDOMAIN: adp-core
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P1-masking
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -72,6 +78,8 @@ Verify that bounded caches and resource pools validate capacity boundaries (`<= 
 :PROPERTIES:
 :ID: de-mod:parser-boundedness-and-truncation
 :DE_MODULE: parser-boundedness-and-truncation
+:SUBDOMAIN: parser-codec
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P1-masking
 :MUTABILITY: M1-immutable
 :G2_CLASS: silent-fallback
@@ -93,6 +101,8 @@ Verify that parsers, diff hunks, and codecs never silently drop or truncate data
 :PROPERTIES:
 :ID: de-mod:api-contract-and-boundary-validation
 :DE_MODULE: api-contract-and-boundary-validation
+:SUBDOMAIN: api-contracts
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P1-masking
 :MUTABILITY: M1-immutable
 :G2_CLASS: subdomain-invariant-violation
@@ -114,6 +124,8 @@ Verify that public APIs check preconditions before mutating internal state, fail
 :PROPERTIES:
 :ID: de-mod:adp-p2-blind-retry-unknown-effect
 :DE_MODULE: adp-p2-blind-retry-unknown-effect
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -135,6 +147,8 @@ Detect AI defensive retry loops that blindly re-execute timed-out remote mutatio
 :PROPERTIES:
 :ID: de-mod:adp-p2-metastable-retry-collapse
 :DE_MODULE: adp-p2-metastable-retry-collapse
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -156,6 +170,8 @@ Verify that retry policies enforce strict total attempt budgets and load sheddin
 :PROPERTIES:
 :ID: de-mod:adp-p2-premature-permit-release
 :DE_MODULE: adp-p2-premature-permit-release
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -177,6 +193,8 @@ Verify that capacity/memory permits are released strictly after payload cleanup 
 :PROPERTIES:
 :ID: de-mod:adp-p2-request-time-toctou-authority
 :DE_MODULE: adp-p2-request-time-toctou-authority
+:SUBDOMAIN: sandbox-confinement
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -198,6 +216,8 @@ Verify that state-mutating operations validate live monotonic fencing epochs or 
 :PROPERTIES:
 :ID: de-mod:c-memory-lifecycle
 :DE_MODULE: c-memory-lifecycle
+:SUBDOMAIN: memory-safety
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -219,6 +239,8 @@ Verify C/C++ heap ownership transitions across `malloc`/`realloc`/`free`, self-a
 :PROPERTIES:
 :ID: de-mod:async-cancellation-and-backpressure
 :DE_MODULE: async-cancellation-and-backpressure
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -240,6 +262,8 @@ Verify that async state machines, singleflight groups, semaphores, and channels 
 :PROPERTIES:
 :ID: de-mod:state-machine-concurrency-toctou
 :DE_MODULE: state-machine-concurrency-toctou
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -261,6 +285,8 @@ Verify that concurrent check-then-act state transitions and shared mutable struc
 :PROPERTIES:
 :ID: de-mod:subprocess-and-path-confinement
 :DE_MODULE: subprocess-and-path-confinement
+:SUBDOMAIN: sandbox-confinement
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -282,6 +308,8 @@ Verify that filesystem and subprocess wrappers canonicalize paths within the int
 :PROPERTIES:
 :ID: de-mod:adp-p3-global-purge-and-overblocking
 :DE_MODULE: adp-p3-global-purge-and-overblocking
+:SUBDOMAIN: adp-core
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P3-over-blocking
 :MUTABILITY: M2-negative-domain
 :G2_CLASS: subdomain-invariant-violation
@@ -303,6 +331,8 @@ Detect over-broad invalidation (`cache.clear()` / global purge) or collapsing un
 :PROPERTIES:
 :ID: de-mod:adp-p4-floor-weakening-and-test-suppression
 :DE_MODULE: adp-p4-floor-weakening-and-test-suppression
+:SUBDOMAIN: adp-core
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P4-bloat
 :MUTABILITY: M1-immutable
 :G2_CLASS: floor-weakening
@@ -324,6 +354,8 @@ Detect AI-generated floor weakening (`#[ignore]`, `pytest.mark.skip`, `#define N
 :PROPERTIES:
 :ID: de-mod:error-propagation-and-buffer-hygiene
 :DE_MODULE: error-propagation-and-buffer-hygiene
+:SUBDOMAIN: adp-core
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P4-bloat
 :MUTABILITY: M1-immutable
 :G2_CLASS: redundant-defensive-glue
@@ -345,6 +377,8 @@ Verify that errors are propagated explicitly without silent default fallbacks an
 :PROPERTIES:
 :ID: de-mod:storage-atomic-persistence-fsync
 :DE_MODULE: storage-atomic-persistence-fsync
+:SUBDOMAIN: storage-durability
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -366,6 +400,8 @@ Verify that durable file updates write to a sibling temporary file, flush/fsync 
 :PROPERTIES:
 :ID: de-mod:storage-wal-crash-recovery
 :DE_MODULE: storage-wal-crash-recovery
+:SUBDOMAIN: storage-durability
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -387,6 +423,8 @@ Verify that WAL/journal readers validate frame boundaries and checksums, disting
 :PROPERTIES:
 :ID: de-mod:concurrency-singleflight-cancellation
 :DE_MODULE: concurrency-singleflight-cancellation
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -408,6 +446,8 @@ Verify that singleflight/request-coalescing registries remove in-flight keys via
 :PROPERTIES:
 :ID: de-mod:concurrency-ipc-reconnect-idempotency
 :DE_MODULE: concurrency-ipc-reconnect-idempotency
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -429,6 +469,8 @@ Verify that IPC/RPC transports handle partial frame splits, half-open drops, and
 :PROPERTIES:
 :ID: de-mod:concurrency-saga-compensation
 :DE_MODULE: concurrency-saga-compensation
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -450,6 +492,8 @@ Verify that multi-step stateful workflows either complete all steps or execute i
 :PROPERTIES:
 :ID: de-mod:concurrency-subprocess-pipe-capture
 :DE_MODULE: concurrency-subprocess-pipe-capture
+:SUBDOMAIN: sandbox-confinement
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -471,6 +515,8 @@ Verify that subprocess runners drain stdout and stderr concurrently within expli
 :PROPERTIES:
 :ID: de-mod:concurrency-slow-consumer-eviction
 :DE_MODULE: concurrency-slow-consumer-eviction
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -492,6 +538,8 @@ Verify that fanout/broadcast publishers bound per-subscriber queues, isolate or 
 :PROPERTIES:
 :ID: de-mod:parallel-epoch-and-hazard-reclamation
 :DE_MODULE: parallel-epoch-and-hazard-reclamation
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -513,6 +561,8 @@ Verify that lock-free readers pin epochs or hazard pointers before dereferencing
 :PROPERTIES:
 :ID: de-mod:parallel-work-stealing-deque
 :DE_MODULE: parallel-work-stealing-deque
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -534,6 +584,8 @@ Verify that work-stealing queues prevent duplicate task execution and lost wakeu
 :PROPERTIES:
 :ID: de-mod:consensus-raft-and-quorum-safety
 :DE_MODULE: consensus-raft-and-quorum-safety
+:SUBDOMAIN: distributed-consensus
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P2-misplaced
 :MUTABILITY: M3-mutable-root
 :G2_CLASS: subdomain-invariant-violation
@@ -555,6 +607,8 @@ Verify that distributed leader/quorum protocols enforce monotonic term/epoch fen
 :PROPERTIES:
 :ID: de-mod:search-index-snapshot-and-fencing
 :DE_MODULE: search-index-snapshot-and-fencing
+:SUBDOMAIN: search-indexing
+:DEFAULT_TOGGLE: auto
 :PATHOLOGY: P3-over-blocking
 :MUTABILITY: M2-negative-domain
 :G2_CLASS: subdomain-invariant-violation
@@ -576,6 +630,8 @@ Verify that search and indexing engines pin consistent snapshot generations, bou
 :PROPERTIES:
 :ID: de-mod:ai-governance-nine-pillar-closure
 :DE_MODULE: ai-governance-nine-pillar-closure
+:SUBDOMAIN: governance-closure
+:DEFAULT_TOGGLE: on
 :PATHOLOGY: P4-bloat
 :MUTABILITY: M1-immutable
 :G2_CLASS: fabricated-evidence
@@ -592,3 +648,48 @@ Verify that search and indexing engines pin consistent snapshot generations, bou
 :ORACLE_PROFILE: pr01-to-pr09-evidence-bound, zero-whitebox-coupling, full-measured-points-reported
 :END:
 Enforce DE's PR01-PR09 Nine-Pillar closure: black-box RED->GREEN witnesses, architectural leverage, reproducible measurements, zero hardcoding, repo-wide root-cause sweeps, native semantics, bidirectional code-to-model binding, canonical primitive reuse, and zero AI defensive hallucinations.
+* [P2] Task Nursery, Detached JoinHandle & Poisoned Pool Lease Isolation
+:PROPERTIES:
+:ID: de-mod:concurrency-task-pool-cancellation
+:DE_MODULE: concurrency-task-pool-cancellation
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: on
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, go, python, ts
+:NL_TRIGGERS: detached task, orphan task, join handle, tokio spawn, create_task, structured concurrency, nursery, abort on drop, poisoned pool, dirty lease, panic safe correlation
+:PATH_TOKENS: task, spawn, pool, nursery, worker, runtime, executor, conn, lease
+:ASP_LENSES: resource-lease-unbounded, holds-lock-across-await, concurrent-entry
+:QUINT_MODEL_ID: engineering.concurrency.task-and-pool-cancellation-envelope
+:QUINT_MODULE: concurrency_task_and_pool_cancellation_envelope
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/task-and-pool-cancellation-envelope/TaskAndPoolCancellationEnvelope
+:LEAN_MODULE: DeterministicEngineering.Engineering.TaskAndPoolCancellation
+:INVARIANTS: safety
+:ORACLE_PROFILE: abort-children-on-cancel, rollback-or-discard-dirty-lease, bound-fanout-and-preserve-id
+:END:
+Verify that spawned async tasks and goroutines are tracked by structured scopes (JoinSet/nursery/WaitGroup) with abort-on-drop cleanup, never orphan background tasks on cancellation, and discard poisoned or dirty transaction leases rather than returning them to connection pools.
+
+* [P2] Fenced Coalescing Mailbox & Epoch-Monotonic State Delivery
+:PROPERTIES:
+:ID: de-mod:concurrency-fenced-coalescing-mailbox
+:DE_MODULE: concurrency-fenced-coalescing-mailbox
+:SUBDOMAIN: concurrency
+:DEFAULT_TOGGLE: auto
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, python, ts, c, cpp
+:NL_TRIGGERS: mailbox, coalescing, stale overwrite, out of order completion, actor queue, epoch fence, monotonic generation, bounded mailbox, actor race
+:PATH_TOKENS: mailbox, actor, channel, queue, dispatch, worker, event, sync
+:ASP_LENSES: unbounded-channel, toctou-check-mutate, unsync-shared-mutation
+:QUINT_MODEL_ID: engineering.concurrency.fenced-coalescing-mailbox
+:QUINT_MODULE: concurrency_fenced_mailbox
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/fenced-coalescing-mailbox/FencedCoalescingMailbox
+:LEAN_MODULE: DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback
+:INVARIANTS: safety
+:ORACLE_PROFILE: coalesce-single-slot, epoch-fence-commit, monotonic-applied-epoch
+:END:
+Verify that actor/worker mailboxes bound pending queue growth via coalescing or backpressure and fence worker completions by monotonic epoch so late out-of-order responses never overwrite newer state.

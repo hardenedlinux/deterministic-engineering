@@ -27,6 +27,19 @@ VALID_G2_CLASSES = {
     "subdomain-invariant-violation",
 }
 VALID_SEVERITIES = {"critical", "high", "medium"}
+VALID_SUBDOMAINS = {
+    "adp-core",
+    "concurrency",
+    "storage-durability",
+    "memory-safety",
+    "api-contracts",
+    "parser-codec",
+    "sandbox-confinement",
+    "distributed-consensus",
+    "search-indexing",
+    "governance-closure",
+}
+VALID_DEFAULT_TOGGLES = {"on", "auto", "off"}
 
 
 def parse_org_catalog(path: Path) -> list[dict[str, str]]:
@@ -80,6 +93,7 @@ def main() -> int:
     seen_ids: set[str] = set()
     seen_mods: set[str] = set()
     by_pathology: dict[str, int] = {p: 0 for p in VALID_PATHOLOGIES}
+    by_subdomain: dict[str, int] = {s: 0 for s in VALID_SUBDOMAINS}
 
     for idx, e in enumerate(entries, 1):
         mod = e.get("DE_MODULE", "")
@@ -118,6 +132,16 @@ def main() -> int:
         if sev not in VALID_SEVERITIES:
             errors.append(f"{prefix}: invalid :SEVERITY: `{sev}`")
 
+        sub = e.get("SUBDOMAIN", "")
+        if sub not in VALID_SUBDOMAINS:
+            errors.append(f"{prefix}: invalid :SUBDOMAIN: `{sub}`")
+        else:
+            by_subdomain[sub] += 1
+
+        dtog = e.get("DEFAULT_TOGGLE", "")
+        if dtog not in VALID_DEFAULT_TOGGLES:
+            errors.append(f"{prefix}: invalid :DEFAULT_TOGGLE: `{dtog}`")
+
         for req_key in ("LANGUAGES", "NL_TRIGGERS", "ASP_LENSES", "ORACLE_PROFILE"):
             if not e.get(req_key):
                 errors.append(f"{prefix}: empty :{req_key}:")
@@ -155,11 +179,14 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
+    sub_summary = " ".join(f"{k}={v}" for k, v in sorted(by_subdomain.items()) if v > 0)
     print(
         f"PR07_CATALOG_BIJECTION_OK: modules={len(entries)} "
+        f"subdomains={sum(1 for v in by_subdomain.values() if v > 0)} "
         f"P1={by_pathology['P1-masking']} P2={by_pathology['P2-misplaced']} "
         f"P3={by_pathology['P3-over-blocking']} P4={by_pathology['P4-bloat']} "
-        f"quint_bindings={len(entries)}/{len(entries)} lean_bindings={len(entries)}/{len(entries)}"
+        f"quint_bindings={len(entries)}/{len(entries)} lean_bindings={len(entries)}/{len(entries)}\n"
+        f"SUBDOMAINS: {sub_summary}"
     )
     return 0
 
