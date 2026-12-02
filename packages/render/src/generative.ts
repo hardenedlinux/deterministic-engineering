@@ -172,11 +172,14 @@ export {loadLucideInnerSvg} from './generative/ts-ecosystem/icons';
 
 export {
   createOpenCanvasToolkit,
+  buildDivergentVisualBrief,
   verifyCanvasDeliverable,
   renderOpenMultimodalCanvas,
   createOpenCanvasGenerator,
   runMultimodalRefinementLoop,
   type GroundedFactAssertion,
+  type DomainVisualKnowledgeContext,
+  type DivergentVisualBrief,
   type RoughDrawableOptions,
   type OpenCanvasRoughHelper,
   type OpenCanvasElkNodeInput,

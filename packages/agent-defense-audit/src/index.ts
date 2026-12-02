@@ -13,7 +13,7 @@
  * (`packages/quint-models/engineering/defense/`), and Lean 4 (`packages/lean-models/`).
  */
 
-export * from './ts-ast-auditor.ts';
+export * from './asp-finding-contract.ts';
 export * from './multi-lang-auditor.ts';
 export * from './remediation-catalog.ts';
 export * from './governance-harness.ts';
@@ -29,3 +29,4 @@ export * from './mcp-tool-supply-chain.ts';
 export * from './memory-graft-provenance-fence.ts';
 export * from './multi-agent-delegation-fence.ts';
 export * from './skill-supply-chain-sandbox-fence.ts';
+export * from './cot-monitorability-control-protocol.ts';

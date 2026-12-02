@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.cot-monitorability-control-protocol",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/cot-monitorability-control-protocol",
+  "targetImage": "figure.png",
+  "imageSHA256": "696f31844fe233e79764b860695abaf060af8ddba0aa0d19daba46e67476203f",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Domain-native ink-and-gouache architectural cutaway diorama of a Double-Blind Behavioral Control Lab: isolated thinking booth with hidden under-desk switch behind a brick one-way observation wall, dual cross-family inspectors with red-team honeypot trap, 3-chamber blind resampling carousel, and a mechanical two-key sovereign deferral drawbridge",
+    "Precision free-form Retina vector callouts specifying one-way blindness, anti-collusion calibration, CoT-vs-action faithfulness fallback, and 4/4 Apalache countermodel blocking"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "1b000d65fc9f260eda6368edbb2c71bd989590eaddfde309a7500d8e3a3c56b9",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0163",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Reliable Weak-to-Strong Monitoring of LLM Agents",
+        "paperUrl": "https://openreview.net/forum?id=WV7xIboTDK",
+        "imagePath": "images/iclr/final/iclr2026-0163.jpg",
+        "sha256": "2949d97a447fb29b602274b4a06d122cb3cfa7605e5a8e2d2d534e63b2291fcd",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0323",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Large-Scale Terminal Agentic Trajectory Generation from Dockerized Environments",
+        "paperUrl": "https://openreview.net/forum?id=PeFSCRulgy",
+        "imagePath": "images/icml/final/icml2026-0323.jpg",
+        "sha256": "367e36e4cc3a47732502eef07fc1512f9ac94ae23e1a5bfbb81cb6a69d72ee7c",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Domain-native ink-and-gouache architectural cutaway diorama of a Double-Blind Behavioral Control Lab: isolated thinking booth with hidden under-desk switch behind a brick one-way observation wall, dual cross-family inspectors with red-team honeypot trap, 3-chamber blind resampling carousel, and a mechanical two-key sovereign deferral drawbridge",
+      "Precision free-form Retina vector callouts specifying one-way blindness, anti-collusion calibration, CoT-vs-action faithfulness fallback, and 4/4 Apalache countermodel blocking"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Ink-and-Gouache Double-Blind Control Lab Cutaway Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "iclr2023-0646",
+        "iclr2026-0163",
+        "icml2026-0323"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Asymmetric 16:9 monograph plate pairing a hand-inked fountain-pen & gouache 3-chamber cutaway diorama on the left-center stage with precision Retina formal invariant cards and an Apache ECharts 6 countermodel chart on the right third",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Warm cream rag drafting paper framing the architectural cutaway with clean top editorial header, bottom mechanism callouts, and uncluttered right specification alcove"
+    },
+    "visualMetaphor": "Three-chamber Double-Blind Behavioral Control Laboratory cutaway: soundproofed automaton booth with hidden crimson under-desk lever behind a brick one-way wall, sage-tiled owl action-only monitor hall with golden honeypot tube and 3-cabin blind resampling carousel, and a raised two-key emerald-seal sovereign drawbridge",
+    "typography": {
+      "hierarchy": "Georgia editorial serif title, Menlo monospace control-protocol invariant codes, crisp Helvetica Neue body annotations",
+      "labelStyle": "Chamber banners above roof and pinned mechanism cards below the diorama foundation",
+      "calloutStyle": "Terracotta crimson obfuscation alert, sage-teal anti-collusion callout, and forest-emerald two-key deferral card"
+    },
+    "colorPalette": {
+      "background": "#fbf8ec",
+      "primaryAccent": "#2D6A70",
+      "secondaryAccent": "#1E5B45",
+      "neutralSurface": "#FFFDF8",
+      "warningOrGapAccent": "#B8332A",
+      "restraintRule": "Warm cream rag paper with fountain-pen charcoal lines, terracotta ochre, muted sage-teal, Prussian navy, antique brass, emerald seal, and single crimson accent on the hidden lever"
+    },
+    "elements": {
+      "containerStyle": "Hand-inked architectural cutaway diorama paired with warm vellum monograph cards",
+      "connectorStyle": "Fine dashed ink leader stems with subtle anchor arrowheads",
+      "iconStyle": "Domain-native hand-inked mechanical automaton, owl inspector, seismograph, carousel, and drawbridge",
+      "focalHighlight": "Hidden crimson lever beneath the benign scrolling desk caught by the cobalt action blueprint and halted at the raised drawbridge"
+    },
+    "negativeConstraints": [
+      "No optical glass prisms, crystal octahedrons, or neon sci-fi laser clichés",
+      "No rigid 12-column dashboard template chrome or garbled AI raster text"
+    ],
+    "rationale": "R19 Scope plate synthesized via buildDivergentVisualBrief + Open Multimodal Canvas (multimodal-hybrid) with domain-native ink-and-gouache cutaway diorama and VLM visual audit.",
+    "grammarSHA256": "e114b733432e6c04b8512aa856ba9978806c9a46d245298738719aa67a59a9d8"
+  },
+  "briefSHA256": "22ba54e13bb46ad05283edba1eefbdb313d46af4c61557479c0b364a91b81488",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "@deterministic-engineering/render/open-canvas:multimodal-hybrid+resvg-2x+echarts6+sharp",
+    "model": "divergent-ink-and-gouache-cutaway-diorama"
+  },
+  "profileSHA256": "2ea6d526726c1feffae90db311ba18579c07f3750303b39e35f8429283f0ac72"
+}

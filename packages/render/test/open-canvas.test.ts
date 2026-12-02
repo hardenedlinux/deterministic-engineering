@@ -4,6 +4,7 @@
 import {describe, expect, test} from 'bun:test';
 import sharp from 'sharp';
 import {
+  buildDivergentVisualBrief,
   createOpenCanvasGenerator,
   defineVisualOptions,
   renderOpenMultimodalCanvas,
@@ -202,5 +203,23 @@ describe('Open Multimodal Canvas & Narrow-Waist Deterministic Verifier', () => {
       },
     });
     expect(typeof gen).toBe('function');
+  });
+
+  test('buildDivergentVisualBrief synthesizes subdomain knowledge, Gallery refs, and anti-cliche divergence deterministically', () => {
+    const brief = buildDivergentVisualBrief({
+      scopeIdentity: 'engineering.defense.cot-monitorability-control-protocol',
+      subdomain: 'ai-control-protocols',
+      title: 'CoT Monitorability & Blind Critical-Action Deferral',
+      invariant: 'Admitted execution requires one-way blindness, anti-collusion, and trusted deferral.',
+      mechanismPrimitives: ['One-way observation booth', 'Dual independent monitors + honeypot'],
+      countermodels: ['forbid-self-recognition-blindness-leak', 'forbid-untrusted-monitor-collusion'],
+      galleryReferencePaths: ['gallery/images/iclr/final/iclr2026-0160.jpg'],
+      avoidOverusedMotifs: ['translucent glass prisms', 'octahedron crystals'],
+    });
+    expect(brief.kind).toBe('divergent-visual-brief');
+    expect(brief.briefSHA256.length).toBe(64);
+    expect(brief.prompt).toContain('ai-control-protocols');
+    expect(brief.prompt).toContain('translucent glass prisms');
+    expect(brief.prompt).toContain('iclr2026-0160.jpg');
   });
 });

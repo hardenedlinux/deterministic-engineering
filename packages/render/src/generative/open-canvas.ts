@@ -593,6 +593,103 @@ export function createOpenCanvasGenerator(
   };
 }
 
+export interface DomainVisualKnowledgeContext {
+  readonly scopeIdentity: string;
+  readonly subdomain: string;
+  readonly title: string;
+  readonly invariant: string;
+  readonly mechanismPrimitives: readonly string[];
+  readonly countermodels?: readonly string[];
+  readonly papers?: readonly string[];
+  readonly visual?: VisualOptions;
+  /** Materialized Gallery reference figure paths for true multimodal Visual Few-Shot inspiration. */
+  readonly galleryReferencePaths?: readonly string[];
+  /** Previously overused visual clichés/motifs to explicitly diverge away from across sibling cases. */
+  readonly avoidOverusedMotifs?: readonly string[];
+}
+
+export interface DivergentVisualBrief {
+  readonly kind: 'divergent-visual-brief';
+  readonly scopeIdentity: string;
+  readonly subdomain: string;
+  readonly briefSHA256: string;
+  readonly galleryReferencePaths: readonly string[];
+  readonly prompt: string;
+}
+
+/**
+ * Synthesize full subdomain knowledge, formal countermodels, papers, and materialized
+ * Gallery reference exemplars into an open divergent multimodal creative brief.
+ *
+ * Explicitly prevents template lock-in (e.g. reusing the same glass/prism visual cliché
+ * across every case) by challenging the multimodal model to invent a domain-native
+ * visual metaphor, medium, and spatial composition grounded in the specific mechanism.
+ */
+export function buildDivergentVisualBrief(
+  ctx: DomainVisualKnowledgeContext,
+): DivergentVisualBrief {
+  const refs = ctx.galleryReferencePaths ?? [];
+  const avoid = ctx.avoidOverusedMotifs ?? [];
+  const lines: string[] = [
+    `# Open Multimodal Divergent Visual Brief — ${ctx.title}`,
+    `Scope: ${ctx.scopeIdentity} | Subdomain: ${ctx.subdomain}`,
+    '',
+    '## Core Formal Invariant & Domain Knowledge',
+    `Invariant: ${ctx.invariant}`,
+  ];
+
+  if (ctx.mechanismPrimitives.length > 0) {
+    lines.push('Key Mechanism Primitives:');
+    for (const m of ctx.mechanismPrimitives) {
+      lines.push(`- ${m}`);
+    }
+  }
+  if (ctx.countermodels && ctx.countermodels.length > 0) {
+    lines.push('Adversarial Failure Modes / Countermodels to Dramatize Visually:');
+    for (const cm of ctx.countermodels) {
+      lines.push(`- ${cm}`);
+    }
+  }
+  if (ctx.papers && ctx.papers.length > 0) {
+    lines.push('Grounded Frontier Literature:');
+    for (const p of ctx.papers) {
+      lines.push(`- ${p}`);
+    }
+  }
+  if (refs.length > 0) {
+    lines.push('', '## Visual Few-Shot Gallery Exemplars (Study Composition & Visual Clarity)');
+    for (const r of refs) {
+      lines.push(`- ${r}`);
+    }
+  }
+
+  lines.push(
+    '',
+    '## Creative Divergence Mandate (Anti-Template Rule)',
+    '- Invent a VIVID, DOMAIN-NATIVE visual metaphor and artistic medium tailored specifically to this subdomain (e.g., architectural cutaway diorama, editorial ink-and-gouache technical illustration, clockwork mechanical observatory, courtroom/game-theory board, biological immune cross-section, risograph poster, or storyboard).',
+    '- Let the mechanism itself dictate the spatial geometry, focal narrative, and emotional contrast — DO NOT reuse a generic dashboard template or a one-size-fits-all prism/crystal visual trope.',
+  );
+
+  if (avoid.length > 0) {
+    lines.push(`- Explicitly AVOID repeating these overused motifs from other cases: ${avoid.join(', ')}.`);
+  }
+  if (ctx.visual) {
+    lines.push(
+      `- Advisory Scheme Visual Direction: style=${ctx.visual.style ?? 'editorial-illustrated'}, colorMood=${ctx.visual.colorMood ?? 'vibrant-editorial'}, metaphorMode=${ctx.visual.metaphorMode ?? 'symbolic-icons'}, explanationDepth=${ctx.visual.explanationDepth ?? 'mechanism-principle'}.`,
+    );
+  }
+
+  const prompt = lines.join('\n');
+  return Object.freeze({
+    kind: 'divergent-visual-brief' as const,
+    scopeIdentity: ctx.scopeIdentity,
+    subdomain: ctx.subdomain,
+    briefSHA256: sha256Hex(prompt),
+    galleryReferencePaths: [...refs],
+    prompt,
+  });
+}
+
 export interface VisionCriticFeedback {
   readonly accepted: boolean;
   readonly score: number;

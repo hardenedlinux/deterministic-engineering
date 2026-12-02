@@ -25,7 +25,7 @@
     ".": "./src/index.ts",
     "./cli": "./src/agent-defense-audit.ts",
     "./multi-lang-auditor": "./src/multi-lang-auditor.ts",
-    "./ts-ast-auditor": "./src/ts-ast-auditor.ts",
+    "./asp-finding-contract": "./src/asp-finding-contract.ts",
     "./remediation-catalog": "./src/remediation-catalog.ts",
     "./governance-harness": "./src/governance-harness.ts",
     "./leanpoo-fleet-audit": "./src/leanpoo-fleet-audit.ts",
@@ -40,6 +40,7 @@
     "./memory-graft-provenance-fence": "./src/memory-graft-provenance-fence.ts",
     "./multi-agent-delegation-fence": "./src/multi-agent-delegation-fence.ts",
     "./skill-supply-chain-sandbox-fence": "./src/skill-supply-chain-sandbox-fence.ts",
+    "./cot-monitorability-control-protocol": "./src/cot-monitorability-control-protocol.ts",
     "./package.json": "./package.json"
   },
   "files": [

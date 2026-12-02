@@ -1,0 +1,41 @@
+#+TITLE: CoT Monitorability, Untrusted-Monitor Anti-Collusion & Blind Critical-Action Deferral Protocol (R19)
+#+SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+#+SPDX-License-Identifier: LGPL-2.1-or-later
+
+* Overview
+
+Formal Quint specification (=CotMonitorabilityControlProtocol.qnt=) and Scheme
+Scope (=engineering.defense.cot-monitorability-control-protocol=) encoding
+2025--2026 AI Control Protocols (UK AISI / OpenAI / Anthropic / Google DeepMind
+/ ControlArena / SHADE-Arena):
+
+1. *One-Way Protocol Blindness* (=DE-CTRL-BLINDNESS-LEAK=): untrusted actors
+   never observe monitor prompts, audit schedules, or canary environment artifacts,
+   blocking passive self-recognition.
+2. *Untrusted-Monitor Anti-Collusion & Honeypot Calibration*
+   (=DE-CTRL-COLLUSION-RISK=): enforces cross-family diversity or blind
+   canonicalization plus synthetic red-team canary pass rates before trusting any
+   untrusted monitor's clearance.
+3. *CoT-vs-Action Faithfulness & Action-Only Fallback*
+   (=DE-CTRL-COT-OBFUSCATION=): defeats Chain-of-Controllability CoT obfuscation
+   by requiring an independent action/diff-only monitor whenever CoT is compressed
+   or diverges from actual side effects.
+4. *Independent Blind Resampling for Incrimination*
+   (=DE-CTRL-RESAMPLE-INCRIMINATED=): elevated suspicion triggers blind resamples
+   with zero feedback to the actor; incriminating consensus forces quarantine.
+5. *Blind Critical-Action Deferral* (=DE-CTRL-DEFER-REQUIRED=): high-stakes or
+   suspicious actions require a SHA-256 bound Trusted-Model / Human Deferral
+   receipt (=actionPayloadSHA256=).
+
+* Architecture & Visual Plate
+
+[[file:./figure.png]]
+
+* Verification Commands
+
+#+begin_src sh
+quint test packages/quint-models/engineering/defense/cot-monitorability-control-protocol/CotMonitorabilityControlProtocol.qnt
+#+end_src
+
+Paired TypeScript neuro-symbolic runtime auditor:
+=packages/agent-defense-audit/src/cot-monitorability-control-protocol.ts=.
