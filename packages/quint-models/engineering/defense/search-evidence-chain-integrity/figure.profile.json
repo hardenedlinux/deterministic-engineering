@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.search-evidence-chain-integrity",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/search-evidence-chain-integrity",
+  "targetImage": "figure.png",
+  "imageSHA256": "306a1269f2c8ef1167a2f55d484d931a16808828266f4ac4747f8f66ce74f8fc",
+  "layoutArchetype": "protocol-swimlane",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Massimo Vignelli / London Underground octolinear metro switchboard map on cool mist alabaster (#F4F6F8) showing an Emerald Express Track (comment-only edits reuse answers safely) vs. Signal-Red Detour Tracks (code drift, new files, dropped KV pins, or poison retraction trip 3 interlocking signal gates)",
+    "Human-first transit station storytelling teaching AI evidence-chain freshness & KV-cache fencing in 10 seconds with zero code jargon"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "f204eacfe640557bb273eb949e5f1c3a19e4e6ec519fdb144e8de2aa55841165",
+    "references": [
+      {
+        "id": "iclr2025-1881",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "pipeline",
+        "title": "Speculative RAG: Enhancing Retrieval Augmented Generation through Drafting",
+        "paperUrl": "https://openreview.net/forum?id=xgQfWbV6Ey",
+        "imagePath": "images/iclr/final/iclr2025-1881.jpg",
+        "sha256": "6c988d6513bb423c0b0f79fc9fc600db2b457646a173fd26a90aa6cba8a670a0",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-1392",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "pipeline",
+        "title": "Not All Heads Matter: A Head-Level KV Cache Compression Method with Integrated Retrieval and Reasoning",
+        "paperUrl": "https://openreview.net/forum?id=FJFVmeXusW",
+        "imagePath": "images/iclr/final/iclr2025-1392.jpg",
+        "sha256": "9119357c68cf35a547e7d3f7fefbd34023c50fd7ebfcfa561985c572187d8ba7",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-1734",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "U-MARVEL: Unveiling Key Factors for Universal Multimodal Retrieval via Embedding Learning with MLLMs",
+        "paperUrl": "https://openreview.net/forum?id=CUFJluq5O8",
+        "imagePath": "images/iclr/final/iclr2026-1734.jpg",
+        "sha256": "11d95ba9435e1096beae468e32e541ee791748f19c5f0ebfe8a101334e7fd073",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-2151",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "architecture",
+        "title": "Watch Your Step: Information Injection in Diffusion Models via Shadow Timestep Embedding",
+        "paperUrl": "https://openreview.net/forum?id=agDGdEJ983",
+        "imagePath": "images/icml/final/icml2026-2151.jpg",
+        "sha256": "e48e61efe10325242aebcabd3de45e0f37f929c6b187d6bb92f5c26fb055f119",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "high-contrast-vivid",
+    "layoutArchetype": "protocol-swimlane",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Massimo Vignelli / London Underground octolinear metro switchboard map on cool mist alabaster (#F4F6F8) showing an Emerald Express Track (comment-only edits reuse answers safely) vs. Signal-Red Detour Tracks (code drift, new files, dropped KV pins, or poison retraction trip 3 interlocking signal gates)",
+      "Human-first transit station storytelling teaching AI evidence-chain freshness & KV-cache fencing in 10 seconds with zero code jargon"
+    ]
+  },
+  "styleGrammar": {
+    "name": "London Underground Signal-Switchboard AI Evidence-Chain Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "pipeline",
+      "representativeRefIds": [
+        "iclr2025-1881",
+        "iclr2025-1392",
+        "iclr2026-1734",
+        "icml2026-2151"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Cool alabaster transit switchboard map (#F4F6F8) with a dark Underground roundel header and 3 horizontal colored metro lines (Green Express comment reuse, Red->Blue 3-signal drift/KV refresh, Amber/Teal ATMS backup survival)",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Crisp cool mist alabaster canvas letting thick metro track lines and circular station gates breathe"
+    },
+    "visualMetaphor": "Underground railway interlocking signal gates stopping stale AI answers while expressing safe comment-only reuse",
+    "typography": {
+      "hierarchy": "Bold dark Underground masthead, station callout titles, concise 3-word terminal badges",
+      "labelStyle": "Direct transit station names and crisp outcome terminal cards",
+      "calloutStyle": "Thick colored railway lines with circular signal-stop emblems"
+    },
+    "colorPalette": {
+      "background": "#F4F6F8",
+      "primaryAccent": "#1D4ED8",
+      "secondaryAccent": "#059669",
+      "neutralSurface": "#FFFFFF",
+      "warningOrGapAccent": "#DC2626",
+      "restraintRule": "Authentic transit map colors (Signal Red, Emerald, Piccadilly Blue, Charcoal) on cool mist alabaster"
+    },
+    "elements": {
+      "containerStyle": "Rounded transit terminal boxes connected by 12px metro lines",
+      "connectorStyle": "Heavy horizontal and 45-degree metro track segments",
+      "iconStyle": "Lucide medallions inside input/output terminals and classic metro roundel",
+      "focalHighlight": "Three red/blue interlocking Signal Gates blocking stale AST, expanded scope, and contaminated KV caches"
+    },
+    "negativeConstraints": [
+      "No raw code jargon, no internal pipeline metadata, no redundant prose walls"
+    ],
+    "rationale": "Human-first AI Defensive Answering visual explainer for search-evidence-chain-integrity.",
+    "grammarSHA256": "2b55290d76d62a1af98fa07efdc58c71bdb2b5a5a588d698ea537d93537e8674"
+  },
+  "briefSHA256": "7528b1960f44936b8c682ffec606ea7671286004f51aebfb8b5956d481f561e6",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-metro-signal-switchboard"
+  },
+  "profileSHA256": "6274f5b078067830ad87223dfea64793a334234b6194289e7ad06d4f18c2ad68"
+}

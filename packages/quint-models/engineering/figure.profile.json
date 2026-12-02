@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering",
+  "scopeKind": "directory",
+  "subjectPath": "packages/quint-models/engineering",
+  "targetImage": "figure.png",
+  "imageSHA256": "2a149852c3e94780e43cae0cf1230bb6091a16a0a3764d2e504b465a09862ea4",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Mid-century Scandinavian architectural elevation on warm limestone concrete (#F2EFE9) displaying 6 standing engineering subdomains (AI Defense 45, Concurrency 28, Storage 3, Parallel 3, GC 3, Consensus 2 = 84 models) supported by a 4-layer deterministic proof bedrock",
+    "Human-first visual hierarchy highlighting AI Defensive Programming & Epistemic Answering as the flagship terracotta pillar"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "a3956051a9d7136eb7f5f6174602029663205c7a41fc2c2fe40ae6bbb0c25522",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1369",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "ShieldAgent: Shielding Agents via Verifiable Safety Policy Reasoning",
+        "paperUrl": "https://proceedings.mlr.press/v267/chen25ae.html",
+        "imagePath": "images/icml/final/icml2025-1369.jpg",
+        "sha256": "f5be718f8274ee7075e1a31e9215cc49afb987944d29fd01db88ca8b19c7cff9",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-2813",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "conceptual",
+        "title": "Compact Proofs of Model Performance via Mechanistic Interpretability",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/90e73f3cf1a6c84c723a2e8b7fb2b2c1-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2813.jpg",
+        "sha256": "78a93010e8bd0035b8d3dfa2382b510c9392597758fe38a828eaa12650e10106",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-0549",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "DiffPhyCon: A Generative Approach to Control Complex Physical Systems",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/07a363fd2263091c2063998e0034999c-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-0549.jpg",
+        "sha256": "dc86be75fa76822a9911b3946047c864e5ca577ab0c81793c4386202a571a580",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Mid-century Scandinavian architectural elevation on warm limestone concrete (#F2EFE9) displaying 6 standing engineering subdomains (AI Defense 45, Concurrency 28, Storage 3, Parallel 3, GC 3, Consensus 2 = 84 models) supported by a 4-layer deterministic proof bedrock",
+      "Human-first visual hierarchy highlighting AI Defensive Programming & Epistemic Answering as the flagship terracotta pillar"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Scandinavian Limestone Architectural Elevation Domain Atlas Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "architecture",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "icml2025-1369",
+        "neurips2024-2813",
+        "neurips2024-0549"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Mid-century Scandinavian architectural elevation on warm limestone (#F2EFE9) displaying 6 standing engineering subdomain arches scaled to live model counts above a horizontal 4-layer deterministic proof bedrock",
+      "panelCount": 2,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Warm limestone grid background highlighting architectural silhouette proportions"
+    },
+    "visualMetaphor": "Six monumental architectural arches standing on a shared 4-layer slate proof bedrock",
+    "typography": {
+      "hierarchy": "Bold Helvetica Neue architectural headline, oversized pillar count numerals, crisp layer titles",
+      "labelStyle": "Direct arch signage and concise human-first 2-line layer explanations",
+      "calloutStyle": "Inset twin focus blocks inside the flagship terracotta AI Defense arch"
+    },
+    "colorPalette": {
+      "background": "#F2EFE9",
+      "primaryAccent": "#C2410C",
+      "secondaryAccent": "#0F766E",
+      "neutralSurface": "#1E293B",
+      "warningOrGapAccent": "#B45309",
+      "restraintRule": "Scandinavian limestone, terracotta, Nordic teal, and slate charcoal — zero code jargon"
+    },
+    "elements": {
+      "containerStyle": "Rounded architectural arches resting directly on a horizontal 4-block slate foundation",
+      "connectorStyle": "Shared elevation datum line uniting pillars and bedrock",
+      "iconStyle": "Lucide medallions and clean white line icons",
+      "focalHighlight": "Terracotta AI Defense arch (45 models) split into AI Defensive Programming and AI Defensive Answering"
+    },
+    "negativeConstraints": [
+      "No raw code identifiers, no internal pipeline metadata, no redundant sidebars"
+    ],
+    "rationale": "Domain-level human-first visual atlas for packages/quint-models/engineering.",
+    "grammarSHA256": "76930e5cf04300b085f1a16eeaab29a818a57afa5078e78b2b57354d349218dd"
+  },
+  "briefSHA256": "341ebbf7df7e128dc0102a9260cfdd3324d151a4f564c5c4d1abf1d307791907",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-scandinavian-domain-elevation"
+  },
+  "profileSHA256": "91dd7de8a12cf2fb6db10d1adc7c3411ead4405e6a8f4b7e916c532095da7ac8"
+}

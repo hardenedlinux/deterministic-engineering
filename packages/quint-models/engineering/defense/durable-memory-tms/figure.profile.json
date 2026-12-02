@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.durable-memory-tms",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/durable-memory-tms",
+  "targetImage": "figure.png",
+  "imageSHA256": "da70ae69c0780a87713dd243e4cc37b7c014a4d81c0503ee5d3925bb77aa5e28",
+  "layoutArchetype": "contrast-matrix",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Warm Italian editorial courtyard print on soft ivory-blush paper (#F7F2EC) in deep espresso, olive moss, and vermilion rust contrasting a Left Memory Quarantine Airlock (Draft M2 -> Quorum Gate -> Verified M1 + Permanent Tombstone) against a Right Twin-Root Causal Tree (Sole-Root Collapse vs. Dual-Root Survival)",
+    "Human-first visual storytelling teaching Doyle/de Kleer ATMS belief revision & poison immunization without raw code syntax"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "c9ea8aaad05dce0a513150d86dfa0823610e6fdf3e2e900fe5e0a13c271b35da",
+    "references": [
+      {
+        "id": "neurips2024-0119",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "AgentPoison: Red-teaming LLM Agents via Poisoning Memory or Knowledge Bases",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/eb113910e9c3f6242541c1652e30dfd6-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-0119.jpg",
+        "sha256": "154cef6009e7204697b8c190ecceca46e271421f90f1f388fe60f5dfcc7cd5e2",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1923",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "conceptual",
+        "title": "Causal Invariance-aware Augmentation for Brain Graph Contrastive Learning",
+        "paperUrl": "https://proceedings.mlr.press/v267/yu25o.html",
+        "imagePath": "images/icml/final/icml2025-1923.jpg",
+        "sha256": "98e6e7fec09b5286335e99b356e47490ede99a270931e4cd9344569104a96d75",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0161",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Reducing Belief Deviation in Reinforcement Learning for Active Reasoning of LLM Agents",
+        "paperUrl": "https://openreview.net/forum?id=r8hzDA3pUY",
+        "imagePath": "images/iclr/final/iclr2026-0161.jpg",
+        "sha256": "93ee55300f58e326f59e60dd8f7fc8ff20ad506cb86a95383b531556cc1cb862",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2023-1591",
+        "venue": "icml",
+        "year": 2023,
+        "pattern": "conceptual",
+        "title": "Run-off Election: Improved Provable Defense against Data Poisoning Attacks",
+        "paperUrl": "https://proceedings.mlr.press/v202/rezaei23a.html",
+        "imagePath": "images/icml/final/icml2023-1591.jpg",
+        "sha256": "10e0fd273f4f09ae00b0bd3a627a5b11ff8303c8f302a4bb2f1d5396662db110",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "contrast-matrix",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Warm Italian editorial courtyard print on soft ivory-blush paper (#F7F2EC) in deep espresso, olive moss, and vermilion rust contrasting a Left Memory Quarantine Airlock (Draft M2 -> Quorum Gate -> Verified M1 + Permanent Tombstone) against a Right Twin-Root Causal Tree (Sole-Root Collapse vs. Dual-Root Survival)",
+      "Human-first visual storytelling teaching Doyle/de Kleer ATMS belief revision & poison immunization without raw code syntax"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Italian Ivory-Blush & Olive ATMS Memory Airlock Editorial Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "comparison",
+      "representativeRefIds": [
+        "neurips2024-0119",
+        "icml2025-1923",
+        "iclr2026-0161",
+        "icml2023-1591"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Warm ivory-blush editorial split diagram (#F7F2EC) pairing a Left Vertical Memory Quarantine Airlock (M2 Draft -> Quorum Gate -> M1 Vault + Poison Tombstone) with a Right Twin-Root Causal Revision Contrast (Sole-Root Collapse vs. Multi-Support Survival)",
+      "panelCount": 3,
+      "flowDirection": "split-comparison",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Warm Italian ivory-blush paper framing olive, amber, and rust causal belief states"
+    },
+    "visualMetaphor": "Memory Quarantine Airlock + Permanent Poison Tombstone beside a Twin-Root Botanical Belief Tree",
+    "typography": {
+      "hierarchy": "Deep espresso headline, crisp part subtitles, high-contrast olive/rust verdict banners",
+      "labelStyle": "Human-first plain-language memory tiers and direct causal tree nodes",
+      "calloutStyle": "Warm vermilion tombstones and olive survival banners"
+    },
+    "colorPalette": {
+      "background": "#F7F2EC",
+      "primaryAccent": "#4D6B3C",
+      "secondaryAccent": "#C78D20",
+      "neutralSurface": "#FFFFFF",
+      "warningOrGapAccent": "#C0392B",
+      "restraintRule": "Espresso, olive moss, warm amber, and vermilion rust on warm ivory-blush ground"
+    },
+    "elements": {
+      "containerStyle": "Rounded airlock chambers and clean top-banded A/B contrast cards",
+      "connectorStyle": "Vertical admission arrows, slashed red retraction links, and bold olive survival path",
+      "iconStyle": "Lucide medallions (inbox, users, shield-check, ban)",
+      "focalHighlight": "Side-by-side contrast of sole-root collapse vs. independent clean-root ATMS survival"
+    },
+    "negativeConstraints": [
+      "No raw code syntax, no internal pipeline metadata, no redundant restatements"
+    ],
+    "rationale": "Human-first AI Defensive Answering visual explainer for durable-memory-tms.",
+    "grammarSHA256": "7cf92b88846aeeb585e48db407c74ffe57dddc76795f3a09f3a1035d4699a6a5"
+  },
+  "briefSHA256": "c92024eb4490b12796ca76543a5c26eefacc2949b7b5e6681869d4485a88882f",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-italian-editorial-atms-airlock"
+  },
+  "profileSHA256": "836037a6eaa7d0e22da3767cf33c65f0bf0b5c189302cd4f182228a67ae942d3"
+}

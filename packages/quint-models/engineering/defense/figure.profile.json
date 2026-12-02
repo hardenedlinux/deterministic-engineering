@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense",
+  "scopeKind": "subdomain",
+  "subjectPath": "packages/quint-models/engineering/defense",
+  "targetImage": "figure.png",
+  "imageSHA256": "2576b83d55e8c9c7db4413ce1138e2f1dead5982e2bf584a4a1aae88502ee838",
+  "layoutArchetype": "contrast-matrix",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Deep astronomical midnight-indigo observatory twin-wing diagram (#0F172A -> #172554) uniting the two core halves of AI defense around a glowing vertical deterministic proof spine",
+    "Left Wing (AI Defensive Programming: Safe Coding Agents) mirrored against Right Wing (AI Defensive Answering: Honest Calibrated Models) with Lucide medallions and zero jargon walls"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "22e51e494dfa6e488b3b7a616f26626c20864f38948258100851c8c8c1cce358",
+    "references": [
+      {
+        "id": "neurips2023-1536",
+        "venue": "neurips",
+        "year": 2023,
+        "pattern": "conceptual",
+        "title": "ANPL: Towards Natural Programming with Interactive Decomposition",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/dba8fa689ede9e56cbcd4f719def38fb-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2023-1536.jpg",
+        "sha256": "3aad5e98c183980feb6d9dd766a6bdbff69ed34e1ee408841b7d4b89d472b76b",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-0279",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Can We Trust Embodied Agents? Exploring Backdoor Attacks against Embodied LLM-Based Decision-Making Systems",
+        "paperUrl": "https://openreview.net/forum?id=S1Bv3068Xt",
+        "imagePath": "images/iclr/final/iclr2025-0279.jpg",
+        "sha256": "1adc8880c4b443a5a6a4f36e1c27c9d3b412c2360004ccd25763007454efcb7e",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2025-3119",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "AgentBreeder: Mitigating the AI Safety Risks of Multi-Agent Scaffolds via Self-Improvement",
+        "paperUrl": "https://openreview.net/forum?id=mlU9KqdZUS",
+        "imagePath": "images/neurips/final/neurips2025-3119.jpg",
+        "sha256": "ee92c78c635ff60ed4f9a698663defd87de9751e438ddc66ed87aab3b18d229b",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1369",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "ShieldAgent: Shielding Agents via Verifiable Safety Policy Reasoning",
+        "paperUrl": "https://proceedings.mlr.press/v267/chen25ae.html",
+        "imagePath": "images/icml/final/icml2025-1369.jpg",
+        "sha256": "f5be718f8274ee7075e1a31e9215cc49afb987944d29fd01db88ca8b19c7cff9",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "high-contrast-vivid",
+    "layoutArchetype": "contrast-matrix",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Deep astronomical midnight-indigo observatory twin-wing diagram (#0F172A -> #172554) uniting the two core halves of AI defense around a glowing vertical deterministic proof spine",
+      "Left Wing (AI Defensive Programming: Safe Coding Agents) mirrored against Right Wing (AI Defensive Answering: Honest Calibrated Models) with Lucide medallions and zero jargon walls"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Midnight Observatory Twin-Wing AI Defense Subdomain Map Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "conceptual",
+      "representativeRefIds": [
+        "neurips2023-1536",
+        "iclr2025-0279",
+        "neurips2025-3119",
+        "icml2025-1369"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Deep midnight-indigo observatory diagram centered on a glowing gold vertical proof spine dividing Left Wing (AI Defensive Programming) from Right Wing (AI Defensive Answering) with symmetric curved Bezier filaments",
+      "panelCount": 3,
+      "flowDirection": "split-comparison",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Astronomical radial dark-navy space with subtle concentric astrolabe rings framing the central spine"
+    },
+    "visualMetaphor": "Twin butterfly wings of AI safety (Action/Code vs. Epistemic/Truth) converging into one narrow-waist deterministic proof hub",
+    "typography": {
+      "hierarchy": "Centered bright white headline, coral vs. mint wing titles, human-first 1-line takeaways, muted monospace model links",
+      "labelStyle": "Mirrored left/right Lucide medallion rows with plain cause-and-effect subtitles",
+      "calloutStyle": "Glowing gold central shield hub uniting all 45 defense models"
+    },
+    "colorPalette": {
+      "background": "#0F172A",
+      "primaryAccent": "#34D399",
+      "secondaryAccent": "#FBBF24",
+      "neutralSurface": "#172033",
+      "warningOrGapAccent": "#FB7185",
+      "restraintRule": "Astronomical midnight navy with coral for Defensive Programming, mint for Defensive Answering, and gold for the shared proof spine"
+    },
+    "elements": {
+      "containerStyle": "Subtle glassmorphic observatory cards linked by curved Bezier arcs to a central circular medallion",
+      "connectorStyle": "Symmetric curved rose and mint filaments",
+      "iconStyle": "Lucide medallions tailored to each safety mechanism",
+      "focalHighlight": "Gold central Narrow-Waist shield uniting AI Defensive Programming and AI Defensive Answering"
+    },
+    "negativeConstraints": [
+      "No raw code syntax, no internal pipeline metadata, no redundant restatements"
+    ],
+    "rationale": "Subdomain-level human-first visual map for packages/quint-models/engineering/defense.",
+    "grammarSHA256": "9753ef95513c0d6d7e8a22205e7ca65dca0eea648dc46ae26a77773d31da1294"
+  },
+  "briefSHA256": "17251689d37b8089dc935f574d1676ca88b8d9a15289d2c3a3dffd0ddb38883a",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-midnight-observatory-twin-wings"
+  },
+  "profileSHA256": "1575eb33905a890a69b68a32304831418764b949464f9439b6bfc88bd81225f6"
+}
