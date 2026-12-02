@@ -357,8 +357,9 @@ check-modularity:
         FAILED=1
       fi
     done < <(
-      find library/verification-flow t/support t/yanxu/Library/verification-flow t/harness/offline-verifier t/harness/verify-framework \
+      find library/verification-flow t/support t/yanxu/Library/verification-flow t/harness/funflow-exec t/harness/offline-verifier t/harness/verify-framework \
         -type f \( -name '*.ss' -o -name '*.ts' \) | sort
+      echo "t/harness/funflow-exec.ss"
       echo "t/harness/offline-attestation-verifier.ts"
       echo "t/harness/verify-framework.ts"
     )
