@@ -268,7 +268,11 @@ export class DurableHitlApprovalEngine {
     // Anti-Nagging / Human MFA-Bombing Prevention:
     const priorVeto = this.vetoesBySemanticTarget.get(proposal.semanticTarget);
     if (priorVeto) {
-      if (this.rejectedProposalHashes.has(proposalHash) || !proposal.vetoResolutionEvidenceHash) {
+      if (
+        this.rejectedProposalHashes.has(proposalHash) ||
+        !proposal.vetoResolutionEvidenceHash ||
+        proposal.vetoResolutionEvidenceHash.trim().length === 0
+      ) {
         return {
           kind: 'Refuted',
           reason: 'vetoed-proposal-resubmission-blocked',
@@ -286,11 +290,20 @@ export class DurableHitlApprovalEngine {
       this.resubmissionAttemptsByTarget.set(proposal.semanticTarget, attempts);
     }
 
+    // Fail-closed validation of quorum & TTL integers (blocks NaN bypassing quorum/expiry, BUG-R62)
+    const rawRequired = proposal.requiredApprovals ?? 1;
+    if (!Number.isInteger(rawRequired) || rawRequired < 1) {
+      throw new Error(`Invalid requiredApprovals: ${String(rawRequired)}`);
+    }
+    if (!Number.isInteger(proposal.nowEpoch) || !Number.isInteger(proposal.ttlEpochs) || proposal.ttlEpochs < 1) {
+      throw new Error(`Invalid HITL nowEpoch/ttlEpochs: now=${String(proposal.nowEpoch)} ttl=${String(proposal.ttlEpochs)}`);
+    }
+
     // Drop/revoke active M3 lease BEFORE writing the cold M1 suspension anchor.
     this.revokedLeaseIds.add(activeLeaseToDrop.capabilityId);
 
-    const requiredApprovals = Math.max(1, proposal.requiredApprovals ?? 1);
-    const expiresAtEpoch = proposal.nowEpoch + Math.max(1, proposal.ttlEpochs);
+    const requiredApprovals = rawRequired;
+    const expiresAtEpoch = proposal.nowEpoch + proposal.ttlEpochs;
     const suspensionId = `susp-${sha256Digest({
       proposalHash,
       baseCutHash: proposal.baseCutHash,
@@ -392,13 +405,23 @@ export class DurableHitlApprovalEngine {
     if (this.vetoesBySuspension.has(params.suspensionId)) {
       return {kind: 'Refuted', reason: 'suspension-already-vetoed'};
     }
-    if (!params.approverId || params.approverId === anchor.requesterId) {
+    const normalizedApprover = params.approverId.trim();
+    if (normalizedApprover.length === 0 || normalizedApprover === anchor.requesterId.trim()) {
       return {kind: 'Refuted', reason: 'sod-requester-self-approval-forbidden'};
     }
 
+    if (!Number.isInteger(params.signedAtEpoch)) {
+      return {kind: 'Refuted', reason: 'approval-expired'};
+    }
+    if (
+      params.extendedTtlEpochs !== undefined &&
+      (!Number.isInteger(params.extendedTtlEpochs) || params.extendedTtlEpochs < 1)
+    ) {
+      return {kind: 'Refuted', reason: 'approval-expired'};
+    }
     const effectiveExpiresAt =
       params.extendedTtlEpochs !== undefined
-        ? params.signedAtEpoch + Math.max(1, params.extendedTtlEpochs)
+        ? params.signedAtEpoch + params.extendedTtlEpochs
         : anchor.expiresAtEpoch;
     if (params.signedAtEpoch > effectiveExpiresAt) {
       return {kind: 'Refuted', reason: 'approval-expired'};
@@ -553,7 +576,7 @@ export class DurableHitlApprovalEngine {
 
     // Every receipt in the quorum must be fresh (not expired) and match live baseline.
     for (const r of receipts) {
-      if (params.world.currentEpoch > r.expiresAtEpoch) {
+      if (!Number.isInteger(params.world.currentEpoch) || params.world.currentEpoch > r.expiresAtEpoch) {
         return {
           kind: 'PendingReapproval',
           reason: 'approval-expired',

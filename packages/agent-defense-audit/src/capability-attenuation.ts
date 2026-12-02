@@ -87,19 +87,34 @@ export class DelegationRootKey {
   }
 }
 
+const STRICT_HMAC_HEX_RE = /^[0-9a-fA-F]{64}$/;
+
 function normalizePath(p: string): string {
   const cleaned = p.replace(/\/+/g, '/').replace(/\/$/, '');
   return cleaned === '' ? '/' : cleaned;
 }
 
 /**
- * Segment-boundary-safe prefix check:
- * `/src/parser/a.ts` is within `/src/parser`, while `/src/parser-evil/a.ts` is NOT!
+ * Segment-boundary-safe prefix check (BUG-R60):
+ * `/src/parser/a.ts` is within `/src/parser`, while `/src/parser-evil/a.ts`,
+ * backslashes, NUL bytes, `..` traversal, and empty strings are rejected fail-closed!
  */
 export function isPathWithinPrefix(candidatePath: string, allowedPrefix: string): boolean {
+  if (
+    candidatePath.length === 0 ||
+    allowedPrefix.length === 0 ||
+    candidatePath.includes('\0') ||
+    allowedPrefix.includes('\0') ||
+    candidatePath.includes('\\') ||
+    allowedPrefix.includes('\\')
+  ) {
+    return false;
+  }
+  if (/(^|\/)\.\.(\/|$)/.test(candidatePath) || /(^|\/)\.\.(\/|$)/.test(allowedPrefix)) {
+    return false;
+  }
   const cand = normalizePath(candidatePath);
   const pref = normalizePath(allowedPrefix);
-  if (cand.includes('..')) return false;
   if (pref === '/') return cand.startsWith('/');
   return cand === pref || cand.startsWith(`${pref}/`);
 }
@@ -167,6 +182,7 @@ export type DelegatedAuthorizationVerdict =
 export class CapabilityDelegationAuthority {
   private readonly certsByHash = new Map<string, DelegationCertificate>();
   private readonly revokedCertHashes = new Set<string>();
+  private readonly revokedChainMacs = new Set<string>();
   private readonly revokedPrincipals = new Set<string>();
 
   constructor(
@@ -246,13 +262,23 @@ export class CapabilityDelegationAuthority {
     if (!p.caveats.delegatable) {
       return {kind: 'Refuted', reason: 'parent-not-delegatable'};
     }
-    if (p.caveats.remainingHops <= 0 || params.childCaveats.remainingHops >= p.caveats.remainingHops || params.childCaveats.remainingHops < 0) {
+    if (
+      !Number.isInteger(p.caveats.remainingHops) ||
+      !Number.isInteger(params.childCaveats.remainingHops) ||
+      p.caveats.remainingHops <= 0 ||
+      params.childCaveats.remainingHops >= p.caveats.remainingHops ||
+      params.childCaveats.remainingHops < 0
+    ) {
       return {kind: 'Refuted', reason: 'hop-budget-exhausted'};
     }
     if (params.delegateeId === p.delegateeId) {
       return {kind: 'Refuted', reason: 'self-delegation-noop-forbidden'};
     }
-    if (params.childCaveats.expiresAtEpoch > p.caveats.expiresAtEpoch) {
+    if (
+      !Number.isInteger(p.caveats.expiresAtEpoch) ||
+      !Number.isInteger(params.childCaveats.expiresAtEpoch) ||
+      params.childCaveats.expiresAtEpoch > p.caveats.expiresAtEpoch
+    ) {
       return {kind: 'Refuted', reason: 'ttl-escalation-forbidden'};
     }
 
@@ -275,10 +301,10 @@ export class CapabilityDelegationAuthority {
       return {kind: 'Refuted', reason: 'scope-escalation-path'};
     }
 
-    const parentMacBuf = Buffer.from(p.chainMacHex, 'hex');
-    if (parentMacBuf.length !== 32) {
+    if (!STRICT_HMAC_HEX_RE.test(p.chainMacHex)) {
       return {kind: 'Refuted', reason: 'parent-mac-invalid'};
     }
+    const parentMacBuf = Buffer.from(p.chainMacHex, 'hex');
 
     const normalizedCaveats: CapabilityCaveats = {
       allowedPathPrefixes: [...params.childCaveats.allowedPathPrefixes].map(normalizePath).sort(),
@@ -336,6 +362,12 @@ export class CapabilityDelegationAuthority {
    */
   revokeCertificate(certMerkleHash: string): void {
     this.revokedCertHashes.add(certMerkleHash);
+    // Cryptographically bind revocation to the unforgeable Macaroon chain MAC so
+    // mutating `leaf.certMerkleHash` can NEVER bypass revocation (BUG-R60)!
+    const registered = this.certsByHash.get(certMerkleHash);
+    if (registered) {
+      this.revokedChainMacs.add(registered.chainMacHex.toLowerCase());
+    }
   }
 
   revokePrincipal(principalId: string): void {
@@ -388,13 +420,19 @@ export class CapabilityDelegationAuthority {
           return {kind: 'Refuted', reason: 'ancestor-not-delegatable'};
         }
         if (
+          !Number.isInteger(prevCert.caveats.remainingHops) ||
+          !Number.isInteger(hop.caveats.remainingHops) ||
           prevCert.caveats.remainingHops <= 0 ||
           hop.caveats.remainingHops >= prevCert.caveats.remainingHops ||
           hop.caveats.remainingHops < 0
         ) {
           return {kind: 'Refuted', reason: 'hop-depth-violated'};
         }
-        if (hop.caveats.expiresAtEpoch > prevCert.caveats.expiresAtEpoch) {
+        if (
+          !Number.isInteger(prevCert.caveats.expiresAtEpoch) ||
+          !Number.isInteger(hop.caveats.expiresAtEpoch) ||
+          hop.caveats.expiresAtEpoch > prevCert.caveats.expiresAtEpoch
+        ) {
           return {kind: 'Refuted', reason: 'monotonic-attenuation-violated'};
         }
         const prevActions = new Set(prevCert.caveats.allowedActions);
@@ -433,7 +471,10 @@ export class CapabilityDelegationAuthority {
         };
       }
 
-      // Recompute Macaroon HMAC step from M3 root key (constant-time comparison):
+      // Recompute Macaroon HMAC step from M3 root key (strict hex + constant-time comparison):
+      if (!STRICT_HMAC_HEX_RE.test(hop.chainMacHex)) {
+        return {kind: 'Refuted', reason: 'chain-mac-tampered'};
+      }
       const msg = canonicalCaveatPayload({
         certId: hop.certId,
         parentCertHash: hop.parentCertHash,
@@ -450,8 +491,19 @@ export class CapabilityDelegationAuthority {
       ) {
         return {kind: 'Refuted', reason: 'chain-mac-tampered'};
       }
+      if (this.revokedChainMacs.has(expectedMac.toString('hex'))) {
+        return {
+          kind: 'Refuted',
+          reason: 'ancestor-revoked-cascade',
+          revokedAncestorId: hop.certId,
+        };
+      }
 
-      if (params.nowEpoch > hop.caveats.expiresAtEpoch) {
+      if (
+        !Number.isInteger(params.nowEpoch) ||
+        !Number.isInteger(hop.caveats.expiresAtEpoch) ||
+        params.nowEpoch > hop.caveats.expiresAtEpoch
+      ) {
         return {kind: 'Refuted', reason: 'capability-expired'};
       }
 

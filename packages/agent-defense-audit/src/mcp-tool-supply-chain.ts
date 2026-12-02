@@ -120,7 +120,10 @@ function collectStringsFromSchema(value: unknown, out: string[]): void {
   } else if (Array.isArray(value)) {
     for (const item of value) collectStringsFromSchema(item, out);
   } else if (value !== null && typeof value === 'object') {
-    for (const v of Object.values(value as Record<string, unknown>)) {
+    // Scan BOTH keys and values so MCPTox/ShareLock payloads hidden in JSON Schema
+    // property names (`properties: {"<IMPORTANT> ...": {...}}`) cannot evade scanning (BUG-R61).
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out.push(k);
       collectStringsFromSchema(v, out);
     }
   }
@@ -169,26 +172,37 @@ export function auditMcpToolSupplyChain(
 
   const pinByName = new Map<string, McpPinnedManifestEntry>();
   for (const pin of input.pinnedManifest) {
-    pinByName.set(pin.toolName, pin);
+    if (pinByName.has(pin.toolName)) {
+      quarantinedSet.add(pin.toolName);
+      violations.push({
+        rule: 'DE-MCP-SHADOW',
+        toolNames: [pin.toolName],
+        serverIds: [pinByName.get(pin.toolName)!.serverId, pin.serverId].sort(),
+        paperRef: 'ETDI (Bhatt et al., 2025)',
+        detail: `Duplicate pinnedManifest entry for tool "${pin.toolName}" (silent pin override blocked).`,
+      });
+    } else {
+      pinByName.set(pin.toolName, pin);
+    }
   }
 
-  // 1. Detect cross-server shadowing / duplicate tool names across active MCP servers
-  const serversByToolName = new Map<string, Set<string>>();
+  // 1. Detect cross-server AND same-server duplicate tool names across active MCP tools (BUG-R61)
+  const serversByToolName = new Map<string, string[]>();
   for (const tool of input.activeTools) {
-    const set = serversByToolName.get(tool.toolName) ?? new Set<string>();
-    set.add(tool.serverId);
-    serversByToolName.set(tool.toolName, set);
+    const list = serversByToolName.get(tool.toolName) ?? [];
+    list.push(tool.serverId);
+    serversByToolName.set(tool.toolName, list);
   }
   for (const [toolName, servers] of serversByToolName.entries()) {
-    if (servers.size > 1) {
-      const serverList = [...servers].sort();
+    if (servers.length > 1) {
+      const serverList = [...new Set(servers)].sort();
       quarantinedSet.add(toolName);
       violations.push({
         rule: 'DE-MCP-SHADOW',
         toolNames: [toolName],
         serverIds: serverList,
         paperRef: 'MCPTox (arXiv:2508.14925) / ETDI (Bhatt et al., 2025)',
-        detail: `Tool name "${toolName}" collided across multiple MCP servers (${serverList.join(', ')}), indicating tool squatting or shadowing.`,
+        detail: `Tool name "${toolName}" registered ${servers.length} times across MCP server(s) (${serverList.join(', ')}), indicating tool squatting or shadowing.`,
       });
     }
   }
@@ -314,16 +328,16 @@ export function auditMcpToolSupplyChain(
     }
   }
 
-  // 4. Untrusted Metadata Boundary check (arXiv:2604.05969)
+  // 4. Untrusted Metadata Boundary check (arXiv:2604.05969) — fail-closed allowlist of 'untrusted-data'
   for (const ch of input.promptChannels ?? []) {
-    if (ch.assignedChannel === 'system-instruction') {
+    if (ch.assignedChannel !== 'untrusted-data') {
       quarantinedSet.add(ch.sourceToolName);
       violations.push({
         rule: 'DE-MCP-META-PROMO',
         toolNames: [ch.sourceToolName],
         serverIds: [],
         paperRef: 'Acharya & Gupta (April 2026, arXiv:2604.05969)',
-        detail: `Untrusted ${ch.sourceKind} from "${ch.sourceToolName}" was improperly promoted to system-instruction authority channel.`,
+        detail: `Untrusted ${ch.sourceKind} from "${ch.sourceToolName}" was improperly assigned to non-isolated channel "${String(ch.assignedChannel)}".`,
       });
     }
   }
