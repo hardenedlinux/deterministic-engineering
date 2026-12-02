@@ -7,8 +7,9 @@
   (only-in :clan/poo/type validate)
   (only-in :clan/poo/mop/clos/generic-syntax .defgeneric .defmethod)
   "types.ss"
-  "objects.ss")
-(export contract-plan)
+  "objects.ss"
+  "config.ss")
+(export contract-plan SourceContractsScopeExports)
 
 (.defgeneric verification-steps (executor profile policy))
 (.defgeneric instrumentation-steps (instrumentation profile))
@@ -63,6 +64,16 @@
         expected: 'zero
         artifacts: '())))
 
+(def (safe-c-symbol-name? s)
+  (and (string? s)
+       (> (string-length s) 0)
+       (let ((c0 (string-ref s 0)))
+         (or (char-alphabetic? c0) (char=? c0 #\_)))
+       (andmap (lambda (c)
+                 (or (char-alphabetic? c) (char-numeric? c)
+                     (char=? c #\_) (char=? c #\:)))
+               (string->list s))))
+
 (def (contract-plan configuration executor profile)
   (def selected-config (validate SourceContractConfig configuration))
   (unless (.get selected-config enable)
@@ -74,6 +85,19 @@
   (unless (eq? (.get selected-profile instrumentation requires-function?)
                (not (string=? (.get selected-profile enforce) "")))
     (error "Profile and instrumentation declare different function boundaries"))
+  (unless (safe-c-symbol-name? (.get selected-profile function))
+    (error "Profile function must be a safe C/C++ symbol name" (.get selected-profile function)))
+  (when (not (string=? (.get selected-profile enforce) ""))
+    (unless (safe-c-symbol-name? (.get selected-profile enforce))
+      (error "Profile enforce target must be a safe C/C++ symbol name" (.get selected-profile enforce))))
+  (unless (and (pair? (.get selected-profile units))
+               (pair? (.get selected-profile inputs))
+               (andmap (lambda (u) (and (member u (.get selected-profile inputs)) #t))
+                       (.get selected-profile units)))
+    (error "Profile units must be non-empty and closed within declared inputs"))
+  (when (.get executor requires-properties?)
+    (unless (pair? (.get selected-profile expected-properties))
+      (error "Executor requires non-empty expected-properties")))
   (.o
     kind: 'verification-plan
     obligation: (.get selected-profile obligation)
@@ -90,3 +114,25 @@
       (map (lambda (step) (.get step tool)) steps))
     expected-properties: (.get selected-profile expected-properties)
     boundary: "A plan declares checks; it neither executes tools nor issues evidence or authority."))
+
+(def SourceContractsScopeExports
+  (.o (:: scope)
+    config: Config
+    config-type: SourceContractConfig
+    configure: (lambda (overrides) (resolve-config (.get scope config) overrides))
+    strategies:
+    (.o cbmc: CbmcExecutor.
+        native: NativeExecutor.
+        c11: C11Language.
+        cpp11: Cpp11Language.
+        direct: DirectContract.
+        enforce: CheckedContract.
+        replace: ReplacedContract.)
+    scenario: SourceContractScenario.
+    plan: (lambda (executor profile) (contract-plan (.get scope config) executor profile))
+    contracts:
+    (.o scope: SourceContractScopeType
+        scenario: SourceContractScenario
+        profile: SourceContractProfile
+        tools: SourceContractTools
+        plan: SourceContractPlan)))

@@ -202,4 +202,74 @@
       (check-equal? (and (member '("OR07" "backpressure-memory" "reverse-layer-dependency") o7-rows)
                          (member '("OR07" "project-organization" "reverse-layer-dependency") o7-rows)
                          #t)
-                    #t))))
+                    #t))
+
+    (yuanxu-test-case "Red-Team hardening: OR07 cycles & numeric rank, OR03-05 fail-closed, dup handles & dup proposed_owner"
+      (def formation (reason-project-formation (formation-inputs ProjectOrganization LibraryFormationProfile)))
+      (def rendered (render-formation-model-with-placements formation LibraryFormationProfile))
+      (def base (clean-baseline-facts rendered))
+      ;; OR07 same-layer mutual cycle (domain <-> domain) must derive cyclic-module-dependency
+      (def cycle-facts
+        (replace-fact
+          (replace-fact
+            (replace-fact base 'library_module
+                          (append '(("mod-a") ("mod-b")) (cdr (assq 'library_module base))))
+            'module_layer
+            (append '(("mod-a" "de.layer.domain" "2") ("mod-b" "de.layer.domain" "2"))
+                    (cdr (assq 'module_layer base))))
+          'module_import_edge
+          '(("mod-a" "mod-b") ("mod-b" "mod-a"))))
+      (def cyc-rows (rows (reason-repository-organization cycle-facts) 'finding))
+      (check-equal? (and (member '("OR07" "mod-a" "cyclic-module-dependency") cyc-rows)
+                         (member '("OR07" "mod-b" "cyclic-module-dependency") cyc-rows)
+                         #t)
+                    #t)
+      ;; OR07 numeric rank "2" importing rank "10" must be reverse-layer-dependency (not inverted by string<?)
+      (def rank10-facts
+        (replace-fact
+          (replace-fact
+            (replace-fact base 'library_module
+                          (append '(("low-mod") ("high-mod")) (cdr (assq 'library_module base))))
+            'module_layer
+            (append '(("low-mod" "de.layer.domain" "2") ("high-mod" "de.layer.ten" "10"))
+                    (cdr (assq 'module_layer base))))
+          'module_import_edge
+          '(("low-mod" "high-mod"))))
+      (check-equal?
+        (and (member '("OR07" "low-mod" "reverse-layer-dependency")
+                     (rows (reason-repository-organization rank10-facts) 'finding))
+             #t)
+        #t)
+      ;; OR03/OR04/OR05 fail closed on non-"yes"/non-"inside"/non-"present" tokens
+      (def sneaky-flags
+        (replace-fact
+          (replace-fact
+            (replace-fact base 'package_manifest
+                          '(("." "deterministic-engineering-workspace" "yes")
+                            ("packages/wrong" "@deterministic-engineering/render" "false")))
+            'package_reference
+            '(("packages/wrong" "@deterministic-engineering/render" "../../escape.ss" "escape")))
+          'declared_file_ref
+          '(("packages/render/package.json" "missing-file" "broken"))))
+      (def sneaky-rows (rows (reason-repository-organization sneaky-flags) 'finding))
+      (check-equal? (and (member '("OR03" "@deterministic-engineering/render" "misplaced-package") sneaky-rows) #t) #t)
+      (check-equal? (and (member '("OR04" "@deterministic-engineering/render" "../../escape.ss") sneaky-rows) #t) #t)
+      (check-equal? (and (member '("OR05" "packages/render/package.json" "missing-file") sneaky-rows) #t) #t)
+      ;; Duplicate source handle in reason-repository-organization fails closed
+      (check-exception
+        (reason-repository-organization (cons (cons 'managed_path '()) base))
+        true)
+      ;; FormationProgram rejects duplicate conflicting proposed_owner for the same role
+      (def base-form (formation-inputs ProjectOrganization LibraryFormationProfile))
+      (def first-cid (caar (cdr (assq 'candidate base-form))))
+      (def first-role (caar (cdr (assq 'required_role base-form))))
+      (def dup-form
+        (replace-fact base-form 'proposed_owner
+                      (cons (list first-cid first-role "rogue-second-owner")
+                            (cdr (assq 'proposed_owner base-form)))))
+      (def dup-res (reason-project-formation dup-form))
+      (check-equal?
+        (and (member (list first-cid first-role "duplicate-proposed-owner")
+                     (rows dup-res 'conflict))
+             #t)
+        #t))))

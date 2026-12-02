@@ -9,7 +9,7 @@
   (only-in :clan/poo/types/object-contract ObjectContract.)
   (only-in :tao3k/yuanxu/types/contracts YuanxuContract. yuanxu-predicate-type)
   (only-in :gerbil-ascent/program/types GerbilAscentProgramContract)
-  "../project-organization/types.ss")
+  :deterministic-engineering/library/project-organization/types)
 (export
   OrganizationScopeContract
   FormationConfigContract

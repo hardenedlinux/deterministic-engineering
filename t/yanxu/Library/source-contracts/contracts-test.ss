@@ -15,7 +15,7 @@
   (only-in :std/misc/ports read-all-as-string)
   (only-in :std/string/misc string-subst)
   (only-in :clan/poo/type validate TypeError?)
-  (only-in :clan/poo/mop/clos/objects poo-clos-failure?)
+  (only-in :clan/poo/mop/clos/objects clos-failure?)
   (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules))
 (export source-contract-positive-test source-contract-change-test
         source-contract-refusal-test source-contract-cross-project-test
@@ -108,7 +108,7 @@
               (def result
                 (with-catch
                   (lambda (cause)
-                    (when (poo-clos-failure? cause)
+                    (when (clos-failure? cause)
                       (displayln "GENERIC-FAILURE " (.get cause code)))
                     (raise cause))
                   (lambda ()
@@ -198,7 +198,7 @@
               (.cc profile 'executor
                 (.o identity: 'unregistered method: 'cbmc requires-properties?: #t))
               (path-expand "unknown-executor" base))
-            poo-clos-failure?)
+            clos-failure?)
           (check-exception (run base capacity
                              (.cc profile 'expected-properties '("absent.oracle"))
                              (path-expand "missing-property" base)) error?)
@@ -414,7 +414,25 @@
           (check-exception
             (validate (.get plan-library contracts scenario)
                       (.cc declaration 'entry (.o identity: 'unadmitted)))
-            TypeError?))))))
+            TypeError?)
+          ;; Red-Team hardening: contract-plan rejects flag injection, empty CBMC properties & unclosed units
+          (def cbmc-exec (.get plan-library strategies cbmc))
+          (check-exception
+            (.call plan-library plan cbmc-exec
+                   (.cc (.get profiles capacity-body) 'function "--unwind"))
+            true)
+          (check-exception
+            (.call plan-library plan cbmc-exec
+                   (.cc (.get profiles capacity-contract) 'enforce "--bounds-check"))
+            true)
+          (check-exception
+            (.call plan-library plan cbmc-exec
+                   (.cc (.get profiles capacity-body) 'expected-properties '()))
+            true)
+          (check-exception
+            (.call plan-library plan cbmc-exec
+                   (.cc (.get profiles capacity-body) 'inputs '("unrelated.h")))
+            true))))))
 
 
 (def source-contract-tool-closure-test

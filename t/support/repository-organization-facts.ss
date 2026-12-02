@@ -14,6 +14,7 @@
 
 (def ignored-top-entries
   '(".git" ".github" ".githooks" ".gitignore" ".gerbil" ".data" ".cache" "node_modules"
+    "_apalache-out"
     ".devenv" ".devenv.flake.nix" ".direnv" ".envrc" ".pre-commit-config.yaml"
     "LICENSE" "LICENSES" "LICENSING.org" "README.org" "bun.lock" "bun.lock.license"
     "devenv.lock" "devenv.lock.license"

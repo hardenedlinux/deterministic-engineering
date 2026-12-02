@@ -11,7 +11,7 @@
   (only-in :tao3k/yuanxu/types/contracts YuanxuContract. yuanxu-predicate-type)
   (only-in :std/list/list duplicates)
   "../../types.ss"
-  "../backpressure-memory/types.ss")
+  :deterministic-engineering/library/backpressure-memory/types)
 (export
   BackpressureScopeContract
   TokioRayonScopeContract
@@ -388,7 +388,7 @@
               (lambda (_reference) (list (list 'scope TokioRayonScopeShape value))) 1))
           ;; As with the existing Scenario owner, freeze admitted Record getters
           ;; before attaching proof metadata; later admission preserves identity.
-          (.cc (map-object-values identity (closed-ref graph 'scope))
+          (.cc (map-object-values (lambda (v) v) (closed-ref graph 'scope))
             'validation (make-model-normalization graph))))))
 (def TokioRayonScopeContract
   (.cc YuanxuContract. 'identity 'tokio-rayon/scope 'value-contract TokioRayonScopeType))

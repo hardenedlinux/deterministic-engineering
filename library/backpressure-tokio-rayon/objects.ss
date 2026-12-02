@@ -2,10 +2,13 @@
 ;; SPDX-License-Identifier: LGPL-2.1-or-later
 
 ;;; Pure Rust/Tokio/Rayon specialization of the selected generic model.
-(import :clan/poo/object "types.ss" "../backpressure-memory/types.ss")
+(import :clan/poo/object "types.ss"
+        :deterministic-engineering/library/backpressure-memory/types
+        (only-in :deterministic-engineering/library/backpressure-memory/objects BackpressureScopeExports))
 (export specialize-backpressure make-backpressure-integration
   BackpressureCodingPolicy BackpressureDesignPolicy
-  integration-case-definitions OwnershipCatalog TraceMapping)
+  integration-case-definitions OwnershipCatalog TraceMapping
+  TokioRayonScopeExports)
 (def (specialize-backpressure BackpressureModel method-references)
   (.o (:: @ BackpressureModel)
       identity: 'rust.resources.backpressure-memory
@@ -304,3 +307,17 @@
                  inputs: '(premises history authority recipient purpose)
                  statement: "Premise invalidation, repair, exceptions, replacement, revocation and changed recipient use require explicit current decisions; research comparisons remain separate from correctness."))
   limitations: '("A selected policy defines duties; it is not a principal assignment, authorization, approval or delivery receipt."))
+(def TokioRayonScopeExports
+  (.o (:: scope)
+    config: (.o
+              purpose: 'tokio-rayon-authored-model
+              coding-policy: BackpressureCodingPolicy
+              design-policy: BackpressureDesignPolicy
+              catalog: OwnershipCatalog
+              mapping: TraceMapping
+              cases: integration-case-definitions)
+    contracts: (.o config: TokioRayonConfigContract scope: TokioRayonScopeContract)
+    parent: BackpressureScopeExports
+    specialize: (lambda (references)
+                  (specialize-backpressure (.get scope parent entry) references))
+    integrate: make-backpressure-integration))

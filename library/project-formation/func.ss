@@ -126,6 +126,12 @@
    (candidate C P B)
    (proposed_owner C R O)
    (not (required_role R)))
+  ((conflict C R (lit "duplicate-proposed-owner"))
+   <--
+   (candidate C P B)
+   (proposed_owner C R O1)
+   (proposed_owner C R O2)
+   (if (O1 O2) (not (equal? O1 O2))))
   ((gap C (lit "model-context") P) <-- (candidate C P B) (not (project_layout P _ _ _ _)))
   ;; LR03/04: demand precedes candidates and compatibility is positive data.
   ((role_support C R O)
@@ -439,6 +445,13 @@
     (cons 'role_layout (.get profile layout))
     (cons 'role_dependency (.get profile dependencies))))
 
+(def (layer-rank<? r1 r2)
+  (def n1 (and (string? r1) (string->number r1)))
+  (def n2 (and (string? r2) (string->number r2)))
+  (if (and (exact-integer? n1) (exact-integer? n2))
+    (< n1 n2)
+    (string<? r1 r2)))
+
 ;; Finite organization placement rules OR01-OR07 (10.150 / 10.153). Pure ASCENT program; no I/O.
 (define-program
   (make-organization-placement-program)
@@ -484,6 +497,7 @@
   (relation library_module ((mod string?)))
   (relation module_layer ((mod string?) (layer string?) (rank string?)))
   (relation module_import_edge ((src string?) (dst string?)))
+  (relation import_reaches ((src string?) (dst string?)))
   (relation finding ((rule string?) (subject string?) (reason string?)))
   (relation or01_finding ((subject string?) (reason string?)))
   (relation or02_finding ((subject string?) (reason string?)))
@@ -506,7 +520,7 @@
   ((or02_finding P Detail)
    <--
    (forbidden_item P _ _ Detail))
-  ;; OR03 package family: exports cross families or package sits outside its declared directory.
+  ;; OR03 package family: exports cross families or non-workspace package sits outside its declared directory.
   ((or03_finding Pkg (lit "cross-family-export"))
    <--
    (declared_package_family Pkg Expected)
@@ -514,18 +528,22 @@
    (if (Expected Actual) (not (equal? Expected Actual))))
   ((or03_finding Pkg (lit "misplaced-package"))
    <--
-   (package_manifest Dir Pkg (lit "no"))
+   (package_manifest Dir Pkg Ws)
+   (if (Ws) (not (equal? Ws "yes")))
    (declared_package_dir Pkg ExpectedDir)
    (if (Dir ExpectedDir) (not (equal? Dir ExpectedDir))))
-  ;; OR04 package closure: package references a file outside its directory.
+  ;; OR04 package closure: non-workspace package references any file not strictly inside its directory.
   ((or04_finding Pkg Target)
    <--
-   (package_manifest Dir Pkg (lit "no"))
-   (package_reference Dir Pkg Target (lit "outside")))
-  ;; OR05 reference closure: Project selects absent Module or package files names absent path.
+   (package_manifest Dir Pkg Ws)
+   (if (Ws) (not (equal? Ws "yes")))
+   (package_reference Dir Pkg Target Scope)
+   (if (Scope) (not (equal? Scope "inside"))))
+  ;; OR05 reference closure: Project selects non-present Module or package files names non-present path.
   ((or05_finding Owner Ref)
    <--
-   (declared_file_ref Owner Ref (lit "absent")))
+   (declared_file_ref Owner Ref Status)
+   (if (Status) (not (equal? Status "present"))))
   ;; OR06 coverage: responsibility role has no carrying placement, or rendered SysML omits placement.
   ((or06_finding Role (lit "uncovered-role"))
    <--
@@ -535,8 +553,10 @@
    <--
    (declared_placement Pl _)
    (not (rendered_placement Pl)))
-  ;; OR07 acyclic layer DAG (10.153): every library module declares one de.layer.* tag
-  ;; and never imports a higher-ranked layer (foundation < evidence < domain < method < defense < governance < profile).
+  ;; OR07 acyclic layer DAG (10.153): every library module declares one de.layer.* tag,
+  ;; never imports a higher-ranked layer (numeric rank order), and never participates in an import cycle.
+  ((import_reaches A B) <-- (module_import_edge A B))
+  ((import_reaches A C) <-- (import_reaches A B) (module_import_edge B C))
   ((or07_finding Mod (lit "missing-layer-tag"))
    <--
    (library_module Mod)
@@ -551,7 +571,10 @@
    (module_import_edge Src Dst)
    (module_layer Src _ R1)
    (module_layer Dst _ R2)
-   (if (R1 R2) (string<? R1 R2)))
+   (if (R1 R2) (layer-rank<? R1 R2)))
+  ((or07_finding Mod (lit "cyclic-module-dependency"))
+   <--
+   (import_reaches Mod Mod))
   ;; Unified finding projection.
   ((finding (lit "OR01") S R) <-- (or01_finding S R))
   ((finding (lit "OR02") S R) <-- (or02_finding S R))
@@ -566,10 +589,12 @@
 (def OrganizationPlacementProgram (rule-module-program OrganizationPlacementDeclaration))
 
 (def (reason-repository-organization replacements)
-  (def program OrganizationPlacementProgram)
-  (def expected (.ref program 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error "organization placement replacements must be an alist"))
+  (def placement-program OrganizationPlacementProgram)
+  (def expected (.ref placement-program 'source-handles))
+  (unless (and (list? replacements)
+               (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+               (= (length replacements) (length (delete-duplicates/hash (map car replacements)))))
+    (error "organization placement replacements must be a duplicate-free symbol alist"))
   (for-each
    (lambda (entry)
      (unless (memq (car entry) expected)
@@ -581,7 +606,7 @@
        (error "missing organization placement input source" handle)))
    expected)
   (def prepared (map (lambda (entry) (cons (car entry) (copy-fact (cdr entry)))) replacements))
-  (def session (gerbil-ascent-open-session program))
+  (def session (gerbil-ascent-open-session placement-program))
   (def result
     (gerbil-ascent-session-replace-sources!
      session
@@ -598,13 +623,13 @@
          prepared)))))
   (unless (.ref result 'finished) (error "organization placement evaluation incomplete"))
   (def native-rows (.ref result 'rows-of))
-  (def output-bindings
+  (def placement-output-bindings
     (filter
      (lambda (binding) (not (memq (cdr binding) expected)))
      (rule-module-bindings OrganizationPlacementDeclaration)))
   (.o
-    program: program
-    output-bindings: (lambda () (map (lambda (entry) (cons (car entry) (cdr entry))) output-bindings))
+    program: placement-program
+    output-bindings: (lambda () (map (lambda (entry) (cons (car entry) (cdr entry))) placement-output-bindings))
     rows-of: (lambda (name) (copy-fact (native-rows name)))))
 
 ;; Pure SysML v2 projection for physical placements declared in profile.

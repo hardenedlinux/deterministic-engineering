@@ -104,9 +104,15 @@
       (cons 'defense.guard-necessity-floor (.get DefenseProfiles guard-necessity-floor)))))
 
 (def (converge-defense-graph graph (extra-registry #f))
+  ;; Merge extra-registry underneath DefenseProfileRegistry so built-in Band-5
+  ;; monotonic defense floors can never be dropped or shadowed by caller registries.
+  (def merged-registry
+    (if extra-registry
+      (.+ extra-registry DefenseProfileRegistry)
+      DefenseProfileRegistry))
   (converge-selected-graph graph
-    global-profile-registry: (or extra-registry DefenseProfileRegistry)
-    module-profile-registry: (or extra-registry DefenseProfileRegistry)))
+    global-profile-registry: merged-registry
+    module-profile-registry: merged-registry))
 
 (def (apply-defense-runtime-profile graph assembly-result runtime-overrides)
   (apply-graph-runtime-overlay graph assembly-result runtime-overrides))

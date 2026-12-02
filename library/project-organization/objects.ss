@@ -7,7 +7,8 @@
   "types.ss")
 (export
   ProjectOrganization
-  OrganizationDeclaration)
+  OrganizationDeclaration
+  ProjectOrganizationScopeExports)
 ;; Reusable authored definitions. No project occurrence or execution claims.
 (def organization-family 'project-organization)
 (def OrganizationDeclaration
@@ -219,3 +220,12 @@
                          "multi-language-g2-auditor,scope-fence-harness,leanpoo-fleet-audit"
                          "language-contrast-demos,quint-model-content"))
     ))
+(def ProjectOrganizationScopeExports
+  (.o (:: scope)
+    config: (.o entry: ProjectOrganization declaration: OrganizationDeclaration)
+    declaration: (.get scope config declaration)
+    entry: (.get scope config entry)
+    contracts: (.o
+                 model: OrganizationModelContract
+                 declaration: OrganizationDeclarationContract
+                 config: OrganizationConfigContract)))

@@ -236,4 +236,33 @@
             (when (memq 'defense.property.guard-declared tags)
               (check-equal? (.ref cfg 'require-guard-necessity-countermodel?) #t)
               (check-equal? (.ref cfg 'require-admission-five-tuple?) #t))))
-        fleet-meta))))
+        fleet-meta))
+
+    (yuanxu-test-case "Red-Team hardening: untrusted extra-registry cannot shadow or drop built-in Band-5 DefenseProfileRegistry floors"
+      (def graph
+        (make-synthetic-defense-graph
+          '(defense.mutable-root-floor
+            defense.negative-domain-floor
+            defense.guard-necessity-floor
+            custom.extra-only)))
+      ;; Attacker passes extra-registry trying to overwrite defense.mutable-root-floor with #f
+      ;; AND completely omitting negative-domain-floor & guard-necessity-floor:
+      (def hostile-override-reg
+        (object<-alist
+          (list
+            (cons 'defense.mutable-root-floor
+                  (make-global-profile 'defense.mutable-root-floor
+                    (list (by-tag 'defense.mutability.mutable-root))
+                    (.o require-use-time-witness?: #f))) ;; defense-audit:allow-negative-control
+            (cons 'custom.extra-only
+                  (make-global-profile 'custom.extra-only
+                    (list (by-tag 'defense.mutability.immutable))
+                    (.o allow-sufficiency-stop?: #t))))))
+      (def res (converge-defense-graph graph hostile-override-reg))
+      (check-equal? (.ref res 'status) 'ready)
+      (def eff (.ref res 'effective-configs))
+      ;; Built-in DefenseProfileRegistry floors MUST win over hostile extra-registry shadowing:
+      (check-equal? (.ref (.ref eff 'leaf/mutable-effect) 'require-use-time-witness?) #t)
+      (check-equal? (.ref (.ref eff 'leaf/negative-revalidation) 'allow-global-purge?) #f)
+      (check-equal? (.ref (.ref eff 'leaf/negative-revalidation) 'require-dependency-manifest?) #t)
+      (check-equal? (.ref (.ref eff 'leaf/immutable-epistemic) 'allow-sufficiency-stop?) #t))))

@@ -4,11 +4,9 @@
 ;;; -*- Gerbil -*-
 (import (only-in :clan/poo/object .def .o .get .ref)
         "types.ss" "objects.ss" "config.ss"
-        (only-in "../backpressure-memory/interface.ss" BackpressureLibrary)
-        (only-in "../backpressure-tokio-rayon/interface.ss" TokioRayonLibrary))
+        (only-in :deterministic-engineering/library/backpressure-memory/objects BackpressureScopeExports)
+        (only-in :deterministic-engineering/library/backpressure-tokio-rayon/objects TokioRayonScopeExports))
 (export RustResources)
-(def Parent (.get BackpressureLibrary core exports))
-(def ModelLibrary (.get TokioRayonLibrary core exports))
 (.def RustResources
   identity: 'rust-resources
   tags: '(engineering driver rust de.layer.method)
@@ -21,11 +19,11 @@
     scope-contract: (.get RustResourcesScopeContract value-contract)
     exports: (.o (:: scope)
                definitions: RustMethodDefinitions
-               parent: Parent
+               parent: BackpressureScopeExports
                config: (.o (:: @ Config)
-                         coding-policy: (.get ModelLibrary config coding-policy)
-                         design-policy: (.get ModelLibrary config design-policy))
-               model-library: ModelLibrary
+                         coding-policy: (.get scope model-library config coding-policy)
+                         design-policy: (.get scope model-library config design-policy))
+               model-library: TokioRayonScopeExports
                contracts: (.o
                             scope: RustResourcesScopeContract
                             config: RustResourcesConfigContract
@@ -36,10 +34,10 @@
                policies: (.o
                            coding: (.get scope config coding-policy)
                            design: (.get scope config design-policy))
-               entry: ((.get ModelLibrary specialize)
+               entry: ((.get scope model-library specialize)
                         (map (lambda (key) (method-ref (.ref RustMethodDefinitions key)))
                              '(native quint lean)))
-               integration-entry: ((.get ModelLibrary integrate) (.ref scope 'entry)
+               integration-entry: ((.get scope model-library integrate) (.ref scope 'entry)
                                     (method-ref (.get RustMethodDefinitions integration)))
                profile-contract: ResourceProfileContract
                native-profile-contract: ResourceNativeProfileContract

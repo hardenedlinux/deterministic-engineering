@@ -4,9 +4,8 @@
 ;;; Authored specialization is an atomic native Module, separate from execution.
 (import (only-in :clan/poo/object .def .o .get)
         "types.ss" "objects.ss" "config.ss"
-        (only-in "../backpressure-memory/interface.ss" BackpressureLibrary))
+        (only-in :deterministic-engineering/library/backpressure-memory/objects BackpressureScopeExports))
 (export TokioRayonLibrary)
-(def Parent (.get BackpressureLibrary core exports))
 (.def TokioRayonLibrary
   identity: 'backpressure-tokio-rayon
   tags: '(engineering domain rust concurrency de.layer.domain)
@@ -14,11 +13,11 @@
     admissions: (.o
       Config: (.o export-path: '(config) contract-path: '(contracts config)))
     scope-contract: (.get TokioRayonScopeContract value-contract)
-    exports: (.o
+    exports: (.o (:: scope)
       config: Config
       contracts: (.o config: TokioRayonConfigContract scope: TokioRayonScopeContract)
-      parent: Parent
+      parent: BackpressureScopeExports
       specialize: (lambda (references)
-                    (specialize-backpressure (.get Parent entry) references))
+                    (specialize-backpressure (.get scope parent entry) references))
       integrate: make-backpressure-integration))
   features: (.o))

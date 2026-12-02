@@ -3,8 +3,8 @@
 
 ;;; Tool method declarations; authored domain meaning lives in the Library.
 (import :clan/poo/object "types.ss"
-  "../backpressure-tokio-rayon/objects.ss"
-  (only-in "../backpressure-memory/types.ss" BackpressureDeclarationContract))
+  :deterministic-engineering/library/backpressure-tokio-rayon/objects
+  (only-in :deterministic-engineering/library/backpressure-memory/types BackpressureDeclarationContract))
 (export RustMethodDefinitions method-ref)
 ;; Each operation has an authored contract and complete required input classes.
 ;; Capturing those classes and their actual origins is a later operation boundary.

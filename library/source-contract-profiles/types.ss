@@ -4,7 +4,7 @@
 (import :clan/poo/object
         (only-in :clan/poo/type define-type Object Type Bool Function)
         (only-in :clan/poo/type Record Symbol)
-        (only-in "../source-contracts/types.ss" SourceContractPolicyShape))
+        (only-in :deterministic-engineering/library/source-contracts/types SourceContractPolicyShape))
 (export ConfigType ScopeType)
 
 (define-type

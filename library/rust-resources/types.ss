@@ -15,9 +15,9 @@
   (only-in :std/list/list duplicates)
   (only-in :clan/poo/types/object-contract ObjectContract. refine)
   "../../types.ss"
-  "../backpressure-tokio-rayon/types.ss"
+  :deterministic-engineering/library/backpressure-tokio-rayon/types
   (only-in
-   "../backpressure-memory/types.ss"
+   :deterministic-engineering/library/backpressure-memory/types
    BackpressureScopeContract
    BackpressureDeclarationContract
    BackpressureModelContract

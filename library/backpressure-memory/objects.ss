@@ -7,7 +7,8 @@
   "types.ss")
 (export
   BackpressureModel
-  BackpressureDeclaration)
+  BackpressureDeclaration
+  BackpressureScopeExports)
 (.def BackpressureDeclaration
   identity: 'backpressure-memory.declaration
   family: 'concurrency.resource-control.backpressure-memory
@@ -86,3 +87,12 @@
   capabilities: '(quint-model-asset lean-budget-asset)
   method-refs: '()
   qualification: 'conditional-abstract-model)
+(def BackpressureScopeExports
+  (.o (:: scope)
+    config: (.o entry: BackpressureModel declaration: BackpressureDeclaration)
+    declaration: (.get scope config declaration)
+    entry: (.get scope config entry)
+    contracts: (.o
+                 model: BackpressureModelContract
+                 declaration: BackpressureDeclarationContract
+                 config: BackpressureConfigContract)))

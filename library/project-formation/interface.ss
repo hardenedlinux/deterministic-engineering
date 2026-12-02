@@ -4,9 +4,8 @@
 (import
   (only-in :clan/poo/object .def .o .get)
   "types.ss" "config.ss" "func.ss"
-  (only-in "../project-organization/interface.ss" ProjectOrganizationLibrary))
+  (only-in :deterministic-engineering/library/project-organization/objects ProjectOrganizationScopeExports))
 (export ProjectFormation)
-(def Library (.get ProjectOrganizationLibrary core exports))
 (.def ProjectFormation
   identity: 'project-formation
   tags: '(engineering driver organization de.layer.foundation)
@@ -17,14 +16,14 @@
                                   contract-path: '(contracts config)))
           scope-contract: (.get FormationScopeContract value-contract)
           exports: (.o (:: module-scope)
-                     library: Library
+                     library: ProjectOrganizationScopeExports
                      config: Config
                      semantics: Config
                      contracts: (.o
                                   config: FormationConfigContract
                                   scope: FormationScopeContract)
                      program: FormationProgram
-                     method-bindings: (bind-formation-methods Library)
+                     method-bindings: (bind-formation-methods (.get module-scope library))
                      reason: (.get module-scope method-bindings reason operation)
                      render: (.get module-scope method-bindings render operation)))
   features: (.o))
