@@ -19,15 +19,20 @@ import {
   VIVID_VISUAL_PRESETS,
   buildScopeImageProfile,
   compileBitmapPrompt,
+  createTsEcosystemGenerator,
+  defineRenderGalleryProfile,
   defineStyleGrammar,
   defineVisualOptions,
   deriveImageProfilePath,
   extractSemanticSpec,
   finalizeGenerativeBitmap,
+  loadLucideInnerSvg,
   loadScopeImageProfile,
   loadStyleGrammar,
   prepareInductionPacket,
   renderGenerativeBitmap,
+  renderWithTsEcosystem,
+  resolveSurfaceStyleFromVisual,
   saveStyleGrammar,
   writeScopeImageProfile,
   type StyleGrammarInput,
@@ -483,4 +488,133 @@ describe('Agent-Native Generative Bitmap Pipeline (P1)', () => {
       rmSync(tmpDir, {recursive: true, force: true});
     }
   });
+
+  test('Unified Scheme runtimeMode (ts-ecosystem | hybrid) renders deterministic D3+ECharts+ELK+Rough+Lucide+Resvg directly via renderGenerativeBitmap', async () => {
+    const profile = defineRenderGalleryProfile({
+      moduleId: 'frontier-defense-ts-eco',
+      runtimeMode: 'ts-ecosystem',
+      visual: {
+        style: 'hand-drawn-academic',
+        colorMood: 'vibrant-editorial',
+        metaphorMode: 'symbolic-icons',
+        layoutArchetype: 'multi-panel-paper',
+      },
+      presets: [{id: 'frontier', label: 'Frontier'}],
+    });
+    expect(profile.runtimeMode).toBe('ts-ecosystem');
+
+    const resolved = resolveSurfaceStyleFromVisual(profile.visual);
+    expect(resolved.sketchDefault).toBe(true);
+    expect(resolved.showIcons).toBe(true);
+    expect(resolved.colorMood).toBe('vibrant-editorial');
+
+    const hybridProfile = defineRenderGalleryProfile({
+      moduleId: 'frontier-hybrid',
+      runtimeMode: 'hybrid',
+      presets: [{id: 'hybrid', label: 'Hybrid'}],
+    });
+    expect(hybridProfile.runtimeMode).toBe('hybrid');
+
+    // Direct Lucide traversal defense
+    expect(loadLucideInnerSvg('shield-check').length).toBeGreaterThan(10);
+    expect(() => loadLucideInnerSvg('../etc/passwd')).toThrow(/Invalid Lucide icon name/);
+
+    // Deterministic multi-engine render driven strictly by Scheme VisualOptions
+    const req = {
+      scopeIdentity: 'engineering.defense.mcp-tool-supply-chain-integrity',
+      title: 'Scheme-Driven TS Ecosystem Figure',
+      subtitle: 'runtime-mode: ts-ecosystem | D3 + ECharts + ELK + Rough + Lucide + Resvg',
+      visual: profile.visual,
+      width: 1200,
+      height: 520,
+      scale: 1,
+      headerIcon: 'shield-check',
+      panels: [
+        {
+          kind: 'd3-math' as const,
+          x: 24,
+          y: 86,
+          width: 370,
+          height: 390,
+          header: {tag: '(a)', title: 'Kalai Payoff', icon: 'scale', tone: 'cobalt' as const},
+          xDomain: [0, 1] as const,
+          yDomain: [-2, 1] as const,
+          xLabel: 'p',
+          yLabel: 'U(p)',
+          zeroLineY: 0,
+          series: [
+            {
+              id: 'c4',
+              label: 'c=4',
+              tone: 'cobalt' as const,
+              points: [
+                [0, -4],
+                [0.8, 0],
+                [1, 1],
+              ] as const,
+              thresholdMarker: {x: 0.8, y: 0, label: 't=0.80'},
+            },
+          ],
+        },
+        {
+          kind: 'echarts' as const,
+          x: 414,
+          y: 86,
+          width: 370,
+          height: 390,
+          header: {tag: '(b)', title: 'Benchmarks', icon: 'bar-chart-3', tone: 'amber' as const},
+          option: {
+            xAxis: {type: 'category', data: ['Dafny', 'Verus', 'Lean 4']},
+            yAxis: {type: 'value', max: 100},
+            series: [{type: 'bar', data: [82, 44, 27]}],
+          },
+        },
+        {
+          kind: 'elk-graph' as const,
+          x: 804,
+          y: 86,
+          width: 372,
+          height: 390,
+          header: {tag: '(c)', title: 'ShareLock Graph', icon: 'network', tone: 'crimson' as const},
+          nodes: [
+            {id: 'a', title: 'Tool A', tone: 'crimson' as const, icon: 'alert-triangle', sketch: true},
+            {id: 'g', title: 'Gate', tone: 'emerald' as const, icon: 'lock', sketch: false},
+          ],
+          edges: [{id: 'e1', source: 'a', target: 'g', label: 'k>=2', tone: 'crimson' as const, sketch: true}],
+        },
+      ],
+    };
+
+    const first = await renderWithTsEcosystem(req);
+    const second = await renderWithTsEcosystem(req);
+    expect(first.svgSHA256).toBe(second.svgSHA256);
+    expect(first.pngSHA256).toBe(second.pngSHA256);
+    expect(first.enginesUsed).toEqual(['d3', 'echarts', 'elkjs', 'lucide', 'resvg', 'roughjs']);
+
+    // Plug seamlessly into the unified renderGenerativeBitmap pipeline (no separate API!)
+    const index = buildGalleryIndex({
+      figures: FIXTURE_FIGURES,
+      ids: FIXTURE_FIGURES.map(f => f.id),
+      bm25: FIXTURE_BM25,
+    });
+    const input = makeFigureInput();
+    const pack = queryGalleryFromFigure(index, input, {limit: 2});
+    const refs = makeMaterialized(pack);
+    const grammar = defineStyleGrammar(SAMPLE_GRAMMAR, pack);
+
+    const unifiedResult = await renderGenerativeBitmap(
+      {
+        input,
+        pack,
+        materializedRefs: refs,
+        grammar,
+        promptOptions: {visual: profile.visual},
+      },
+      createTsEcosystemGenerator(() => req),
+    );
+    expect(unifiedResult.result.receipt.generator.mode).toBe('ts-ecosystem');
+    expect(unifiedResult.result.width).toBe(1200);
+    expect(unifiedResult.result.height).toBe(520);
+    expect(unifiedResult.result.receipt.output.pngSHA256.length).toBe(64);
+  }, 15_000);
 });

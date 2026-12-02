@@ -16,7 +16,7 @@ import {digest} from '../source/catalog';
 import type {AuditPacket} from './audit';
 import {VisualOptionsSchema, type BitmapRenderBrief, type InductionPacket, type VisualOptions} from './types';
 
-export const RUNTIME_MODES = ['ar-native', 'marlin-agent-core'] as const;
+export const RUNTIME_MODES = ['ar-native', 'marlin-agent-core', 'ts-ecosystem', 'hybrid'] as const;
 export const DISPATCH_STAGES = ['induce-style', 'generate-bitmap', 'audit-fidelity'] as const;
 export const DISPATCH_PROTOCOL = 'de.render.dispatch.v1' as const;
 

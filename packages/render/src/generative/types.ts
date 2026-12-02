@@ -15,7 +15,7 @@ import type {WebPCompressionReceipt} from '../webp';
 
 export const FLOW_DIRECTIONS = ['left-to-right', 'top-to-bottom', 'radial', 'grid', 'split-comparison'] as const;
 export const ASPECT_RATIOS = ['16:9', '3:2', '2:1', '4:3', '1:1', '3:4'] as const;
-export const GENERATOR_MODES = ['agent-native', 'callback', 'cli'] as const;
+export const GENERATOR_MODES = ['agent-native', 'callback', 'cli', 'ts-ecosystem', 'hybrid'] as const;
 export const VISUAL_STYLES = [
   'schematic',
   'editorial-illustrated',

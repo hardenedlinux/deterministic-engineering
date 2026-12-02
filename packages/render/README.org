@@ -388,3 +388,30 @@ as a pinned, external reference library.
   a =gallery-profile:= or target image is missing.
 
 See [[../../docs/10-19-design/10-architecture/10.223-gallery-reference-render-library.org][10.223 Gallery Reference Render Library]].
+
+* Unified Scheme-Driven TS Render Ecosystem (=runtime-mode: 'ts-ecosystem | 'hybrid=)
+
+[[file:docs/ts-vivid-frontier-panorama.png]]
+
+[[file:docs/ts-vivid-sharelock-graph.png]]
+
+Rather than adding parallel TS-only configuration interfaces, the TypeScript scientific
+visualization ecosystem is integrated directly as an internal execution backend under
+the single Scheme SSOT (=types.ss= -> =LibraryGalleryRuntimeMode=: =ar-native= |
+=marlin-agent-core= | =ts-ecosystem= | =hybrid= + =LibraryVisualOptionsContract= ->
+=@deterministic-engineering/render/generative=):
+
+- *Zero Interface Bloat*: Scheme =visual:= options (=color-mood:=, =style:=,
+  =metaphor-mode:=, =layout-archetype:=) map 1-to-1 onto palette, Rough.js sketch mode
+  (=hand-drawn-academic=), Lucide iconography (=symbolic-icons=), and hybrid compositing.
+- *Exact Mathematical Plotting (=d3-scale= + =d3-shape=)*: exact payoff phase planes,
+  gradient dominance zones, frosted non-colliding callout pills, and threshold markers.
+- *Headless Scientific Charts (=echarts= 6 SSR SVG)*: deterministic pure-SVG bar,
+  curve, heatmap, and telemetry charts normalized against global ZRender ID drift.
+- *Automatic Layered Graphs + Expressive Contrast (=elkjs= + =roughjs= + =lucide-static=)*:
+  combines ELK Sugiyama auto-layout, uniform-stroke Lucide medallions, and organic
+  hand-drawn =roughjs= adversarial paths juxtaposed against crisp vector defense gates.
+- *Hybrid Raster+Vector Compositor (=sharp= + =@resvg/resvg-js=)*: embeds Gallery-guided
+  editorial raster illustrations alongside exact TS charts, callout badges, and SHA-256
+  receipts via =renderGenerativeBitmap= + =createTsEcosystemGenerator=
+  (=docs/ts-vivid-frontier-panorama.profile.json=).

@@ -142,3 +142,30 @@ export {
   type ScopeImageProfile,
   type BuildScopeImageProfileParams,
 } from './generative/image-profile';
+
+export {
+  renderWithTsEcosystem,
+  createTsEcosystemGenerator,
+} from './generative/ts-ecosystem/renderer';
+export {
+  resolveSurfaceStyleFromVisual,
+  type AccentTone,
+  type AccentPair,
+  type ResolvedSurfaceStyle,
+  type PanelBox,
+  type PanelHeader,
+  type MathCurveSeries,
+  type MathPlotPanel,
+  type EChartsPanel,
+  type GraphNodeSpec,
+  type GraphEdgeSpec,
+  type ElkGraphPanel,
+  type MatrixCellSpec,
+  type MatrixPanel,
+  type HybridRasterPanel,
+  type TsEcosystemPanel,
+  type TsEcosystemEngineName,
+  type TsEcosystemRenderRequest,
+  type TsEcosystemRenderResult,
+} from './generative/ts-ecosystem/style-bridge';
+export {loadLucideInnerSvg} from './generative/ts-ecosystem/icons';

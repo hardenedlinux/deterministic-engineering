@@ -22,3 +22,13 @@ Sharp is maintained by its upstream contributors under Apache-2.0 and uses libvi
 and platform codec binaries with their respective upstream notices. They are
 installed through declared package dependencies, not copied or relicensed here.
 See https://sharp.pixelplumbing.com/ and the installed sharp/@img package notices.
+
+The =@deterministic-engineering/render/generative= TS Render Ecosystem backend
+(=runtime-mode: 'ts-ecosystem | 'hybrid= under root =types.ss=) additionally
+depends on the following permissive upstream packages (retained under their respective
+upstream licenses):
+- =echarts= (Apache-2.0) — headless SSR pure-SVG chart rendering
+- =d3-scale= & =d3-shape= (ISC) — exact mathematical scales, curves, and shaded area geometry
+- =lucide-static= (ISC) — uniform-stroke publication SVG iconography
+- =@resvg/resvg-js= (MIT / Apache-2.0) — Rust native HiDPI SVG-to-PNG rasterizer
+- =katex= (MIT) — LaTeX mathematical typesetting engine

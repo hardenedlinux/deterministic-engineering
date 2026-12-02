@@ -160,7 +160,7 @@
 (def LibraryGalleryRuntimeMode
   (finite-type
    'library/gallery-runtime-mode
-   '(ar-native marlin-agent-core)))
+   '(ar-native marlin-agent-core ts-ecosystem hybrid)))
 (def LibraryVisualStyle
   (finite-type
    'library/visual-style
@@ -269,6 +269,7 @@
      reference-ids: [(List LibraryNonemptyString)]
      target-image: [LibraryNonemptyString]
      profile-file: [LibraryNonemptyString]
+     runtime-mode: [LibraryGalleryRuntimeMode optional: #t]
      visual: [LibraryVisualOptionsContract optional: #t]))
   sealed:
   #t)
