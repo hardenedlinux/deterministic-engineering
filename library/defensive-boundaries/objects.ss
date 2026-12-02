@@ -106,5 +106,6 @@
           verification-tool: "rustc --test"))))
 
 (def (anti-patterns-by-pathology pathology)
+  (validate DefensivePathologyType pathology)
   (filter (lambda (entry) (eq? (.get entry pathology) pathology))
           DefensiveAntiPatternCatalog))

@@ -92,4 +92,14 @@
                          (member "server" acro-stems)
                          (member "handler" acro-stems)
                          #t)
-                    #t))))
+                    #t)
+
+      ;; BUG-R59: Negative / non-integer hybrid coverage counts & malformed list/string inputs MUST fail closed
+      (check-exception (compute-hybrid-impact-coverage -1 0 0) true)
+      (check-exception (compute-hybrid-impact-coverage 5 -2 5) true)
+      (check-exception (compute-hybrid-impact-coverage 5 2 1.5) true)
+      (check-exception (compute-hybrid-impact-coverage +nan.0 0 0) true)
+      (check-exception (select-niche-diverse-rows "not-a-list" 2) true)
+      (check-exception (select-mmr-diverse-items "not-a-list" 2 0.5 cadr (lambda (_a _b) 0.0)) true)
+      (check-exception (compute-diversity-coverage-report #f) true)
+      (check-exception (decompose-zero-hit-stems #f) true))))

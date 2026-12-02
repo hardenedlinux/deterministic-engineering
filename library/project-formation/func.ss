@@ -209,6 +209,9 @@
    ((null? value) '())
    (else (error "unsupported application fact cell" value))))
 
+(def (valid-fact-row-list? rows)
+  (and (list? rows) (andmap list? rows)))
+
 ;; This public probe reports design assertions only. Qualified same-C handoff
 ;; requires the acquisition and evidence owners; raw rows cannot issue it.
 (def (reason-project-formation replacements)
@@ -218,7 +221,11 @@
   (unless (and
            (list? replacements)
            (= (length expected) (length replacements))
-           (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+           (andmap (lambda (entry)
+                     (and (pair? entry)
+                          (symbol? (car entry))
+                          (valid-fact-row-list? (cdr entry))))
+                   replacements)
            (= (length replacements) (length (delete-duplicates/hash (map car replacements))))
            (andmap (lambda (name) (assq name replacements)) expected))
     (error "formation requires the actual complete Program source set, including empty sources"))
@@ -396,6 +403,8 @@
 
 ;; Pure conversion from organization declaration and profile to FormationProgram facts.
 (def (formation-inputs organization profile)
+  (unless (and (object? organization) (object? profile))
+    (error "formation-inputs requires POO organization and profile objects"))
   (def project (.get profile project))
   (def intent-value (.get profile intent))
   (def candidates (.get profile candidates))
@@ -445,9 +454,18 @@
     (cons 'role_layout (.get profile layout))
     (cons 'role_dependency (.get profile dependencies))))
 
+(def (ascii-int-string? str)
+  (and (string? str)
+       (> (string-length str) 0)
+       (let ((len (string-length str)))
+         (let loop ((i 0))
+           (or (= i len)
+               (let ((c (string-ref str i)))
+                 (and (char>=? c #\0) (char<=? c #\9) (loop (+ i 1)))))))))
+
 (def (layer-rank<? r1 r2)
-  (def n1 (and (string? r1) (string->number r1)))
-  (def n2 (and (string? r2) (string->number r2)))
+  (def n1 (and (ascii-int-string? r1) (string->number r1)))
+  (def n2 (and (ascii-int-string? r2) (string->number r2)))
   (if (and (exact-integer? n1) (exact-integer? n2))
     (< n1 n2)
     (string<? r1 r2)))
@@ -592,9 +610,13 @@
   (def placement-program OrganizationPlacementProgram)
   (def expected (.ref placement-program 'source-handles))
   (unless (and (list? replacements)
-               (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+               (andmap (lambda (entry)
+                         (and (pair? entry)
+                              (symbol? (car entry))
+                              (valid-fact-row-list? (cdr entry))))
+                       replacements)
                (= (length replacements) (length (delete-duplicates/hash (map car replacements)))))
-    (error "organization placement replacements must be a duplicate-free symbol alist"))
+    (error "organization placement replacements must be a duplicate-free symbol alist of row lists"))
   (for-each
    (lambda (entry)
      (unless (memq (car entry) expected)
@@ -627,13 +649,16 @@
     (filter
      (lambda (binding) (not (memq (cdr binding) expected)))
      (rule-module-bindings OrganizationPlacementDeclaration)))
-  (.o
+  (.o bind-these: #f
     program: placement-program
     output-bindings: (lambda () (map (lambda (entry) (cons (car entry) (cdr entry))) placement-output-bindings))
     rows-of: (lambda (name) (copy-fact (native-rows name)))))
 
 ;; Pure SysML v2 projection for physical placements declared in profile.
 (def (render-placement-section catalog placement-rows)
+  (unless (and (list? placement-rows)
+               (andmap (lambda (row) (and (list? row) (>= (length row) 2))) placement-rows))
+    (error "render-placement-section expects a list of placement rows with at least 2 elements" placement-rows))
   (call-with-output-string
    (lambda (output)
      (display "    part 'placements' {\n" output)

@@ -5,8 +5,10 @@
 ;;; Deterministic Boundary Replacements, and Mechanical vs. Semantic Check Split (10.153).
 ;;; Pure declarations; zero I/O or process execution.
 (import :clan/poo/object
-        (only-in :clan/poo/type define-type Any Object Type Symbol List Or Exactly Record)
-        (only-in :deterministic-engineering/types LibraryNonemptyString))
+        (only-in :clan/poo/type define-type Any Object Type Type. Symbol List Or Exactly Record element?)
+        (only-in :deterministic-engineering/types
+                 LibraryNonemptyString
+                 LibrarySafeRelativePath))
 (export DefensivePathologyType
         PremiseMutabilityType
         CheckEnforcementKindType
@@ -32,7 +34,7 @@
       (Exactly 'semantic-review)))
 
 (define-type
-  (AntiPatternEntryType @
+  (AntiPatternEntryShape @
    (Record identity: [Symbol]
            pathology: [DefensivePathologyType]
            mutability: [PremiseMutabilityType]
@@ -40,17 +42,31 @@
            deterministic-replacement: [LibraryNonemptyString]
            enforcement-kinds: [(List CheckEnforcementKindType)]
            quint-model-ref: [Symbol optional: #t]
-           contrast-subject-ref: [LibraryNonemptyString optional: #t]))
+           contrast-subject-ref: [LibrarySafeRelativePath optional: #t]))
   sealed: #t)
 
+(define-type (AntiPatternEntryType @ AntiPatternEntryShape)
+  identity: 'defensive-boundaries/anti-pattern-entry
+  .element?:
+  (lambda (entry)
+    (and (element? AntiPatternEntryShape entry)
+         (pair? (.get entry enforcement-kinds)))))
+
 (define-type
-  (ContrastSubjectType @
+  (ContrastSubjectShape @
    (Record identity: [Symbol]
            language: [(Or (Exactly 'ts) (Exactly 'c) (Exactly 'cpp) (Exactly 'rust))]
-           relative-dir: [LibraryNonemptyString]
+           relative-dir: [LibrarySafeRelativePath]
            pathologies-covered: [(List DefensivePathologyType)]
            verification-tool: [LibraryNonemptyString]))
   sealed: #t)
+
+(define-type (ContrastSubjectType @ ContrastSubjectShape)
+  identity: 'defensive-boundaries/contrast-subject
+  .element?:
+  (lambda (sub)
+    (and (element? ContrastSubjectShape sub)
+         (pair? (.get sub pathologies-covered)))))
 
 (define-type DefensiveBoundariesScopeType
   (.cc

@@ -49,4 +49,42 @@
               relative-dir: "languages-engineering/cobol"
               pathologies-covered: '(P1-masking)
               verification-tool: "none"))
-        TypeError?))))
+        TypeError?)
+      ;; BUG-R59: Safe relative path, non-empty enforcement/pathology lists & strict pathology lookup
+      (check-exception
+        (validate AntiPatternEntryType
+          (.o identity: 'bad.path
+              pathology: 'P1-masking
+              mutability: 'M1-immutable
+              anti-pattern: "bad"
+              deterministic-replacement: "good"
+              enforcement-kinds: '(mechanical-type)
+              contrast-subject-ref: "../outside"))
+        TypeError?)
+      (check-exception
+        (validate AntiPatternEntryType
+          (.o identity: 'empty.enf
+              pathology: 'P1-masking
+              mutability: 'M1-immutable
+              anti-pattern: "bad"
+              deterministic-replacement: "good"
+              enforcement-kinds: '()))
+        TypeError?)
+      (check-exception
+        (validate ContrastSubjectType
+          (.o identity: 'bad.dir
+              language: 'rust
+              relative-dir: "/etc/passwd"
+              pathologies-covered: '(P1-masking)
+              verification-tool: "rustc"))
+        TypeError?)
+      (check-exception
+        (validate ContrastSubjectType
+          (.o identity: 'empty.pathologies
+              language: 'rust
+              relative-dir: "languages-engineering/rust/demo"
+              pathologies-covered: '()
+              verification-tool: "rustc"))
+        TypeError?)
+      (check-exception (anti-patterns-by-pathology 'P1-typo) TypeError?)
+      (check-exception (anti-patterns-by-pathology "P1-masking") TypeError?))))

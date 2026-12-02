@@ -106,6 +106,8 @@
 (def (converge-defense-graph graph (extra-registry #f))
   ;; Merge extra-registry underneath DefenseProfileRegistry so built-in Band-5
   ;; monotonic defense floors can never be dropped or shadowed by caller registries.
+  (when (and extra-registry (not (object? extra-registry)))
+    (error "converge-defense-graph: extra-registry must be a POO object or #f" extra-registry))
   (def merged-registry
     (if extra-registry
       (.+ extra-registry DefenseProfileRegistry)

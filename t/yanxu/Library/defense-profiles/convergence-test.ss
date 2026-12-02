@@ -265,4 +265,6 @@
       (check-equal? (.ref (.ref eff 'leaf/mutable-effect) 'require-use-time-witness?) #t)
       (check-equal? (.ref (.ref eff 'leaf/negative-revalidation) 'allow-global-purge?) #f)
       (check-equal? (.ref (.ref eff 'leaf/negative-revalidation) 'require-dependency-manifest?) #t)
-      (check-equal? (.ref (.ref eff 'leaf/immutable-epistemic) 'allow-sufficiency-stop?) #t))))
+      (check-equal? (.ref (.ref eff 'leaf/immutable-epistemic) 'allow-sufficiency-stop?) #t)
+      ;; BUG-R59: Non-object extra-registry MUST fail closed
+      (check-exception (converge-defense-graph graph '(not-an-object)) error?))))

@@ -216,4 +216,11 @@
          model
          "dependency 'selection-definitions' from 'libraryProject'::'selection' to 'libraryProject'::'definitions';")
         #t)
-       #t))))
+       #t))
+    (yuanxu-test-case "BUG-R59: malformed non-list fact rows and placement rows fail closed"
+      (def valid-inputs (formation-inputs ProjectOrganization LibraryFormationProfile))
+      (def bad-inputs
+        (map (lambda (e) (if (eq? (car e) 'intent) (cons 'intent '("not-a-row")) e)) valid-inputs))
+      (check-exception (reason-project-formation bad-inputs) error?)
+      (check-exception (formation-inputs '(not-an-obj) LibraryFormationProfile) error?)
+      (check-exception (render-placement-section "RepositoryOrganization" '(("only-one"))) error?))))

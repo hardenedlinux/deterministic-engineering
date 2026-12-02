@@ -93,4 +93,11 @@
               (.o factors: '(tokio rayon)) 'bad "cut/bad" '())
             TypeError?))
         '(((tokio rayon)) ((tokio rayon async-cpu-handoff extra))
-          ((tokio "rayon" async-cpu-handoff)) ((tokio . rayon)))))))
+          ((tokio "rayon" async-cpu-handoff)) ((tokio . rayon)))))
+
+    (yuanxu-test-case "BUG-R59: resource-review-sources rejects cross-usage scope bindings"
+      (check-exception
+        ((.get evidence sources)
+          generic (.o factors: '()) 'u-alpha "cut/alpha"
+          '((u-beta source "digest-wrong-usage")))
+        error?))))

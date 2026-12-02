@@ -138,6 +138,20 @@
 ;; Pure projection of selected declarations. Source installation below is the
 ;; explicit native Session effect; the projection grants no method attestation.
 (def (resource-review-sources entry profile usage snapshot scopes)
+  (unless (and (object? entry) (object? profile))
+    (error "resource-review-sources expects POO entry and profile objects"))
+  (unless (and (symbol? usage) (string? snapshot) (> (string-length snapshot) 0))
+    (error "resource-review-sources expects symbol usage and non-empty string snapshot" usage snapshot))
+  (unless (and (list? scopes)
+               (andmap (lambda (row)
+                         (and (list? row)
+                              (= (length row) 3)
+                              (eq? (car row) usage)
+                              (symbol? (cadr row))
+                              (string? (caddr row))
+                              (> (string-length (caddr row)) 0)))
+                       scopes))
+    (error "resource-review-sources expects scope bindings matching usage" usage scopes))
   (list
    (cons 'application (list (list usage snapshot (.get entry identity))))
    (cons 'catalog_rule (map (lambda (row) (cons (.get entry identity) row)) (.get entry rules)))

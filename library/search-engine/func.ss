@@ -16,6 +16,10 @@
 ;;; niche order) and draws round-robin across niches up to `limit`, preventing a
 ;;; single high-frequency niche from starving minority niches in bounded windows.
 (def (select-niche-diverse-rows rows limit (niche-key-fn car))
+  (unless (list? rows)
+    (error "select-niche-diverse-rows expects a proper list of rows" rows))
+  (unless (procedure? niche-key-fn)
+    (error "select-niche-diverse-rows expects a procedure niche-key-fn" niche-key-fn))
   (when (and limit (not (exact-integer? limit)))
     (error "select-niche-diverse-rows expects #f or an exact integer limit" limit))
   (cond
@@ -60,10 +64,14 @@
 ;;;   - `relevance-fn`: `(item -> real)`
 ;;;   - `similarity-fn`: `(item item -> real)`
 (def (select-mmr-diverse-items items limit lambda-weight relevance-fn similarity-fn)
+  (unless (list? items)
+    (error "select-mmr-diverse-items expects a proper list of items" items))
   (unless (exact-integer? limit)
     (error "select-mmr-diverse-items expects an exact integer limit" limit))
   (unless (and (real? lambda-weight) (finite? lambda-weight))
     (error "select-mmr-diverse-items expects a finite real lambda-weight" lambda-weight))
+  (unless (and (procedure? relevance-fn) (procedure? similarity-fn))
+    (error "select-mmr-diverse-items expects procedure relevance-fn and similarity-fn"))
   (let ((lam (max 0.0 (min 1.0 (exact->inexact lambda-weight)))))
     (let loop ((remaining items) (selected '()) (n limit))
       (if (or (<= n 0) (null? remaining))
@@ -117,6 +125,10 @@
 ;;;   - `max-niche-share`: ratio `max-niche-count / total-items` (1.0 = total collapse)
 ;;;   - `mode-collapsed?`: #t when `total-items >= 2` and `unique-niches == 1`
 (def (compute-diversity-coverage-report rows (niche-key-fn car))
+  (unless (list? rows)
+    (error "compute-diversity-coverage-report expects a proper list of rows" rows))
+  (unless (procedure? niche-key-fn)
+    (error "compute-diversity-coverage-report expects a procedure niche-key-fn" niche-key-fn))
   (let ((total (length rows)))
     (if (= total 0)
       (.o total-items: 0
@@ -148,9 +160,15 @@
 ;;; to guarantee 100% file coverage across scoped candidates (eliminating silent
 ;;; type/constructor blind spots when `native-ast-files < scoped-files`).
 (def (compute-hybrid-impact-coverage scoped-files native-ast-files lexical-ref-files)
-  (let* ((scoped (max 0 scoped-files))
-         (native (min scoped (max 0 native-ast-files)))
-         (lex (min scoped (max 0 lexical-ref-files)))
+  (unless (and (exact-integer? scoped-files) (>= scoped-files 0))
+    (error "compute-hybrid-impact-coverage expects non-negative exact integer scoped-files" scoped-files))
+  (unless (and (exact-integer? native-ast-files) (>= native-ast-files 0))
+    (error "compute-hybrid-impact-coverage expects non-negative exact integer native-ast-files" native-ast-files))
+  (unless (and (exact-integer? lexical-ref-files) (>= lexical-ref-files 0))
+    (error "compute-hybrid-impact-coverage expects non-negative exact integer lexical-ref-files" lexical-ref-files))
+  (let* ((scoped scoped-files)
+         (native (min scoped native-ast-files))
+         (lex (min scoped lexical-ref-files))
          (ast-pct (if (= scoped 0) 100 (quotient (* native 100) scoped)))
          (hybrid-pct (if (= scoped 0) 100 (quotient (* (max native lex) 100) scoped))))
     (.o scoped-files: scoped
@@ -165,6 +183,8 @@
 ;;; splits compound snake_case / kebab-case / CamelCase / alternation patterns
 ;;; into unique lowercase identifier stems of length >= 4 for live RAM probing.
 (def (decompose-zero-hit-stems raw-pattern)
+  (unless (string? raw-pattern)
+    (error "decompose-zero-hit-stems expects a string pattern" raw-pattern))
   (let ((len (string-length raw-pattern))
         (seen (make-hash-table))
         (stems '()))
