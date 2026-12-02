@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-import {existsSync, readdirSync, readFileSync} from 'node:fs';
+import {existsSync, lstatSync, readdirSync, readFileSync, realpathSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {dirname, isAbsolute, resolve} from 'node:path';
+import {dirname, isAbsolute, relative, resolve} from 'node:path';
 
 export interface ResolvedQuintFile {
   fullPath: string;
@@ -74,10 +74,26 @@ export function resolveQuintSpec(spec: string, fromDir: string = process.cwd()):
           const parsed = JSON.parse(readFileSync(pkgJson, 'utf8')) as {name?: string};
           if (parsed.name && spec.startsWith(`${parsed.name}/`)) {
             const sub = spec.slice(parsed.name.length + 1);
+            if (!sub || sub.includes('\0') || sub.includes('\\') || isAbsolute(sub)) {
+              throw new Error(`Invalid Quint bare specifier subpath: ${JSON.stringify(spec)}`);
+            }
+            const realPkgRoot = realpathSync(pkgRoot);
             for (const c of sub.endsWith('.qnt') ? [sub] : [sub, `${sub}.qnt`]) {
-              const full = resolve(pkgRoot, c);
+              const full = resolve(realPkgRoot, c);
+              const rel = relative(realPkgRoot, full);
+              if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+                throw new Error(`Bare Quint specifier escapes package root '${parsed.name}': ${JSON.stringify(spec)}`);
+              }
               if (existsSync(full)) {
-                return {fullPath: full, packageName: parsed.name, packageRoot: pkgRoot};
+                if (lstatSync(full).isSymbolicLink()) {
+                  throw new Error(`Bare Quint specifier target must not be a symlink: ${JSON.stringify(spec)}`);
+                }
+                const realFull = realpathSync(full);
+                const realRel = relative(realPkgRoot, realFull);
+                if (realRel === '' || realRel.startsWith('..') || isAbsolute(realRel)) {
+                  throw new Error(`Bare Quint specifier realpath escapes package root '${parsed.name}': ${JSON.stringify(spec)}`);
+                }
+                return {fullPath: realFull, packageName: parsed.name, packageRoot: realPkgRoot};
               }
             }
           }

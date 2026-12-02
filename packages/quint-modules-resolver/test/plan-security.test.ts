@@ -9,6 +9,7 @@ import {expandExtendedQntFile} from '../src/compose.ts';
 import {probeGuardNecessity} from '../src/guard-probe.ts';
 import {auditMbtCoverage} from '../src/mbt.ts';
 import {executePlan, parseQntHeaderDirectives} from '../src/plan.ts';
+import {resolveQuintSpec} from '../src/spec.ts';
 
 const WORK_DIR = mkdtempSync(join(tmpdir(), 'qmr-plan-security-'));
 
@@ -243,5 +244,27 @@ describe('Quint plan.ts Red-Team security hardening (BUG-R11)', () => {
     expect(() =>
       auditMbtCoverage(smQnt, {seed: '7; rm -rf /'}),
     ).toThrow(/Invalid MBT seed/);
+  });
+
+  test('BUG-R18: spec.ts rejects bare-specifier subpath traversal & symlink escape outside package root', () => {
+    const fakeRoot = join(WORK_DIR, 'fake-resolve-root');
+    const pkgDir = join(fakeRoot, 'packages', 'demo-models');
+    mkdirSync(pkgDir, {recursive: true});
+    writeFileSync(join(pkgDir, 'package.json'), JSON.stringify({name: '@acme/demo-models', version: '1.0.0'}), 'utf8');
+    writeFileSync(join(pkgDir, 'Legit.qnt'), 'module Legit {}\n', 'utf8');
+    const outsideSecret = join(fakeRoot, 'outside-secret.qnt');
+    writeFileSync(outsideSecret, 'module Secret {}\n', 'utf8');
+    symlinkSync(outsideSecret, join(pkgDir, 'LinkEscape.qnt'));
+
+    const prevRoot = process.env.QUINT_RESOLVE_ROOT;
+    process.env.QUINT_RESOLVE_ROOT = fakeRoot;
+    try {
+      expect(resolveQuintSpec('@acme/demo-models/Legit').fullPath.endsWith('Legit.qnt')).toBe(true);
+      expect(() => resolveQuintSpec('@acme/demo-models/../../outside-secret')).toThrow(/escapes package root/);
+      expect(() => resolveQuintSpec('@acme/demo-models/LinkEscape')).toThrow(/must not be a symlink/);
+    } finally {
+      if (prevRoot === undefined) delete process.env.QUINT_RESOLVE_ROOT;
+      else process.env.QUINT_RESOLVE_ROOT = prevRoot;
+    }
   });
 });

@@ -72,6 +72,7 @@
   (epistemic-answer-calibration profiles: (bound.extended-counterexample))
   (oracle-integrity-anti-cheating profiles: (bound.extended-counterexample))
   (argument-monotonic-confinement profiles: (bound.extended-counterexample))
+  (dual-functional-exploit-oracle profiles: (bound.extended-counterexample))
   (bounded-negative-revalidation profiles: (bound.compact))
   (unknown-effect-retry profiles: (bound.compact))
   (policy-admission-sufficiency profiles: (bound.compact))
