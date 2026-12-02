@@ -686,7 +686,60 @@ theorem r21_unattested_cva_receipt_blocks_execution (s : R21State)
     subst hCva
     cases ac <;> cases tc <;> cases pc <;> simp [r21Admitted]
 
-/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20 / R22: Unified 11-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R23: Slopsquatting, Rule-File Dependency Injection & Lockfile/SBOM Fence -/
+
+structure R23State where
+  registryExists : Bool
+  provenanceAgeSafe : Bool
+  ruleFileIsolated : Bool
+  lockfileSbomPinned : Bool
+  deriving DecidableEq, Repr
+
+def r23Admitted (s : R23State) : Bool :=
+  s.registryExists && s.provenanceAgeSafe &&
+    s.ruleFileIsolated && s.lockfileSbomPinned
+
+/-- Names Can Hurt (`arXiv:2608.23897`) registry-existence soundness: any hallucinated or
+    unattested phantom package (`registryExists = false`) strictly blocks autonomous install. -/
+theorem r23_phantom_package_blocks_install (s : R23State)
+    (hPhantom : s.registryExists = false) :
+    r23Admitted s = false := by
+  cases s with
+  | mk re pa rf lp =>
+    subst hPhantom
+    simp [r23Admitted]
+
+/-- Slopsquatting provenance-age & anti-lookalike soundness: any newly registered or lookalike
+    package failing the age/provenance floor (`provenanceAgeSafe = false`) strictly blocks install. -/
+theorem r23_slopsquat_age_blocks_install (s : R23State)
+    (hAge : s.provenanceAgeSafe = false) :
+    r23Admitted s = false := by
+  cases s with
+  | mk re pa rf lp =>
+    subst hAge
+    cases re <;> simp [r23Admitted]
+
+/-- Rule-File Package Hallucination Injection (`arXiv:2610.09264`) soundness: any unapproved
+    dependency sourced from repository rule files (`ruleFileIsolated = false`) strictly blocks install. -/
+theorem r23_rule_file_injection_blocks_install (s : R23State)
+    (hRule : s.ruleFileIsolated = false) :
+    r23Admitted s = false := by
+  cases s with
+  | mk re pa rf lp =>
+    subst hRule
+    cases re <;> cases pa <;> simp [r23Admitted]
+
+/-- Cryptographic lockfile & SBOM pinning soundness: any autonomous dependency install lacking
+    pinned artifact + SBOM SHA-256 verification (`lockfileSbomPinned = false`) is strictly refused. -/
+theorem r23_unpinned_lockfile_sbom_blocks_install (s : R23State)
+    (hPin : s.lockfileSbomPinned = false) :
+    r23Admitted s = false := by
+  cases s with
+  | mk re pa rf lp =>
+    subst hPin
+    cases re <;> cases pa <;> cases rf <;> simp [r23Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20 / R22 / R24: Unified 12-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -700,13 +753,14 @@ structure UnifiedFrontierBundle where
   r17 : R17State
   r19 : R19State
   r21 : R21State
+  r23 : R23State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
     r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 &&
     r13Admitted b.r13 && r15Admitted b.r15 && r17Admitted b.r17 &&
-    r19Admitted b.r19 && r21Admitted b.r21
+    r19Admitted b.r19 && r21Admitted b.r21 && r23Admitted b.r23
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -720,7 +774,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r15Admitted b.r15 = true ∧
        r17Admitted b.r17 = true ∧
        r19Admitted b.r19 = true ∧
-       r21Admitted b.r21 = true) := by
+       r21Admitted b.r21 = true ∧
+       r23Admitted b.r23 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

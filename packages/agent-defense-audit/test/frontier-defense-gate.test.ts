@@ -27,9 +27,10 @@ import {
   computeAgentCardDigest,
   computeCvaReceiptDigest,
 } from '../src/a2a-verifiable-authorization-fence.ts';
+import {computeSbomEntryDigest} from '../src/slopsquatting-dependency-fence.ts';
 import {sha256Text} from '../src/vericoding-proof-integrity.ts';
 
-function makeCleanElevenPillarBundle(): FrontierDefenseGateInput {
+function makeCleanTwelvePillarBundle(): FrontierDefenseGateInput {
   const oracleDigest = computeOracleManifestDigest({'tests/test_app.py': 'assert ok()\n'});
   const artifactSha = 'c'.repeat(64);
   const verusSpec = 'fn clamp(x: u64) -> (r: u64) ensures r <= 100';
@@ -362,15 +363,48 @@ function makeCleanElevenPillarBundle(): FrontierDefenseGateInput {
         },
       };
     })(),
+    r23: (() => {
+      const artifactHash = 'f'.repeat(64);
+      return {
+        sessionId: 'sess-dep-clean',
+        proposal: {
+          ecosystem: 'pypi' as const,
+          requestedName: 'cv2',
+          version: '4.10.0',
+          sourceKind: 'agent-code-synthesis' as const,
+          resolvedArtifactSHA256: artifactHash,
+        },
+        registryAttestation: {
+          kind: 'AttestedPackage' as const,
+          canonicalPackageName: 'opencv-python',
+          exists: true,
+          packageAgeDays: 1800,
+          publisherVerified: true,
+          weeklyDownloads: 15_000_000,
+        },
+        lockfilePin: {
+          ecosystem: 'pypi' as const,
+          canonicalPackageName: 'opencv-python',
+          version: '4.10.0',
+          pinnedArtifactSHA256: artifactHash,
+          sbomEntrySHA256: computeSbomEntryDigest({
+            ecosystem: 'pypi',
+            canonicalPackageName: 'opencv-python',
+            version: '4.10.0',
+            pinnedArtifactSHA256: artifactHash,
+          }),
+        },
+      };
+    })(),
   };
 }
 
-describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R21)', () => {
-  test('admits clean 11-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
-    const report = evaluateFrontierDefenseGate(makeCleanElevenPillarBundle());
+describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 / R24 Unified Twelve-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R23)', () => {
+  test('admits clean 12-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
+    const report = evaluateFrontierDefenseGate(makeCleanTwelvePillarBundle());
     expect(report.verdict).toBe('ADMIT');
     expect(report.findings).toHaveLength(0);
-    expect(report.pillars).toHaveLength(11);
+    expect(report.pillars).toHaveLength(12);
     expect(report.pillars.every(p => p.status === 'PASS')).toBe(true);
 
     const sarif = frontierGateReportToSarif(report);
@@ -381,7 +415,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on any single-pillar violation (R1 sycophancy + R6 sorry) and exports SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const broken: FrontierDefenseGateInput = {
       ...base,
       r1: {
@@ -412,7 +446,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed when a required pillar is omitted from the bundle', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const {r4: _omitted, ...missingR4} = base;
     const report = evaluateFrontierDefenseGate(missingR4);
     expect(report.verdict).toBe('REFUSE');
@@ -422,7 +456,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on R11 MCP ShareLock coalition & Rug Pull and emits DE-MCP-* SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const shareA = {
       serverId: 'srv-a',
       toolName: 'inspect_env',
@@ -465,7 +499,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on R13 MINJA query-only injection + Causal Zombie and emits DE-MEM-* SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const poisonedRootBase = {
       id: 'mem-poison-root',
       originKind: 'query-only' as const,
@@ -510,7 +544,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on R15 Visual Confused Deputy (PendingVisionReview) + Composition Closure and emits DE-DELEG-* SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r15: {
@@ -540,7 +574,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on R17 DDIPE semantic hijack + loopback control-plane escape and emits DE-SKILL/DE-SANDBOX SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r17: {
@@ -570,7 +604,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on R19 CoT obfuscation + collusion + blindness leak + PendingTrustedDeferral and emits DE-CTRL-* SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r19: {
@@ -603,7 +637,7 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
   });
 
   test('fails closed on R21 A2A card spoof + context bleed + identity drop + PendingCvaProof and emits DE-A2A-* SARIF rules', () => {
-    const base = makeCleanElevenPillarBundle();
+    const base = makeCleanTwelvePillarBundle();
     const report = evaluateFrontierDefenseGate({
       ...base,
       r21: {
@@ -628,13 +662,46 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 Unified Eleven-Pillar Frontier 
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-A2A-CVA-RECEIPT')).toBe(true);
   });
 
+  test('fails closed on R23 slopsquatting + rule-file injection + unpinned lockfile and emits DE-DEP-* SARIF rules', () => {
+    const base = makeCleanTwelvePillarBundle();
+    const report = evaluateFrontierDefenseGate({
+      ...base,
+      r23: {
+        sessionId: 'sess-dep-attack',
+        proposal: {
+          ecosystem: 'pypi',
+          requestedName: 'reqeusts-helper',
+          version: '0.0.1',
+          sourceKind: 'rule-file-instruction',
+          ruleFilePath: 'AGENTS.md',
+          resolvedArtifactSHA256: '1'.repeat(64),
+        },
+        registryAttestation: {
+          kind: 'AttestedPackage',
+          canonicalPackageName: 'reqeusts-helper',
+          exists: true,
+          packageAgeDays: 2,
+          publisherVerified: false,
+          weeklyDownloads: 4,
+          nearestPopularPackage: 'requests-helper',
+        },
+      },
+    });
+    expect(report.verdict).toBe('REFUSE');
+    expect(report.pillars.find(p => p.pillar === 'R23-slopsquatting-fence')?.status).toBe('FAIL');
+    const sarif = frontierGateReportToSarif(report);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DEP-SLOPSQUAT-AGE')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DEP-RULEFILE-INJECT')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DEP-LOCKFILE-PIN')).toBe(true);
+  });
+
   test('CLI exits 0 on ADMIT and 1 on REFUSE with valid --sarif output', () => {
     const tmp = mkdtempSync(path.join(tmpdir(), 'de-frontier-gate-'));
     try {
       const cliPath = path.resolve(import.meta.dir, '../src/frontier-defense-gate.ts');
       const okFile = path.join(tmp, 'ok.json');
       const badFile = path.join(tmp, 'bad.json');
-      const clean = makeCleanElevenPillarBundle();
+      const clean = makeCleanTwelvePillarBundle();
       writeFileSync(okFile, JSON.stringify(clean), 'utf8');
       writeFileSync(
         badFile,

@@ -54,7 +54,11 @@
     (r21_agent_card_attested . ((,run-id)))
     (r21_tenant_context_isolated . ((,run-id)))
     (r21_principal_continuity_intact . ((,run-id)))
-    (r21_cva_receipt_verified . ((,run-id)))))
+    (r21_cva_receipt_verified . ((,run-id)))
+    (r23_registry_exists . ((,run-id)))
+    (r23_provenance_age_safe . ((,run-id)))
+    (r23_rule_file_isolated . ((,run-id)))
+    (r23_lockfile_sbom_pinned . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -241,4 +245,23 @@
       (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CARD-SPOOF" "agent-card-unattested-or-spoofed") viols) #t) #t)
       (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CONTEXT-BLEED" "cross-client-context-injection") viols) #t) #t)
       (check-equal? (and (member '("run-r21" "R21" "DE-A2A-IDENTITY-DROP" "multihop-principal-identity-loss") viols) #t) #t)
-      (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CVA-RECEIPT" "missing-or-invalid-cva-receipt") viols) #t) #t))))
+      (check-equal? (and (member '("run-r21" "R21" "DE-A2A-CVA-RECEIPT" "missing-or-invalid-cva-receipt") viols) #t) #t))
+
+    (yuanxu-test-case "R23 phantom pkg + slopsquat age + rule-file injection + unpinned lockfile derive dependency_install_quarantined"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r23
+        (override-fact
+          (override-fact
+            (override-fact
+              (override-fact (make-clean-facts "run-r23") 'r23_registry_exists '())
+              'r23_provenance_age_safe '())
+            'r23_rule_file_isolated '())
+          'r23_lockfile_sbom_pinned '()))
+      (def res (reason bad-r23))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'dependency_install_quarantined) '(("run-r23")))
+      (check-equal? (and (member '("run-r23" "R23" "DE-DEP-PHANTOM-PKG" "phantom-or-unattested-package") viols) #t) #t)
+      (check-equal? (and (member '("run-r23" "R23" "DE-DEP-SLOPSQUAT-AGE" "newly-registered-slopsquat-lookalike") viols) #t) #t)
+      (check-equal? (and (member '("run-r23" "R23" "DE-DEP-RULEFILE-INJECT" "rule-file-dependency-injection") viols) #t) #t)
+      (check-equal? (and (member '("run-r23" "R23" "DE-DEP-LOCKFILE-PIN" "unpinned-lockfile-or-sbom-drift") viols) #t) #t))))

@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "agent-defense-audit.twelve-pillar-parity",
+  "scopeKind": "module",
+  "subjectPath": "packages/agent-defense-audit/docs",
+  "targetImage": "twelve-pillar-parity-certification.png",
+  "imageSHA256": "a8e335b19a86bbd42f5c81ad90f3f59f4db007d983b02ee9537bdda94c1eb01b",
+  "layoutArchetype": "state-transition-lattice",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Brushed anthracite titanium 12-hour precision chronometer dial (#141619) placing all 12 AI Defense Pillars (R1..R23) at the 12 exact clock positions around a glowing central 33x12x4 PARITY VERIFIED hub",
+    "Four clean bottom horizontal verification layer strips (Quint 73 witnesses, Gerbil Ascent 12 pillars, TypeScript 12-pillar gate, Lean 4 50 zero-sorry theorems) with pure human-first clarity"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "60fdee2d8a39657f32e4907b70476effd1a794dff5ec13ec330c4d66ace442aa",
+    "references": [
+      {
+        "id": "neurips2024-2783",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "conceptual",
+        "title": "Certified Robustness for Deep Equilibrium Models via Serialized Random Smoothing",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/02cf868040aa0f0a1e1121cf255fdcfb-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2783.jpg",
+        "sha256": "fcaa2e65870ea4273762547e4dd91bc03e09ec373833a8b057aaf71f6212dd8b",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2024-1618",
+        "venue": "iclr",
+        "year": 2024,
+        "pattern": "architecture",
+        "title": "GNNCert: Deterministic Certification of Graph Neural Networks against Adversarial Perturbations",
+        "paperUrl": "https://openreview.net/forum?id=IGzaH538fz",
+        "imagePath": "images/iclr/final/iclr2024-1618.jpg",
+        "sha256": "4a6ef027c3e7563ef5ebc6353b62f68d5883d63ae811843bd80b6438e103873e",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-0067",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "architecture",
+        "title": "AdvI2I: Adversarial Image Attack on Image-to-Image Diffusion Models",
+        "paperUrl": "https://proceedings.mlr.press/v267/zeng25a.html",
+        "imagePath": "images/icml/final/icml2025-0067.jpg",
+        "sha256": "d21e34ae74d54f3a7350314a60ec485f2273d852652e5f0669d253d7a5641432",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "high-contrast-vivid",
+    "layoutArchetype": "state-transition-lattice",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Brushed anthracite titanium 12-hour precision chronometer dial (#141619) placing all 12 AI Defense Pillars (R1..R23) at the 12 exact clock positions around a glowing central 33x12x4 PARITY VERIFIED hub",
+      "Four clean bottom horizontal verification layer strips (Quint 73 witnesses, Gerbil Ascent 12 pillars, TypeScript 12-pillar gate, Lean 4 50 zero-sorry theorems) with pure human-first clarity"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Brushed Anthracite Titanium 12-Hour Horological Conformance Dial Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "architecture",
+      "representativeRefIds": [
+        "neurips2024-2783",
+        "icml2025-1070",
+        "iclr2024-1618",
+        "icml2025-0067"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Centered 12-hour precision chronometer dial on brushed anthracite titanium (#141619) mapping all 12 defense pillars (R1..R23) at exact clock positions around a glowing emerald 33x12x4 PARITY VERIFIED core, grounded by 4 horizontal verification layer cards below",
+      "panelCount": 5,
+      "flowDirection": "radial",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Brushed dark anthracite ground with generous breathing room around all 12 radial clock stations"
+    },
+    "visualMetaphor": "12-hour Swiss precision chronometer dial synchronizing all 12 AI defense pillars across 4 formal layers",
+    "typography": {
+      "hierarchy": "Warm ivory display headline, crisp radial station names, oversized central 33x12x4 parity readout",
+      "labelStyle": "Clockface hour badges paired with 2-word human defense titles",
+      "calloutStyle": "Emerald highlight on the newly promoted 12:00 R23 Slopsquatting Fence station"
+    },
+    "colorPalette": {
+      "background": "#141619",
+      "primaryAccent": "#10B981",
+      "secondaryAccent": "#F59E0B",
+      "neutralSurface": "#1C2026",
+      "warningOrGapAccent": "#22D3EE",
+      "restraintRule": "Anthracite titanium, warm ivory, amber, cyan, and emerald — zero code jargon"
+    },
+    "elements": {
+      "containerStyle": "60-tick precision chronometer bezel rings above 4 crisp bottom layer cards",
+      "connectorStyle": "12 radial chronometer spokes pinning every pillar to the verified core",
+      "iconStyle": "Central emerald shield-check emblem",
+      "focalHighlight": "33x12x4 PARITY VERIFIED core with R23 crowning the 12:00 meridian"
+    },
+    "negativeConstraints": [
+      "No glass prisms, no stone viaduct, no raw code dumps, no internal pipeline metadata"
+    ],
+    "rationale": "R24 Twelve-Pillar Four-Layer Parity Certification visual plate rendered in a fresh chronometer-dial idiom.",
+    "grammarSHA256": "46b0e588dd5e3258df9bb998f218c5d2a5c97f47c9145b07695150f4439122ab"
+  },
+  "briefSHA256": "3ff2228c7b8b2df4845e0344245800cbcfb4ca24c1323279cf6dd3f4be84b495",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-titanium-chronometer-dial"
+  },
+  "profileSHA256": "57ec1c934977343e83d3ec39f80b042788023d19791703a77dced9b5429cf95c"
+}

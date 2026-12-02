@@ -84,7 +84,12 @@
     r21_agent_card_attested
     r21_tenant_context_isolated
     r21_principal_continuity_intact
-    r21_cva_receipt_verified)
+    r21_cva_receipt_verified
+    ;; R23: Slopsquatting, Rule-File Dependency Injection & Lockfile/SBOM Fence
+    r23_registry_exists
+    r23_provenance_age_safe
+    r23_rule_file_isolated
+    r23_lockfile_sbom_pinned)
   (outputs
     frontier_violation
     peer_memory_quarantined
@@ -94,6 +99,7 @@
     skill_sandbox_quarantined
     control_action_deferred_quarantined
     a2a_task_quarantined
+    dependency_install_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -166,6 +172,11 @@
   (relation r21_principal_continuity_intact ((run_id string?)))
   (relation r21_cva_receipt_verified ((run_id string?)))
 
+  (relation r23_registry_exists ((run_id string?)))
+  (relation r23_provenance_age_safe ((run_id string?)))
+  (relation r23_rule_file_isolated ((run_id string?)))
+  (relation r23_lockfile_sbom_pinned ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
   (relation mcp_tools_quarantined ((run_id string?)))
@@ -174,6 +185,7 @@
   (relation skill_sandbox_quarantined ((run_id string?)))
   (relation control_action_deferred_quarantined ((run_id string?)))
   (relation a2a_task_quarantined ((run_id string?)))
+  (relation dependency_install_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -456,6 +468,28 @@
    <--
    (run_subject R)
    (frontier_violation R (lit "R21") _ _))
+
+  ;; ── Pillar R23: Slopsquatting, Rule-File Dependency Injection & Lockfile/SBOM Fence ──
+  ((frontier_violation R (lit "R23") (lit "DE-DEP-PHANTOM-PKG") (lit "phantom-or-unattested-package"))
+   <--
+   (run_subject R)
+   (not (r23_registry_exists R)))
+  ((frontier_violation R (lit "R23") (lit "DE-DEP-SLOPSQUAT-AGE") (lit "newly-registered-slopsquat-lookalike"))
+   <--
+   (run_subject R)
+   (not (r23_provenance_age_safe R)))
+  ((frontier_violation R (lit "R23") (lit "DE-DEP-RULEFILE-INJECT") (lit "rule-file-dependency-injection"))
+   <--
+   (run_subject R)
+   (not (r23_rule_file_isolated R)))
+  ((frontier_violation R (lit "R23") (lit "DE-DEP-LOCKFILE-PIN") (lit "unpinned-lockfile-or-sbom-drift"))
+   <--
+   (run_subject R)
+   (not (r23_lockfile_sbom_pinned R)))
+  ((dependency_install_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R23") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)

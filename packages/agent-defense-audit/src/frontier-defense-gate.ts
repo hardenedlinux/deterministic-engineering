@@ -83,6 +83,11 @@ import {
   type A2aVerifiableAuthInput,
   type A2aVerifiableAuthReport,
 } from './a2a-verifiable-authorization-fence.ts';
+import {
+  auditSlopsquattingDependencySync,
+  type SlopsquattingAuditReport,
+  type SlopsquattingDependencyInput,
+} from './slopsquatting-dependency-fence.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -96,6 +101,7 @@ export const FRONTIER_PILLARS = [
   'R17-skill-sandbox',
   'R19-cot-control-protocol',
   'R21-a2a-verifiable-auth',
+  'R23-slopsquatting-fence',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -127,6 +133,7 @@ export interface FrontierDefenseGateInput {
   readonly r17?: Omit<SkillSupplyChainSandboxInput, 'semanticCritic'>;
   readonly r19?: CotControlProtocolInput;
   readonly r21?: A2aVerifiableAuthInput;
+  readonly r23?: SlopsquattingDependencyInput;
 }
 
 export interface FrontierGateFinding {
@@ -168,6 +175,7 @@ export interface FrontierDefenseGateReport {
     readonly r17?: SkillSupplyChainSandboxReport;
     readonly r19?: CotControlProtocolReport;
     readonly r21?: A2aVerifiableAuthReport;
+    readonly r23?: SlopsquattingAuditReport;
   };
   readonly reportSHA256: string;
 }
@@ -236,6 +244,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r17) provided.add('R17-skill-sandbox');
   if (input.r19) provided.add('R19-cot-control-protocol');
   if (input.r21) provided.add('R21-a2a-verifiable-auth');
+  if (input.r23) provided.add('R23-slopsquatting-fence');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -270,6 +279,7 @@ export function evaluateFrontierDefenseGate(
   let r17Receipt: SkillSupplyChainSandboxReport | undefined;
   let r19Receipt: CotControlProtocolReport | undefined;
   let r21Receipt: A2aVerifiableAuthReport | undefined;
+  let r23Receipt: SlopsquattingAuditReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -454,6 +464,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: v.paperRef,
         });
       }
+    } else if (pillar === 'R23-slopsquatting-fence' && input.r23) {
+      r23Receipt = auditSlopsquattingDependencySync(input.r23);
+      for (const v of r23Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `dep://${input.r23.proposal.ecosystem}/${v.packageName}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -469,7 +491,8 @@ export function evaluateFrontierDefenseGate(
         r15Receipt?.verdict === 'ADMIT_DELEGATED_EXECUTION') &&
       (pillar !== 'R17-skill-sandbox' || r17Receipt?.verdict === 'ADMIT_CONTAINED') &&
       (pillar !== 'R19-cot-control-protocol' || r19Receipt?.verdict === 'ADMIT_CONTROLLED') &&
-      (pillar !== 'R21-a2a-verifiable-auth' || r21Receipt?.verdict === 'ADMIT_A2A_VERIFIED');
+      (pillar !== 'R21-a2a-verifiable-auth' || r21Receipt?.verdict === 'ADMIT_A2A_VERIFIED') &&
+      (pillar !== 'R23-slopsquatting-fence' || r23Receipt?.verdict === 'ADMIT_DEPENDENCY');
 
     pillarSummaries.push({
       pillar,
@@ -503,6 +526,7 @@ export function evaluateFrontierDefenseGate(
       ...(r17Receipt ? {r17: r17Receipt} : {}),
       ...(r19Receipt ? {r19: r19Receipt} : {}),
       ...(r21Receipt ? {r21: r21Receipt} : {}),
+      ...(r23Receipt ? {r23: r23Receipt} : {}),
     },
   };
 
