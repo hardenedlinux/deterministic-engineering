@@ -1,0 +1,161 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.vericoding-proof-integrity",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/vericoding-proof-integrity",
+  "targetImage": "figure.png",
+  "imageSHA256": "af94a2a151950e7a303413e9df2dd6de0db7ac1c18da3337413dfd1fa8275166",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Bounded AlphaVerus Treefinement search tree rooted at SHA-256 Sealed Formal Spec pruning spec-weakening & escape-hatch branches",
+    "Multi-Prover Escape-Hatch Firewall table blocking Lean 4 sorry/axiom, Verus assume/external_body, and Dafny {:verify false}",
+    "Vericoding Benchmark horizontal pass-rate bar chart across 12,504 specs (Dafny 82%, Verus/Rust 44%, Lean 4 27%)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "50392deb023c9b500e0884248c889516f9716a38cd05483f9c54a618b81021b8",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-2813",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "conceptual",
+        "title": "Compact Proofs of Model Performance via Mechanistic Interpretability",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/90e73f3cf1a6c84c723a2e8b7fb2b2c1-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2813.jpg",
+        "sha256": "78a93010e8bd0035b8d3dfa2382b510c9392597758fe38a828eaa12650e10106",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-1623",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "pipeline",
+        "title": "Optimized Feature Generation for Tabular Data via LLMs with Decision Tree Reasoning",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/a7ebe2e8d8cfd2fcec6cd77f9e6fd34d-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-1623.jpg",
+        "sha256": "907fa74823dcd9b01ed6029b31639795737ce0b6010d69016d3ccb4afe138251",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-1905",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "pipeline",
+        "title": "Scalable and Effective Arithmetic Tree Generation for Adder and Multiplier Designs",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/fb23cf87a9e04d7677b73c47acd060ef-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-1905.jpg",
+        "sha256": "50a20f91590dc007a420201e63f787e97ae2fd2d5396685c00f9643e6c9380cb",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2023-0404",
+        "venue": "icml",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Outline, Then Details: Syntactically Guided Coarse-To-Fine Code Generation",
+        "paperUrl": "https://proceedings.mlr.press/v202/zheng23e.html",
+        "imagePath": "images/icml/final/icml2023-0404.jpg",
+        "sha256": "50aa326beed7b99a75064958ecc4825cddf198e74a5cafdd91c7d59de8d27531",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "Bounded AlphaVerus Treefinement search tree rooted at SHA-256 Sealed Formal Spec pruning spec-weakening & escape-hatch branches",
+      "Multi-Prover Escape-Hatch Firewall table blocking Lean 4 sorry/axiom, Verus assume/external_body, and Dafny {:verify false}",
+      "Vericoding Benchmark horizontal pass-rate bar chart across 12,504 specs (Dafny 82%, Verus/Rust 44%, Lean 4 27%)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "ICML/OOPSLA Bounded Treefinement Search, Prover Firewall & Horizontal Benchmark Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "neurips",
+        "iclr"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "neurips2024-2813",
+        "iclr2023-0646",
+        "neurips2024-1905"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Asymmetric 3-panel layout: left tall rooted Treefinement search tree (d=0..3) from SHA-256 spec lock to kernel-verified leaf; right stacked multi-prover escape-hatch firewall table over horizontal Vericoding pass-rate bar chart",
+      "panelCount": 3,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with thin slate panel frames, explicit depth markers (d=0..3), and generous whitespace"
+    },
+    "visualMetaphor": "Rooted proof-refinement tree with crimson pruned cheat branches, structured multi-prover escape-hatch table, and empirical horizontal bar chart",
+    "typography": {
+      "hierarchy": "Bold sans-serif title and (a)/(b)/(c) headers, clean monospace prover keywords (sorry, assume(), {:verify false}), crisp percentage labels",
+      "labelStyle": "High-contrast charcoal ink with monospace invariant footer and color-coded bars",
+      "calloutStyle": "Double-bordered emerald ADMITTED VERIFIED leaf, crimson PRUNE badges, and depth axis d=0..3"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white canvas; cobalt for sealed spec & verifier feedback, amber for initial synthesis & Lean 4 bar, emerald for kernel check / ADMITTED / Dafny bar, crimson strictly for pruned cheat branches and PRUNE badges"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate panel frames, rooted tree nodes, clean 3-column firewall table, and horizontal bar plot",
+      "connectorStyle": "Crisp directed downward tree edges from d=0 to d=3",
+      "iconStyle": "Zero cartoon shields or decorative metaphors; pure formal search tree, prover firewall table, and empirical bar chart",
+      "focalHighlight": "Double-bordered ADMITTED VERIFIED leaf, PRUNED cheat branches at d=1, and 82%/44%/27% pass-rate bars"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or golden shields",
+      "No bottom row of cartoon red-X cards",
+      "No misspelled prover keywords or overlapping tree labels"
+    ],
+    "rationale": "Induced from real CC-BY-4.0 ICML 2025 (icml2025-1070), NeurIPS 2024 (neurips2024-2813, neurips2024-1905), and ICLR 2023 (iclr2023-0646) proof/tree synthesis figures to depict AlphaVerus Treefinement, multi-prover escape-hatch pruning, and Vericoding pass rates.",
+    "grammarSHA256": "1bbcf55d4a561ea369fed00481763f542805e79e5b86a064ae69b38d246e083d"
+  },
+  "briefSHA256": "e3c44ab965173a3e4aa83287824ae71fcde22181bf2190514252b2322cf67439",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "de13923555e3b33feeb943810d1d4184ca301c066258599e83212999080328ce"
+}

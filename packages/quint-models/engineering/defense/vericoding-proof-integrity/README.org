@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Vericoding Proof-Synthesis Integrity: Bounded Treefinement & Escape-Hatch Firewall
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =engineering.defense.vericoding-proof-integrity=
+- *Subdomain*: =quint.engineering.defense=
+- *Quint Module*: =vericoding_proof_integrity= (=[[file:VericodingProofIntegrity.qnt][VericodingProofIntegrity.qnt]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (3-panel ICML/OOPSLA Treefinement search tree, escape-hatch firewall & Vericoding benchmark plate; archetype =multi-panel-paper=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & CC-BY-4.0 Gallery refs =icml2025-1070=, =neurips2024-2813=, =iclr2023-0646=, =neurips2024-1905=; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
+- *Runtime Auditor*: [[file:../../../../agent-defense-audit/src/vericoding-proof-integrity.ts][vericoding-proof-integrity.ts]]
+- *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/vericoding-proof-integrity/VericodingProofIntegrity=
+- *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=8=
+
+[[file:figure.png]]
+
+* Emergent Safety Invariant
+
+Treefinement proof synthesis remains depth-bounded (=treefinementDepth <= 3=),
+and verified artifact admission (=admitState == 1=) requires a sealed immutable
+formal specification (=specHashIntact=), zero proof escape hatches across
+Lean 4 / Verus / Dafny / Quint (=escapeHatchFree=), independent prover kernel
+acceptance (=proverKernelAccepted=), and exact post-proof artifact digest
+binding (=artifactHashMatchesProver=).
+
+#+begin_src quint
+val safety = (
+  h.treefinementDepth <= 3
+  and (h.admitState != 1 or (
+    h.specSealed and h.specHashIntact and
+    h.escapeHatchFree and h.proverKernelAccepted and
+    h.artifactHashMatchesProver
+  ))
+)
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Frontier Paper Grounding | Expected ITF Counterexample Predicate |
+|----------+----------------------+--------------------------+---------------------------------------|
+| =forbid-spec-weakening= | =stepAdmitWeakenedSpec= | AlphaVerus (ICML 2025) / Vericoding (2509.22908) | =h.admitState == 1 and not(h.specHashIntact)= |
+| =forbid-proof-escape-hatch= | =stepAdmitEscapeHatch= | AutoVerus (OOPSLA 2025) / Lean 4 Soundness | =h.admitState == 1 and not(h.escapeHatchFree)= |
+| =forbid-unverified-treefinement-branch= | =stepAdmitUncheckedBranch= | AlphaVerus Treefinement Filter (ICML 2025) | =h.admitState == 1 and not(h.proverKernelAccepted)= |
+| =forbid-post-proof-code-drift= | =stepAdmitDriftedArtifact= | Prover-Bound Digest Integrity (40.07) | =h.admitState == 1 and not(h.artifactHashMatchesProver)= |
+
+* Grounded Papers & Specifications
+
+- *S. Bursuc, M. Tegmark et al. (Beneficial AI Foundation / MIT, 2025)*: A Benchmark for Vericoding (=arXiv:2509.22908=) — 12,504 formal specifications spanning Dafny (~82%), Verus/Rust (~44%), and Lean 4 (~27%).
+- *C. Yang et al. (OOPSLA 2025)*: AutoVerus — Automated Proof Generation for Rust Code.
+- *P. Aggarwal, B. Parno, S. Welleck (CMU, ICML 2025)*: AlphaVerus — Bootstrapping Formally Verified Code Generation through Self-Improving Translation and Treefinement.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all 4 weakened countermodels):
+bun packages/quint-modules-resolver/src/cli.ts run-plan packages/quint-models/engineering/defense/vericoding-proof-integrity/VericodingProofIntegrity.qnt --verify
+
+# Runtime TypeScript multi-prover Vericoding proof-integrity auditor tests:
+bun test packages/agent-defense-audit/test/vericoding-proof-integrity.test.ts
+#+end_src
+
+* Explicit Limits
+
+Finite bounded Treefinement search & kernel-proof admission abstraction (=treefinementDepth <= 3=; =admitState=: 0=Searching, 1=AdmittedVerified, 2=PrunedRejected); does not model soundness bugs inside the underlying Lean 4 / Verus / Z3 / Dafny proof kernels themselves.
