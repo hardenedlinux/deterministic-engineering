@@ -3,4 +3,4 @@
 
 (package: deterministic-engineering
  prelude: :tao3k/yuanxu/prelude
- depend: ("github.com/tao3k/agentic-ai-lab@544b72c47aed67dd4df3cabc9177e2519ab6575b"))
+ depend: ("github.com/tao3k/agentic-ai-lab@e5eb74e18f1de333fbd5e58eb7d9f9fd6be770fb"))
