@@ -151,19 +151,22 @@
 
 ;; Pure AI Self-Modification Guard predicate:
 ;; Delegates canonicalization & matching directly to shared leaf `attestation.ss`
-;; (`governance-core-path-match?`), reading protected surfaces from SysML v2
-;; `governance-core-guard` when supplied (zero hardcoded duplication).
+;; (`governance-core-path-match?`), taking the Band-5 monotonic union of SysML v2
+;; `governance-core-guard` with the built-in governance floor so a tampered guard
+;; can extend protected surfaces but can NEVER remove built-in core paths.
 (def (governance-core-path? raw-path (guard #f))
-  (let ((exact-paths
-          (if (and (object? guard) (.slot? guard 'exact-paths)
-                   (pair? (.get guard exact-paths)))
-            (.get guard exact-paths)
-            +fallback-governance-core-exact-paths+))
-        (path-prefixes
-          (if (and (object? guard) (.slot? guard 'path-prefixes)
-                   (pair? (.get guard path-prefixes)))
-            (.get guard path-prefixes)
-            +fallback-governance-core-path-prefixes+)))
+  (let* ((extra-exact
+           (if (and (object? guard) (.slot? guard 'exact-paths)
+                    (list? (.get guard exact-paths)))
+             (.get guard exact-paths)
+             '()))
+         (extra-prefixes
+           (if (and (object? guard) (.slot? guard 'path-prefixes)
+                    (list? (.get guard path-prefixes)))
+             (.get guard path-prefixes)
+             '()))
+         (exact-paths (append extra-exact +fallback-governance-core-exact-paths+))
+         (path-prefixes (append extra-prefixes +fallback-governance-core-path-prefixes+)))
     (governance-core-path-match? raw-path exact-paths path-prefixes)))
 
 ;; Pure Multi-Subject AI-SE Change-Set Admission Gate (10.154):

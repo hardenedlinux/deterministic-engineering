@@ -16,6 +16,7 @@
            flow-then
            flow-fanout
            flow-output-contract)
+  "attestation.ss"
   "types.ss"
   "objects.ss"
   "func.ss")
@@ -51,37 +52,61 @@
           n
           (error "SysML verification attribute must be a positive exact integer" key raw))))))
 
+(def (require-safe-sysml-path! key raw)
+  (if (or (not (string? raw)) (= (string-length (string-trim raw)) 0))
+    ""
+    (let ((trimmed (string-trim raw)))
+      (when (char=? (string-ref trimmed 0) #\-)
+        (error "SysML verification path attribute must not begin with '-'" key raw))
+      (let ((canon (canonicalize-repo-relative-path trimmed)))
+        (unless canon
+          (error "SysML verification path attribute must be a contained repo-relative path" key raw))
+        canon))))
+
+(def (require-safe-sysml-ident! key raw)
+  (if (or (not (string? raw)) (= (string-length (string-trim raw)) 0))
+    ""
+    (let ((trimmed (string-trim raw)))
+      (unless (safe-identifier-token? trimmed)
+        (error "SysML verification identifier attribute failed safe-identifier-token?" key raw))
+      trimmed)))
+
 (def (target-spec->payload tspec)
   (def fam (.get tspec family))
   (def attrs (.get tspec attrs))
   (cond
    ((eq? fam 'de-quint)
     (list
-      (cons 'quint-file (alist-ref attrs "quintFile" ""))
-      (cons 'quint-main (alist-ref attrs "quintMain" ""))
-      (cons 'itf-subdir (alist-ref attrs "itfSubdir" ""))
+      (cons 'quint-file (require-safe-sysml-path! "quintFile" (alist-ref attrs "quintFile" "")))
+      (cons 'quint-main (require-safe-sysml-ident! "quintMain" (alist-ref attrs "quintMain" "")))
+      (cons 'itf-subdir (require-safe-sysml-path! "itfSubdir" (alist-ref attrs "itfSubdir" "")))
       (cons 'verify? (not (equal? (alist-ref attrs "verifyMode" "apalache") "plan")))
       (cons 'n-traces (parse-nat-attr attrs "nTraces" 10))
       (cons 'max-samples (parse-nat-attr attrs "maxSamples" 30))
       (cons 'max-steps (parse-nat-attr attrs "maxSteps" 12))
-      (cons 'model (alist-ref attrs "modelId" ""))))
+      (cons 'model (require-safe-sysml-ident! "modelId" (alist-ref attrs "modelId" "")))))
    ((eq? fam 'de-lean-poo)
-    (list
-      (cons 'lake-root (alist-ref attrs "lakeRoot" "packages/lean-models"))
-      (cons 'lean-module (alist-ref attrs "module" ""))
-      (cons 'theorems (split-csv-s (alist-ref attrs "theorems" "")))))
-   ((eq? fam 'de-source-contract)
-    (list
-      (cons 'subject-dir (alist-ref attrs "subjectDir" ""))
-      (cons 'offline? (equal? (alist-ref attrs "offlineMode" "false") "true"))
-      (cons 'cbmc-files (split-csv-s (alist-ref attrs "cbmcFiles" "")))
-      (cons 'tool (string->symbol (alist-ref attrs "staticTool" "clippy")))))
-   ((eq? fam 'de-native-oracle)
-    (let ((supps (.get tspec supports-premises)))
+    (let ((thms (split-csv-s (alist-ref attrs "theorems" ""))))
+      (for-each (lambda (t) (require-safe-sysml-ident! "theorems" t)) thms)
       (list
-        (cons 'crate-dir (alist-ref attrs "cratePath" ""))
-        (cons 'itf-subdir (alist-ref attrs "itfSubdir" ""))
-        (cons 'oracle-mode (string->symbol (alist-ref attrs "oracleMode" "cargo-test-itf")))
+        (cons 'lake-root (require-safe-sysml-path! "lakeRoot" (alist-ref attrs "lakeRoot" "packages/lean-models")))
+        (cons 'lean-module (require-safe-sysml-ident! "module" (alist-ref attrs "module" "")))
+        (cons 'theorems thms))))
+   ((eq? fam 'de-source-contract)
+    (let ((cfiles (split-csv-s (alist-ref attrs "cbmcFiles" "")))
+          (tool-str (require-safe-sysml-ident! "staticTool" (alist-ref attrs "staticTool" "clippy"))))
+      (list
+        (cons 'subject-dir (require-safe-sysml-path! "subjectDir" (alist-ref attrs "subjectDir" "")))
+        (cons 'offline? (equal? (alist-ref attrs "offlineMode" "false") "true"))
+        (cons 'cbmc-files (map (lambda (f) (require-safe-sysml-path! "cbmcFiles" f)) cfiles))
+        (cons 'tool (string->symbol tool-str)))))
+   ((eq? fam 'de-native-oracle)
+    (let ((supps (.get tspec supports-premises))
+          (mode-str (require-safe-sysml-ident! "oracleMode" (alist-ref attrs "oracleMode" "cargo-test-itf"))))
+      (list
+        (cons 'crate-dir (require-safe-sysml-path! "cratePath" (alist-ref attrs "cratePath" "")))
+        (cons 'itf-subdir (require-safe-sysml-path! "itfSubdir" (alist-ref attrs "itfSubdir" "")))
+        (cons 'oracle-mode (string->symbol mode-str))
         (cons 'premise (if (pair? supps) (string->symbol (car supps)) 'none)))))
    (else '())))
 
@@ -259,7 +284,17 @@
   (compile-sysml-subject-spec (find-sysml-subject-spec projected subject-key)))
 
 (def (sysml-projected->compiled-subjects projected)
+  (def seen-keys (make-hash-table))
+  (def seen-ids (make-hash-table))
   (map (lambda (spec)
          (def compiled (compile-sysml-subject-spec spec))
-         (cons (.get compiled subject-key) compiled))
+         (def skey (.get compiled subject-key))
+         (def sid (.get compiled identity))
+         (when (hash-get seen-keys skey)
+           (error "duplicate subject-key in SysML projected specs" skey))
+         (when (hash-get seen-ids sid)
+           (error "duplicate subject identity in SysML projected specs" sid))
+         (hash-put! seen-keys skey #t)
+         (hash-put! seen-ids sid #t)
+         (cons skey compiled))
        (.get projected subject-specs)))

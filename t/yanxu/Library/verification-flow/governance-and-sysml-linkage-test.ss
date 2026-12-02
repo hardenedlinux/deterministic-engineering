@@ -26,6 +26,7 @@
         :deterministic-engineering/library/verification-flow/func
         :deterministic-engineering/library/verification-flow/syntax
         :deterministic-engineering/library/verification-flow/rules
+        :deterministic-engineering/library/verification-flow/sysml-compiler
         :deterministic-engineering/library/verification-flow/methods)
 (export verification-flow-governance-and-sysml-linkage-test)
 
@@ -341,4 +342,54 @@
           '("src/app.rs")
           extra-role-bindings: '((eng.ok ai-agent human-approver))))
       (check-equal? (.get cs-res admitted?) #f)
-      (check-equal? (.get cs-res requires-human-stepup?) #t))))
+      (check-equal? (.get cs-res requires-human-stepup?) #t)
+
+      ;; 5. BUG-R55: Band-5 monotonic GovernanceCoreGuard floor cannot be weakened by tampered guard
+      (def tampered-guard
+        (.o exact-paths: '("docs/custom-protected.org")
+            path-prefixes: '("custom-core/")))
+      (check-equal? (governance-core-path? "docs/custom-protected.org" tampered-guard) #t)
+      (check-equal? (governance-core-path? "Justfile" tampered-guard) #t)
+      (check-equal? (governance-core-path? "library/verification-flow/ascent-rules.ss" tampered-guard) #t)
+
+      ;; 6. BUG-R55: SysML projection refuses unrecognized mutability typos, duplicate subjects & SoD-colliding authorizedRoleBindings
+      (def bad-mut-elems
+        (append
+          (list (list->hash-table '(("@id" . "p1") ("@type" . "PartUsage") ("declaredName" . "sub1")))
+                (list->hash-table `(("@id" . "c1") ("@type" . "PartUsage") ("declaredName" . "q1") ("owner" . ,(list->hash-table '(("@id" . "p1")))))))
+          (mk-attr "m1" "p1" "identity" "eng.sub1")
+          (mk-attr "m2" "p1" "factors" "ai-authored-change")
+          (mk-attr "m3" "c1" "modelId" "demo")
+          (mk-attr "m4" "c1" "mutability" "M1-typo-tier")))
+      (check-exception (sysml-api-json->governance-facts bad-mut-elems) true)
+
+      (def dup-subj-elems
+        (append
+          (list (list->hash-table '(("@id" . "p1") ("@type" . "PartUsage") ("declaredName" . "sub1")))
+                (list->hash-table '(("@id" . "p2") ("@type" . "PartUsage") ("declaredName" . "sub2"))))
+          (mk-attr "d1" "p1" "identity" "eng.dup")
+          (mk-attr "d2" "p1" "factors" "ai-authored-change")
+          (mk-attr "d3" "p2" "identity" "eng.dup")
+          (mk-attr "d4" "p2" "factors" "ai-authored-change")))
+      (check-exception (sysml-api-json->governance-facts dup-subj-elems) true)
+
+      (def bad-sod-guard-elems
+        (append
+          (list (list->hash-table '(("@id" . "tg") ("@type" . "PartDefinition") ("declaredName" . "GovernanceCoreGuard")))
+                (list->hash-table `(("@id" . "g1") ("@type" . "PartUsage") ("declaredName" . "guard1")
+                                    ("type" . ,(list (list->hash-table '(("@id" . "tg"))))))))
+          (mk-attr "sg1" "g1" "authorizedRoleBindings" "ai-agent:human-approver")))
+      (check-exception (sysml-api-json->governance-facts bad-sod-guard-elems) true)
+
+      ;; 7. BUG-R55: SysML compiler target-spec->payload refuses CLI flag injection & path traversal
+      (for-each
+        (lambda (bad-tspec)
+          (check-exception (target-spec->payload bad-tspec) true))
+        (list
+          (.o family: 'de-quint attrs: '(("quintFile" . "../etc/passwd") ("quintMain" . "m") ("modelId" . "m")))
+          (.o family: 'de-quint attrs: '(("quintFile" . "--flag.qnt") ("quintMain" . "m") ("modelId" . "m")))
+          (.o family: 'de-quint attrs: '(("quintFile" . "a.qnt") ("quintMain" . "--evil") ("modelId" . "m")))
+          (.o family: 'de-lean-poo attrs: '(("lakeRoot" . "/tmp/evil") ("module" . "Core.X") ("theorems" . "t1")))
+          (.o family: 'de-lean-poo attrs: '(("lakeRoot" . "packages/lean-models") ("module" . "Core.X") ("theorems" . "--bad")))
+          (.o family: 'de-source-contract attrs: '(("subjectDir" . "src") ("cbmcFiles" . "../evil.c")))
+          (.o family: 'de-native-oracle supports-premises: '() attrs: '(("cratePath" . "C:/evil"))))))))

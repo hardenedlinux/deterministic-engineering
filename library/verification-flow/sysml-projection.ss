@@ -8,6 +8,7 @@
   :clan/poo/object
   :std/list/list
   (only-in :std/string/misc string-trim)
+  (only-in "attestation.ss" forbidden-sod-role-collision?)
   "objects.ss")
 (export
   default-method-allows-claim-rows
@@ -149,6 +150,9 @@
                 (let ((parts (map string-trim (string-split item #\:))))
                   (when (and (= (length parts) 2)
                              (andmap (lambda (s) (> (string-length s) 0)) parts))
+                    (when (forbidden-sod-role-collision? parts)
+                      (error "SysML projection refusal: GovernanceCoreGuard cannot authorize forbidden Role-SoD collision"
+                             parts))
                     (set! auth-role-binding-rows (cons parts auth-role-binding-rows)))))
               (split-csv (part-attr pid "authorizedRoleBindings"))))))))
     elements)
@@ -236,6 +240,18 @@
                parts)))
       (split-csv raw)))
 
+  (def +valid-sysml-mutability-tiers+
+    '("M1-immutable" "M1-immutable-proof" "M2-negative-domain" "M3-mutable-root"))
+  (def (resolve-sysml-mutability cname raw-mut default-mut)
+    (if (and (string? raw-mut) (> (string-length (string-trim raw-mut)) 0))
+      (let ((trimmed (string-trim raw-mut)))
+        (unless (member trimmed +valid-sysml-mutability-tiers+)
+          (error "SysML projection refusal: unrecognized mutability tier" cname raw-mut))
+        trimmed)
+      default-mut))
+  (def seen-subject-ids (make-hash-table))
+  (def seen-subject-keys (make-hash-table))
+
   (for-each
     (lambda (el)
       (when (and (hash-table? el) (equal? (hash-get el "@type") "PartUsage"))
@@ -254,6 +270,12 @@
                   (target-specs '())
                   (subj-edges '())
                   (subj-os '()))
+              (when (hash-get seen-subject-ids sid)
+                (error "SysML projection refusal: duplicate subject identity" sid))
+              (when (hash-get seen-subject-keys skey)
+                (error "SysML projection refusal: duplicate subjectKey" skey))
+              (hash-put! seen-subject-ids sid #t)
+              (hash-put! seen-subject-keys skey #t)
               (for-each (lambda (b) (set! bridge-rows (cons b bridge-rows))) subj-bridges)
               (for-each (lambda (f) (set! subj-factors (cons (list sid f) subj-factors)))
                         fac-list)
@@ -294,7 +316,7 @@
                                     claim-kind: 'bounded-interleaving
                                     operation: 'run-quint-plan
                                     stateful-quint?: #t
-                                    mutability: (or mut-override "M1-immutable-proof")
+                                    mutability: (resolve-sysml-mutability cname mut-override "M1-immutable-proof")
                                     produces: prods
                                     consumes: conss
                                     requires-premises: reqp
@@ -318,7 +340,7 @@
                                     claim-kind: 'unbounded-invariant
                                     operation: 'run-lean-lake-check
                                     stateful-quint?: #f
-                                    mutability: (or mut-override "M1-immutable-proof")
+                                    mutability: (resolve-sysml-mutability cname mut-override "M1-immutable-proof")
                                     produces: prods
                                     consumes: conss
                                     requires-premises: reqp
@@ -340,7 +362,7 @@
                                       claim-kind: (string->symbol scl)
                                       operation: 'run-source-contract
                                       stateful-quint?: #f
-                                      mutability: (or mut-override "M1-immutable-proof")
+                                      mutability: (resolve-sysml-mutability cname mut-override "M1-immutable-proof")
                                       produces: prods
                                       consumes: conss
                                       requires-premises: reqp
