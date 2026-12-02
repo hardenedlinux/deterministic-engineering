@@ -65,7 +65,7 @@
   (let ((hit (and (list? alist) (assoc key alist))))
     (if hit (cdr hit) default)))
 
-(def (alist-replace alist key new-val)
+(def (alist-replace (alist : :list) key new-val) => :list
   (map (lambda (entry) (if (equal? (car entry) key) (cons key new-val) entry))
        alist))
 
@@ -73,11 +73,11 @@
 
 ;; Pure multi-subject slicer: restricts a repository-wide SysML v2 governance
 ;; source alist to a single subject's obligations, steps, DAG edges, and premises.
-(def (filter-governance-sources-for-subject gov-sources subject-id)
+(def (filter-governance-sources-for-subject (gov-sources : :list) subject-id) => :list
   (def sid (sym->str subject-id))
   (def steps (filter (lambda (r) (equal? (cadr r) sid)) (alist-ref gov-sources 'flow_step '())))
   (def step-names (map car steps))
-  (def (in-steps? s) (and (member s step-names) #t))
+  (def (in-steps? (s : :string)) => :boolean (if (member s step-names) #t #f))
   (list
     (cons 'subject_obligation
           (filter (lambda (r) (equal? (car r) sid)) (alist-ref gov-sources 'subject_obligation '())))
@@ -105,11 +105,11 @@
           (filter (lambda (r) (equal? (car r) sid)) (alist-ref gov-sources 'declared_os_containment '())))))
 
 ;; Pure multi-subject slicer for Phase 4 AI Security Governance sources (AR01-AR05).
-(def (filter-ai-governance-sources-for-subject ai-sources subject-id)
+(def (filter-ai-governance-sources-for-subject (ai-sources : :list) subject-id) => :list
   (def sid (sym->str subject-id))
   (def steps (filter (lambda (r) (equal? (cadr r) sid)) (alist-ref ai-sources 'flow_step '())))
   (def step-names (map car steps))
-  (def (in-steps? s) (and (member s step-names) #t))
+  (def (in-steps? (s : :string)) => :boolean (if (member s step-names) #t #f))
   (list
     (cons 'subject_factor
           (filter (lambda (r) (equal? (car r) sid)) (alist-ref ai-sources 'subject_factor '())))
@@ -134,7 +134,7 @@
 ;; Pure TTL evaluator for IR08: given `((step . issued-epoch) ...)` alist, `now-epoch`,
 ;; and `ttl-seconds` (or #f when TTL disabled), returns list of expired step-name strings
 ;; (also rejects future-dated timestamps where issued-epoch > now-epoch).
-(def (compute-expired-steps issued-alist now-epoch ttl-seconds)
+(def (compute-expired-steps (issued-alist : :list) now-epoch ttl-seconds)
   (cond
    ((not ttl-seconds) '())
    ((not (and (exact-integer? ttl-seconds) (>= ttl-seconds 0)))
@@ -164,7 +164,7 @@
 ;; Respects explicit `dag-edges` AND implicit Cargo/target-dir exclusivity between
 ;; `de-source-contract` and `de-native-oracle` steps within the same subject.
 ;; Returns a list of waves, where each wave is a list of step-name strings safe to run concurrently.
-(def (partition-parallel-frontier-waves steps dag-edges (pending-names #f))
+(def (partition-parallel-frontier-waves (steps : :list) (dag-edges : :list) (pending-names #f))
   (def all-names (map (lambda (st) (symbol->string (.get st identity))) steps))
   (unless (= (length all-names) (length (delete-duplicates/hash all-names)))
     (error "partition-parallel-frontier-waves: duplicate step identities" all-names))
@@ -179,7 +179,7 @@
     (if norm-pending
       (filter (lambda (n) (and (member n norm-pending) #t)) all-names)
       all-names))
-  (def (in-active? n) (and (member n active-names) #t))
+  (def (in-active? (n : :string)) => :boolean (if (member n active-names) #t #f))
   (def family-by-name
     (map (lambda (st)
            (cons (symbol->string (.get st identity))
@@ -218,13 +218,15 @@
 ;; Pure static change-impact analyzer directly from SysML v2 `projected` specs + `changed-paths`.
 ;; Computes both direct dirty steps (whose `input-files` intersect `changed-paths`) AND
 ;; transitive downstream steps along `dag-edges` (matching IR03 closure) with ZERO I/O.
-(def (changed-files->affected-frontier projected changed-paths)
+(def (changed-files->affected-frontier projected (changed-paths : :list)) => :list
   (def norm-changed (filter-map canonicalize-repo-relative-path changed-paths))
-  (def (touches-any? files)
-    (ormap (lambda (f)
-             (let ((nf (canonicalize-repo-relative-path f)))
-               (and nf (member nf norm-changed) #t)))
-           files))
+  (def (touches-any? (files : :list)) => :boolean
+    (if (ormap (lambda (f)
+                 (let ((nf (canonicalize-repo-relative-path f)))
+                   (and nf (member nf norm-changed) #t)))
+               files)
+        #t
+        #f))
   (map
     (lambda (spec)
       (def skey (string->symbol (.get spec subject-key)))
@@ -266,7 +268,7 @@
 
 ;; ── Generic stratified ASCENT program runner ──
 
-(def (run-ascent-program prog decl label replacements)
+(def (run-ascent-program prog decl (label : :string) replacements)
   (def expected (.ref prog 'source-handles))
   (unless (and (list? replacements)
                (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
@@ -331,13 +333,15 @@
    (else
     (error "expected AdapterResult or VerificationRawReceiptType" res))))
 
-(def (admit-task-symbol? sym)
-  (and (symbol? sym)
-       (let* ((s (symbol->string sym))
-              (n (string-length s)))
-         (and (>= n 6) (equal? (substring s (- n 6) n) "-admit")))))
+(def (admit-task-symbol? sym) => :boolean
+  (if (and (symbol? sym)
+           (let* ((s (symbol->string sym))
+                  (n (string-length s)))
+             (and (>= n 6) (equal? (substring s (- n 6) n) "-admit"))))
+      #t
+      #f))
 
-(def (receipt-tree->evidence-records root-receipt)
+(def (receipt-tree->evidence-records root-receipt) => :list
   (unless (receipt? root-receipt)
     (error "receipt-tree->evidence-records expects a Fun-Flow receipt" root-receipt))
   (def acc '())
@@ -349,7 +353,7 @@
     (for-each walk (receipt-children node)))
   (reverse acc))
 
-(def (make-step-admitter obl-id method-id ck-id)
+(def (make-step-admitter (obl-id : :symbol) (method-id : :symbol) (ck-id : :symbol))
   (lambda (receipt-or-adapter)
     (def raw (adapter-result->raw-receipt receipt-or-adapter))
     (validate VerificationEvidenceRecordType
@@ -360,7 +364,7 @@
           outcome: (if (= (.get raw exit-code) 0) 'pass 'fail)
           detail: (.get raw summary)))))
 
-(def (make-external-admit-flow step-id op payload in-contract out-contract admit-proc)
+(def (make-external-admit-flow (step-id : :symbol) (op : :symbol) (payload : :list) in-contract out-contract (admit-proc : :procedure))
   (flow-then step-id
     (external-flow step-id op payload (Fun AdapterResult <- in-contract))
     (flow-arr (string->symbol (string-append (symbol->string step-id) "-admit"))

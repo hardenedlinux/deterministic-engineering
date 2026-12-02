@@ -55,24 +55,26 @@
   (LibraryNonemptyString @ Type.)
   .element?:
   (lambda (value) (and (string? value) (> (string-length value) 0))))
-(def (safe-relative-library-path? value)
-  (and (string? value)
-       (> (string-length value) 0)
-       (let ((c0 (string-ref value 0)))
-         (and (not (char=? c0 #\/))
-              (not (char=? c0 #\-))))
-       (not (and (>= (string-length value) 2)
-                 (let ((c0 (string-ref value 0)))
-                   (and (or (and (char>=? c0 #\A) (char<=? c0 #\Z))
-                            (and (char>=? c0 #\a) (char<=? c0 #\z)))
-                        (char=? (string-ref value 1) #\:)))))
-       (not (ormap (lambda (c) (or (char=? c #\\) (char=? c #\nul)))
-                   (string->list value)))
-       (andmap (lambda (seg)
-                 (and (> (string-length seg) 0)
-                      (not (string=? seg "."))
-                      (not (string=? seg ".."))))
-               (string-split value #\/))))
+(def (safe-relative-library-path? value) => :boolean
+  (if (and (string? value)
+           (> (string-length value) 0)
+           (let ((c0 (string-ref value 0)))
+             (and (not (char=? c0 #\/))
+                  (not (char=? c0 #\-))))
+           (not (and (>= (string-length value) 2)
+                     (let ((c0 (string-ref value 0)))
+                       (and (or (and (char>=? c0 #\A) (char<=? c0 #\Z))
+                                (and (char>=? c0 #\a) (char<=? c0 #\z)))
+                            (char=? (string-ref value 1) #\:)))))
+           (not (ormap (lambda (c) (or (char=? c #\\) (char=? c #\nul)))
+                       (string->list value)))
+           (andmap (lambda (seg)
+                     (and (> (string-length seg) 0)
+                          (not (string=? seg "."))
+                          (not (string=? seg ".."))))
+                   (string-split value #\/)))
+      #t
+      #f))
 (define-type
   (LibrarySafeRelativePath @ Type.)
   identity: 'library/safe-relative-path
@@ -101,7 +103,7 @@
   (.cc YuanxuContract. 'identity 'library/catalog-config
     'value-contract
     (.cc ObjectContract. 'responsibilities (.o entry: LibraryRuleCatalogShape))))
-(def (library-catalog-scope-contract identity)
+(def (library-catalog-scope-contract (identity : :symbol))
   (.cc YuanxuContract. 'identity identity
     'value-contract
     (refine
@@ -119,7 +121,7 @@
                 (not (eq? (.get value image-profile scope-identity) (.get value entry identity))))
            (list (.o kind: 'library/image-profile-scope-mismatch path: location)))
           (else '()))))))
-(def (library-image-scope-contract identity)
+(def (library-image-scope-contract (identity : :symbol))
   (.cc YuanxuContract. 'identity identity
     'value-contract
     (refine
@@ -135,7 +137,7 @@
            (list (.o kind: 'library/image-profile-scope-mismatch path: location)))
           (else '()))))))
 
-(def (finite-type identity-values choices)
+(def (finite-type (identity-values : :symbol) (choices : :list))
   (yuanxu-predicate-type identity-values (lambda (value) (and (memq value choices) #t))))
 (def LibraryDefinitionRole
   (finite-type
@@ -387,7 +389,7 @@
 ;; Ordinary descriptor construction, not a role registry or schema interpreter.
 ;; The expected descriptor comes from the source publication; submitted metadata
 ;; cannot select it. ObjectContract owns inherited shape and unknown-field checks.
-(def (library-definition-contract identity-value role-value family-value declaration-value shape-value)
+(def (library-definition-contract (identity-value : :symbol) (role-value : :symbol) (family-value : :symbol) declaration-value shape-value)
   (.o (:: expected [YuanxuContract.])
       identity: identity-value
       role: role-value
@@ -453,17 +455,19 @@
 
 ;; One native Type prototype owns normalization of the shared three-node Scope.
 ;; Families supply their shapes and semantic contracts; no registry or issuer.
-(def (library-closed-scope? shape value)
-  (and
-   (element? shape value)
-   (let (graph (.get value validation))
-     (and
-      (closed? graph)
-      (eq? (.get value entry) (closed-ref graph 'entry))
-      (eq? (.get value declaration) (closed-ref graph 'declaration))
-      (eq? (.get value config) (closed-ref graph 'config))
-      (eq? (.get value entry) (.get value config entry))
-      (eq? (.get value declaration) (.get value config declaration))))))
+(def (library-closed-scope? shape value) => :boolean
+  (if (and
+       (element? shape value)
+       (let (graph (.get value validation))
+         (and
+          (closed? graph)
+          (eq? (.get value entry) (closed-ref graph 'entry))
+          (eq? (.get value declaration) (closed-ref graph 'declaration))
+          (eq? (.get value config) (closed-ref graph 'config))
+          (eq? (.get value entry) (.get value config entry))
+          (eq? (.get value declaration) (.get value config declaration)))))
+      #t
+      #f))
 (define-type
   (LibraryScopeType. @ Type. scope-shape closed-shape entry-type declaration-type)
   .element?:

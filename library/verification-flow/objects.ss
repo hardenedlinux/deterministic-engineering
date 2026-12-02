@@ -31,7 +31,7 @@
         require-mr-admission?: #t
         require-countermodel-floor?: #t)))
 
-(def (make-method-family id capability runtime-owner adapter-op allowed-claims)
+(def (make-method-family (id : :symbol) (capability : :symbol) (runtime-owner : :symbol) (adapter-op : :symbol) (allowed-claims : :list))
   (validate VerificationMethodFamilyType
     (.o identity: id
         descriptor: (make-task-family-descriptor id capability 'adapter runtime-owner adapter-op)

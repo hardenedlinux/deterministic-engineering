@@ -24,47 +24,51 @@
 
 (export scan-file-concurrency-hotspots)
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (str-has? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains hay needle) #t #f)))
+(def (str-has? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains hay needle))
+    #t
+    #f))
 
-(def (str-has-ci? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains (string-downcase hay) (string-downcase needle)) #t #f)))
+(def (str-has-ci? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains (string-downcase hay) (string-downcase needle)))
+    #t
+    #f))
 
-(def (str-has-any? hay needles)
+(def (str-has-any? hay (needles :- :list))
   (let loop ((xs needles))
     (cond
      ((null? xs) #f)
      ((str-has? hay (car xs)) #t)
      (else (loop (cdr xs))))))
 
-(def (str-has-any-ci? hay needles)
+(def (str-has-any-ci? hay (needles :- :list))
   (let loop ((xs needles))
     (cond
      ((null? xs) #f)
      ((str-has-ci? hay (car xs)) #t)
      (else (loop (cdr xs))))))
 
-(def (take-chars str n)
+(def (take-chars (str :- :string) (n :- :fixnum)) => :string
   (if (<= (string-length str) n) str (substring str 0 n)))
 
-(def (count-char str ch)
+(def (count-char (str :- :string) (ch :- :char))
   (let ((len (string-length str)))
     (let loop ((i 0) (cnt 0))
       (if (>= i len)
         cnt
         (loop (+ i 1) (if (char=? (string-ref str i) ch) (+ cnt 1) cnt))))))
 
-(def (brace-delta code)
+(def (brace-delta (code :- :string))
   (- (count-char code #\{) (count-char code #\})))
 
-(def (leading-spaces raw)
+(def (leading-spaces (raw :- :string))
   (let ((len (string-length raw)))
     (let loop ((i 0) (sp 0))
       (if (>= i len)
@@ -75,7 +79,7 @@
            ((char=? c #\tab) (loop (+ i 1) (+ sp 4)))
            (else sp)))))))
 
-(def (rust-fn-boundary? code)
+(def (rust-fn-boundary? (code :- :string))
   (or (string-prefix? "fn " code)
       (string-prefix? "pub fn " code)
       (string-prefix? "pub(crate) fn " code)
@@ -87,12 +91,12 @@
       (string-prefix? "unsafe fn " code)
       (string-prefix? "pub unsafe fn " code)))
 
-(def (rust-async-opener? code)
+(def (rust-async-opener? (code :- :string))
   (or (str-has? code "async fn ")
       (str-has? code "async move {")
       (str-has? code "async {")))
 
-(def (rust-sync-lock-bind? code)
+(def (rust-sync-lock-bind? (code :- :string))
   ;; Matches `let [mut] guard = ...lock()` / `.read()` / `.write()` WITHOUT `.await`
   ;; (`.lock().await` is an async Tokio lock; sync locks lack `.await`) AND without
   ;; immediate temporary-guard consumption (`.clone()`, `.cloned()`, `.len()`, etc.).
@@ -105,7 +109,7 @@
                                  ".len()" ".is_empty()"
                                  ".contains(" ".contains_key(")))))
 
-(def (rust-sync-atomic-line? code)
+(def (rust-sync-atomic-line? (code :- :string))
   (and (str-has? code "Ordering::Relaxed")
        (str-has-any? code '(".store(" ".compare_exchange(" ".compare_exchange_weak(" ".swap("))
        (str-has-any-ci? code '("closed" "shutdown" "ready" "published" "initialized"
@@ -113,13 +117,13 @@
                                "locked" "is_locked" "state"))
        (not (str-has-any-ci? code '("count" "metric" "stat" "bytes" "total" "next_id" "num_")))))
 
-(def (rust-detached-spawn? code prev-code)
+(def (rust-detached-spawn? (code :- :string) (prev-code :- :string))
   (and (or (string-prefix? "tokio::spawn(" code)
            (string-prefix? "tokio::task::spawn(" code)
            (string-prefix? "std::thread::spawn(" code))
        (not (str-has-any? prev-code '("=" "return" "push(" "(")))))
 
-(def (mk-conc-hotspot path line lang rule-id severity de-module excerpt in-focus?)
+(def (mk-conc-hotspot (path :- :string) (line :- :fixnum) (lang :- :string) (rule-id :- :string) (severity :- :string) (de-module :- :string) (excerpt :- :string) (in-focus? :- :boolean))
   (.o (kind := 'lambda-aitia.adp-hotspot.v1)
       (path := path)
       (line := line)
@@ -131,14 +135,14 @@
       (excerpt := (take-chars (string-trim excerpt) 120))
       (in-focus? := in-focus?)))
 
-(def (rust-test-attr? code)
+(def (rust-test-attr? (code :- :string))
   (or (str-has? code "#[cfg(test)]")
       (str-has? code "#[test]")
       (str-has? code "#[tokio::test")
       (str-has? code "#[async_std::test")))
 
 ;;; ── Rust Deep Concurrency Analysis ─────────────────────────────────────────
-(def (scan-rust-concurrency path raw-vec stripped-vec in-focus?)
+(def (scan-rust-concurrency (path :- :string) (raw-vec :- :vector) (stripped-vec :- :vector) (in-focus? :- :boolean))
   (let ((n (vector-length stripped-vec))
         (depth 0)
         (async-depth #f)     ;; brace depth at which enclosing async fn/block began
@@ -147,7 +151,7 @@
         (test-pending? #f)   ;; saw `#[cfg(test)]` / `#[test]` / `#[tokio::test]`
         (test-depth #f)      ;; brace depth of inline test module/fn to skip
         (hits '()))
-    (def (emit! idx rid sev mod)
+    (def (emit! (idx :- :fixnum) (rid :- :string) (sev :- :string) (mod :- :string))
       (set! hits
             (cons (mk-conc-hotspot path (+ idx 1) "rust" rid sev mod
                                    (vector-ref raw-vec idx) in-focus?)
@@ -263,11 +267,11 @@
     (reverse hits)))
 
 ;;; ── Python Deep Concurrency Analysis ───────────────────────────────────────
-(def (scan-python-concurrency path raw-vec stripped-vec in-focus?)
+(def (scan-python-concurrency (path :- :string) (raw-vec :- :vector) (stripped-vec :- :vector) (in-focus? :- :boolean))
   (let ((n (vector-length stripped-vec))
         (async-indent #f)
         (hits '()))
-    (def (emit! idx rid sev mod)
+    (def (emit! (idx :- :fixnum) (rid :- :string) (sev :- :string) (mod :- :string))
       (set! hits
             (cons (mk-conc-hotspot path (+ idx 1) "python" rid sev mod
                                    (vector-ref raw-vec idx) in-focus?)
@@ -348,10 +352,10 @@
     (reverse hits)))
 
 ;;; ── Go Deep Concurrency Analysis ───────────────────────────────────────────
-(def (scan-go-concurrency path raw-vec stripped-vec in-focus?)
+(def (scan-go-concurrency (path :- :string) (raw-vec :- :vector) (stripped-vec :- :vector) (in-focus? :- :boolean))
   (let ((n (vector-length stripped-vec))
         (hits '()))
-    (def (emit! idx rid sev mod)
+    (def (emit! (idx :- :fixnum) (rid :- :string) (sev :- :string) (mod :- :string))
       (set! hits
             (cons (mk-conc-hotspot path (+ idx 1) "go" rid sev mod
                                    (vector-ref raw-vec idx) in-focus?)
@@ -386,7 +390,7 @@
     (reverse hits)))
 
 ;;; Main entry point called by `repo-adp-metrics.ss` when `concurrency` subdomain is ON.
-(def (scan-file-concurrency-hotspots path lang raw-vec stripped-vec in-focus?)
+(def (scan-file-concurrency-hotspots (path :- :string) (lang :- :string) (raw-vec :- :vector) (stripped-vec :- :vector) (in-focus? :- :boolean))
   (cond
    ((equal? lang "rust") (scan-rust-concurrency path raw-vec stripped-vec in-focus?))
    ((equal? lang "python") (scan-python-concurrency path raw-vec stripped-vec in-focus?))

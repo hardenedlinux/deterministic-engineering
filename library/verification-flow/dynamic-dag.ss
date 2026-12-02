@@ -45,7 +45,7 @@
    ((null? value) '())
    (else (error "unsupported governance fact cell" value))))
 
-(def (run-dag-ascent-program prog decl label replacements)
+(def (run-dag-ascent-program prog decl (label : :string) replacements)
   (def expected (.ref prog 'source-handles))
   (unless (and (list? replacements)
                (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
@@ -95,9 +95,9 @@
     ("de-native-oracle" "os-sigkill-oracle")
     ("de-native-oracle" "zero-leak-assertion")))
 
-(def (partition-dag-frontier-waves parsed-steps dag-edges)
+(def (partition-dag-frontier-waves (parsed-steps : :list) (dag-edges : :list))
   (def active-names (map (lambda (st) (.get st step-id)) parsed-steps))
-  (def (in-active? n) (and (member n active-names) #t))
+  (def (in-active? (n : :string)) => :boolean (if (member n active-names) #t #f))
   (def explicit-edges
     (filter (lambda (e) (and (in-active? (car e)) (in-active? (cadr e)))) dag-edges))
   ;; Implicit exclusivity: de-source-contract -> de-native-oracle (prevents build lock contention).
@@ -127,10 +127,10 @@
                 (cons ready waves))
           #f)))))
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (tok->str v)
+(def (tok->str v) => :string
   (cond
    ((string? v) v)
    ((symbol? v) (symbol->string v))
@@ -156,7 +156,7 @@
    (filter non-empty-str?
            (map tok->str (if (list? v) v '())))))
 
-(def (normalize-pair-rows raw key-a key-b)
+(def (normalize-pair-rows raw key-a key-b) => :list
   (filter-map
     (lambda (item)
       (cond
@@ -171,7 +171,7 @@
        (else #f)))
     (if (list? raw) raw '())))
 
-(def (normalize-triple-rows raw key-a key-b key-c)
+(def (normalize-triple-rows raw key-a key-b key-c) => :list
   (filter-map
     (lambda (item)
       (cond
@@ -357,8 +357,8 @@
       #f))
   (def wave-cycle?
     (and (pair? parsed-steps) (not has-duplicate-steps?) (null? dangling-edges) (not computed-waves)))
-  (def (malformed-rows? raw parsed)
-    (or (not (list? raw)) (< (length parsed) (length raw))))
+  (def (malformed-rows? raw (parsed : :list)) => :boolean
+    (if (or (not (list? raw)) (< (length parsed) (length raw))) #t #f))
   (def schema-errors
     (append
       (if (non-empty-str? subject-raw) '() '("verificationDag missing non-empty `subject`"))

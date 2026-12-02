@@ -38,17 +38,17 @@
 
 ;; ── Pure Value Normalization Helpers (Zero I/O, Zero Eval) ───────────────────
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (tok->str v)
+(def (tok->str v) => :string
   (cond
    ((string? v) v)
    ((symbol? v) (symbol->string v))
    ((number? v) (number->string v))
    (else "")))
 
-(def (str-trim-ws s)
+(def (str-trim-ws s) => :string
   (if (not (string? s))
     ""
     (let* ((n (string-length s))
@@ -107,14 +107,14 @@
 (def (as-nonneg-int v (default 0))
   (if (and (exact-integer? v) (>= v 0)) v default))
 
-(def (strict-nonneg-int-or-default datum key-a key-b (default 0))
+(def (strict-nonneg-int-or-default datum key-a key-b (default 0)) => :pair
   (let ((raw (slot-either datum key-a key-b '.__missing__)))
     (cond
      ((eq? raw '.__missing__) (cons default #t))
      ((and (exact-integer? raw) (>= raw 0)) (cons raw #t))
      (else (cons default #f)))))
 
-(def (intersect-str-list xs floor-xs)
+(def (intersect-str-list xs (floor-xs : :list)) => :list
   (filter (lambda (x) (and (member x floor-xs) #t)) (normalize-str-list xs)))
 
 ;; Band-5 monotonic floor combiner for Nine-Pillar config: callers may tighten
@@ -817,7 +817,7 @@
 
 ;; ── Context-System Structured Org Projection (Zero I/O) ──────────────────────
 
-(def (active-pillar-specs-for-factors factors)
+(def (active-pillar-specs-for-factors factors) => :list
   (def eff (delete-duplicates/hash (cons "always" (normalize-str-list factors))))
   (filter
     (lambda (spec)
@@ -862,12 +862,12 @@
   (string-join (append header sections) "\n"))
 
 ;; Renders an adjudicated dossier + ASCENT closure result into a verifiable Org report.
-(def (dossier->org-report dossier (eval-result #f))
+(def (dossier->org-report dossier (eval-result #f)) => :string
   (def res (or eval-result (evaluate-nine-pillar-closure dossier)))
   (def active (.get res active-pillars))
   (def findings (.get res pr-findings))
   (def summary-map (slot-either dossier 'pillar-summaries 'pillarSummaries '()))
-  (def (rule-findings rid)
+  (def (rule-findings (rid : :string)) => :list
     (filter (lambda (row) (equal? (car row) rid)) findings))
   (def header
     (list

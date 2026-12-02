@@ -50,7 +50,7 @@
   sealed: #t)
 
 ;; Pure finite binding checks belong to the Library, not an execution adapter.
-(def (scenario-binding-diagnostics value location)
+(def (scenario-binding-diagnostics value (location : :list)) => :list
   (def profile (.get value profile))
   (def entry (.get value entry))
   (filter-map

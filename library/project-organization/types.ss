@@ -24,9 +24,11 @@
   OrganizationReasonSignature
   OrganizationRenderSignature)
 (def family 'project-organization)
-(def (unique? values)
-  (or (null? values) (and (not (member (car values) (cdr values))) (unique? (cdr values)))))
-(def (text-row count)
+(def (unique? (items : :list)) => :boolean
+  (if (or (null? items) (and (not (member (car items) (cdr items))) (unique? (cdr items))))
+      #t
+      #f))
+(def (text-row (count : :fixnum))
   (yuanxu-predicate-type
    'organization/text-row
    (lambda (row)
@@ -129,12 +131,14 @@
        (.o
          reason: (.get OrganizationMethodContract value-contract)
          render: (.get OrganizationMethodContract value-contract))))
-(def (reference-matches? reference-value target)
-  (and
-   reference-value
-   (eq? (.get reference-value identity) (.get target identity))
-   (equal? (.get reference-value revision) (.get target revision))
-   (eq? (.get reference-value owner) (.get target owner))))
+(def (reference-matches? reference-value target) => :boolean
+  (if (and
+       reference-value
+       (eq? (.get reference-value identity) (.get target identity))
+       (equal? (.get reference-value revision) (.get target revision))
+       (eq? (.get reference-value owner) (.get target owner)))
+      #t
+      #f))
 (def OrganizationModelContract
   (library-definition-contract
    'project-organization/model

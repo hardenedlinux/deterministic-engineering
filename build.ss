@@ -32,10 +32,17 @@
              (pair? (cdr rest))
              (symbol? (cadr rest)))
         (let ((m (cadr rest)))
-          (loop (cddr rest) (if (memq m acc) acc (cons m acc)))))
+          ;; ADR 10.205 deleted per-model types.ss from packages/quint-models/
+          ;; (.qnt-SSOT catalog units); default Scheme package build compiles
+          ;; Scheme library mounts while explicit --mount=Quint.* remains selectable.
+          (loop (cddr rest)
+                (if (or (memq m acc)
+                        (string-prefix? "Quint." (symbol->string m)))
+                  acc
+                  (cons m acc)))))
        (else (loop (cdr rest) acc))))))
 
-(def (parse-compile-args flags)
+(def (parse-compile-args (flags : :list))
   (def options '())
   (def selected-mounts '())
   (def selected-files '())
@@ -57,7 +64,7 @@
     flags)
   (values options selected-mounts selected-files))
 
-(def (compile flags)
+(def (run-compile (flags : :list))
   (let-values (((options selected-mounts selected-files) (parse-compile-args flags)))
     (if (pair? selected-files)
       (apply make selected-files srcdir: (path-directory (this-source-file)) options)
@@ -68,8 +75,8 @@
 
 (def (main . arguments)
   (match arguments
-    ([] (compile '()))
-    (["compile" . flags] (compile flags))
+    ([] (run-compile '()))
+    (["compile" . flags] (run-compile flags))
     (["clean"]
      (.call deterministic-engineering.init.exports .clean-selection '() (discover-init-mounts)
        (lambda (targets root) (make-clean targets srcdir: root))

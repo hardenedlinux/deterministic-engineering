@@ -14,10 +14,10 @@
   lookup-de-formal-library-entry
   project-formal-library-catalog-for-modules)
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (tok->str v)
+(def (tok->str v) => :string
   (cond
    ((string? v) v)
    ((symbol? v) (symbol->string v))
@@ -583,10 +583,10 @@
         (car xs))
        (else (loop (cdr xs)))))))
 
-(def (project-formal-library-catalog-for-modules active-modules)
+(def (project-formal-library-catalog-for-modules active-modules) => :list
   (def mods (normalize-str-list active-modules))
   (def core-defense '("defensive-boundaries" "defensive-governance"))
-  (def (any-org-match? org-mods)
+  (def (any-org-match? (org-mods :- :list))
     (let loop ((xs org-mods))
       (cond
        ((null? xs) #f)

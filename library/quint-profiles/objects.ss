@@ -33,8 +33,8 @@
 
 ;; Monotonic boolean meet: once #t is demanded (e.g. by Band 5 GovernanceFloor),
 ;; no peer or override can weaken it back to #f.
-(def (monotonic-require-meet a b)
-  (or a b))
+(def (monotonic-require-meet (a : :boolean) (b : :boolean)) => :boolean
+  (if (or a b) #t #f))
 
 ;; Standardized Yuanxu Design 165 slot contracts shared by all co-located Quint models.
 (def QuintModelSlotSpecs
@@ -264,7 +264,7 @@
         negative-depth: neg-depth
         require-countermodels?: req-cm?)))
 
-(def (suggest-preset-for-domain-dir dir)
+(def (suggest-preset-for-domain-dir (dir : :string)) => :string
   (cond
     ((or (string-prefix? "engineering/concurrency/" dir)
          (string-prefix? "engineering/parallel/" dir)

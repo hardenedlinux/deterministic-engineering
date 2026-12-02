@@ -51,18 +51,20 @@
 
 (def +max-de-contract-bytes+ 262144)
 
-(def (opt-slot obj key default)
+(def (opt-slot obj (key :- :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (str-has? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains hay needle) #t #f)))
+(def (str-has? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains hay needle))
+    #t
+    #f))
 
 (def (split-csv text)
   (if (not (string? text))
@@ -78,7 +80,7 @@
             (loop (+ i 1) (+ i 1) (if (non-empty-str? item) (cons item acc) acc))))
          (else (loop (+ i 1) start acc)))))))
 
-(def (org-prop fof rec key (default ""))
+(def (org-prop (fof :- :procedure) rec (key :- :string) (default ""))
   (let ((v (and rec (fof rec (string-append "property:" key)))))
     (if (string? v) (string-trim v) default)))
 
@@ -90,7 +92,7 @@
   (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
           (org-element-graph-records view)))
 
-(def (org-contract-defs->summary defs)
+(def (org-contract-defs->summary (defs : :list))
   (map (lambda (d)
          (string-append (org-contract-definition-id d)
                         " (" (number->string (length (org-contract-definition-assertions d)))
@@ -267,7 +269,7 @@
           (orgize-contract-defs := defs)))))
 
 ;;; Validates every scanner hotspot against `DeRuleIdType` and `rule-contract`.
-(def (validate-hotspots-against-rule-contract hotspots rule-contract)
+(def (validate-hotspots-against-rule-contract (hotspots : :list) rule-contract)
   (if (or (not rule-contract) (not (hash-table? (.ref rule-contract 'rules-table))))
     (values hotspots '())
     (let ((tbl (.ref rule-contract 'rules-table))

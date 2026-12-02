@@ -14,7 +14,7 @@
   resource-slice-tool-scopes
   resource-mapping-value)
 
-(def (resource-slice-tool-scopes usage mapping sysml quint)
+(def (resource-slice-tool-scopes (usage : :symbol) mapping sysml quint) => :list
   (list
    (list usage 'correspondence mapping)
    (list usage 'sysml-tool sysml)
@@ -32,9 +32,9 @@
    ((pair? value) (map resource-mapping-value value))
    ((string? value) (string-copy value))
    (else value)))
-(def (state stage reserved)
+(def (state (stage : :string) (reserved : :boolean))
   (hash ("stage" stage) ("reserved" reserved)))
-(def (resource-trace-projections integration report)
+(def (resource-trace-projections integration (report :~ hash-table?)) => :list
   (def mapping (.get integration mapping))
   (def declared-cases (.get mapping cases))
   ;; The independent native oracle checks case-specific partial orders and cuts.
@@ -113,9 +113,9 @@
       ("boundary" (.get mapping loss))))
    (hash-ref report "cases")))
 
-(def (join xs separator)
+(def (join (xs : :list) (separator : :string))
   (if (null? xs) "" (foldl (lambda (s out) (string-append out separator s)) (car xs) (cdr xs))))
-(def (qstate mapping s)
+(def (qstate mapping (s :~ hash-table?)) => :string
   (def stage (hash-ref s "stage"))
   (string-append
    "{limit:1, queueLimit:1, admitted:"
@@ -127,7 +127,7 @@
        (string-append ", " field ":" (if (equal? stage field) "Set(0)" "Set()")))
      (map symbol->string (.get mapping qnt-stages))))
    "}"))
-(def (resource-trace-qnt integration base projection)
+(def (resource-trace-qnt integration (base : :string) (projection :~ hash-table?)) => :string
   (def mapping (.get integration mapping))
   (def delta-value (.get mapping delta))
   (def action-name (symbol->string (.get delta-value identity)))
@@ -177,7 +177,7 @@
    " }, pc'=pc+1 }\n"
    "  val unfinished = pc < expected.length()-1 or s != expected.nth(pc)\n}\n"))
 
-(def (resource-trace-sysml integration projection)
+(def (resource-trace-sysml integration (projection :~ hash-table?)) => :string
   (def catalog (.get integration catalog))
   (string-append
    "package BackpressureSlice {\n private import "

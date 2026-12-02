@@ -57,19 +57,21 @@
     "crypto-boundary"
     "dirty-string-template-concat"))
 
-(def (opt-slot obj key default)
+(def (opt-slot obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (non-empty-string? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (non-empty-string? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (str-has? hay needle)
-  (and (string? hay) (string? needle) (> (string-length needle) 0)
-       (if (string-contains hay needle) #t #f)))
+(def (str-has? hay needle) => :boolean
+  (if (and (string? hay) (string? needle) (> (string-length needle) 0)
+           (string-contains hay needle))
+      #t
+      #f))
 
-(def (datum-token->string v)
+(def (datum-token->string v) => :string
   (cond
    ((string? v) v)
    ((symbol? v) (symbol->string v))
@@ -115,7 +117,7 @@
         (hash-put! seen x #t)
         (walk (unbox x)))))))
 
-(def (read-all-sexps-bounded raw)
+(def (read-all-sexps-bounded (raw : :string))
   (when (> (string-length raw) +max-init-sexp-bytes+)
     (error "yuanxu init.ss exceeds maximum safe byte budget" (string-length raw) +max-init-sexp-bytes+))
   (let ((port (open-input-string raw))
@@ -133,7 +135,7 @@
             (set! out (cons form out))
             (loop)))))))
 
-(def (mk-de-formal-rec model-id kind pkg why module-id)
+(def (mk-de-formal-rec (model-id : :string) (kind : :string) (pkg : :string) (why : :string) (module-id : :string))
   (.o (model-id := model-id)
       (formal-kind := kind)
       (mode := "upstream-library-reuse")
@@ -652,7 +654,7 @@
     inferred-signals: '("witness-quorum" "transparency-log")
     inferred-path-tokens: '("witness" "quorum" "transparency-log" "equivocation"))))
 
-(def (lookup-de-monitoring-spec module-id)
+(def (lookup-de-monitoring-spec (module-id : :string))
   (let loop ((xs DeModuleMonitoringCatalog))
     (cond
      ((null? xs) #f)
@@ -772,7 +774,7 @@
 
 ;; ── Monotonic Projection from Yuanxu Intent + ASP Open EDB Signals ─────────
 
-(def (dedup-formal-models models)
+(def (dedup-formal-models (models : :list)) => :list
   (let ((seen (make-hash-table))
         (out '()))
     (for-each
@@ -784,7 +786,7 @@
      models)
     (reverse out)))
 
-(def (spec-matches-profile-or-context? spec joined-context-lc sig-set-lc)
+(def (spec-matches-profile-or-context? spec (joined-context-lc : :string) (sig-set-lc :~ hash-table?)) => :boolean
   (let ((sig-hit?
          (let loop ((ss (.get spec inferred-signals)))
            (cond
@@ -800,7 +802,7 @@
                    (hash-get sig-set-lc tok-lc)))
              #t)
             (else (loop (cdr ts)))))))
-    (or sig-hit? tok-hit?)))
+    (if (or sig-hit? tok-hit?) #t #f)))
 
 (def (project-de-monitoring-from-yuanxu-intent
       yuanxu-init-sexp: (yuanxu-init-sexp #f)

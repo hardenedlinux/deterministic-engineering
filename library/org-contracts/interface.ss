@@ -8,11 +8,11 @@
         "types.ss"
         "objects.ss"
         "config.ss"
-        "org-catalog.ss"
-        "contract-validator.ss"
+        (prefix-in "org-catalog.ss" oc-)
+        (prefix-in "contract-validator.ss" cv-)
         "concurrency-scanner.ss"
         "storage-scanner.ss"
-        "adp-metrics.ss")
+        (prefix-in "adp-metrics.ss" adp-))
 
 (export OrgContracts)
 
@@ -29,16 +29,16 @@
         config-type: DeOrgContractsConfigType
         subdomain-profiles: CanonicalSubdomainProfileRegistry
         lookup-subdomain-profile: lookup-canonical-subdomain-profile
-        parse-org-catalog: parse-de-org-catalog
-        resolve-subdomain-toggles: resolve-de-subdomain-toggles
-        subdomain-active-for-scanner?: subdomain-active-for-scanner?
-        merge-dynamic-org-projection: merge-dynamic-de-org-projection
-        parse-rule-id-contract: parse-de-rule-id-contract
-        parse-org-dossier-contract: parse-de-org-dossier-contract
-        validate-hotspots-against-rule-contract: validate-hotspots-against-rule-contract
-        validate-org-dossier-draft: validate-org-dossier-draft
-        project-llm-org-contract: project-llm-org-contract
-        scan-repo-sources-adp-metrics: scan-repo-sources-adp-metrics
+        parse-org-catalog: oc-parse-de-org-catalog
+        resolve-subdomain-toggles: oc-resolve-de-subdomain-toggles
+        subdomain-active-for-scanner?: oc-subdomain-active-for-scanner?
+        merge-dynamic-org-projection: oc-merge-dynamic-de-org-projection
+        parse-rule-id-contract: cv-parse-de-rule-id-contract
+        parse-org-dossier-contract: cv-parse-de-org-dossier-contract
+        validate-hotspots-against-rule-contract: cv-validate-hotspots-against-rule-contract
+        validate-org-dossier-draft: cv-validate-org-dossier-draft
+        project-llm-org-contract: cv-project-llm-org-contract
+        scan-repo-sources-adp-metrics: adp-scan-repo-sources-adp-metrics
         contracts: (.o pathology: DePathologyType
                        subdomain: DeSubdomainIdType
                        rule-prefix: DeRulePrefixType

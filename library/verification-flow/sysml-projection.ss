@@ -15,7 +15,7 @@
   default-authorized-role-binding-rows
   sysml-api-json->governance-facts)
 
-(def (default-method-allows-claim-rows)
+(def (default-method-allows-claim-rows) => :list
   (apply append
     (map (lambda (fam)
            (def m (symbol->string (.get fam identity)))
@@ -26,12 +26,12 @@
                DeSourceContractTaskFamily
                DeNativeOracleTaskFamily))))
 
-(def (default-authorized-role-binding-rows)
+(def (default-authorized-role-binding-rows) => :list
   '(("ai-agent" "ai-proposer")
     ("human-approver" "human-approver")
     ("policy-admin" "policy-admin")))
 
-(def (split-csv s)
+(def (split-csv s) => :list
   (if (or (not (string? s)) (= (string-length s) 0))
     '()
     (filter (lambda (part) (> (string-length part) 0))
@@ -73,7 +73,7 @@
     elements)
 
   ;; Resolve AttributeUsage name (direct declaredName or redefined attribute's declaredName).
-  (def (attr-name attr-el)
+  (def (attr-name (attr-el :~ hash-table?))
     (or (hash-get attr-el "declaredName")
         (let* ((aid (hash-get attr-el "@id"))
                (gen-id (and aid (hash-get redef-target aid)))
@@ -94,12 +94,12 @@
                              (or (hash-get attrs-by-owner own) '())))))))
     elements)
 
-  (def (part-attr part-id key)
+  (def (part-attr part-id (key : :string))
     (def pairs (or (hash-get attrs-by-owner part-id) '()))
     (def hit (assoc key pairs))
     (and hit (cdr hit)))
 
-  (def (part-type-name part-el)
+  (def (part-type-name (part-el :~ hash-table?))
     (def tid (first-ref-id (hash-get part-el "type")))
     (def tel (and tid (hash-get by-id tid)))
     (and tel (hash-get tel "declaredName")))
@@ -222,7 +222,7 @@
   (def ai-role-rows '())
   (def subject-specs '())
 
-  (def (parse-bridge-entries raw)
+  (def (parse-bridge-entries raw) => :list
     (filter-map
       (lambda (item)
         (let ((parts (map string-trim (string-split item #\:))))
@@ -231,7 +231,7 @@
                parts)))
       (split-csv raw)))
 
-  (def (parse-role-binding-entries raw)
+  (def (parse-role-binding-entries raw) => :list
     (filter-map
       (lambda (item)
         (let ((parts (map string-trim (string-split item #\:))))
@@ -242,7 +242,7 @@
 
   (def +valid-sysml-mutability-tiers+
     '("M1-immutable" "M1-immutable-proof" "M2-negative-domain" "M3-mutable-root"))
-  (def (resolve-sysml-mutability cname raw-mut default-mut)
+  (def (resolve-sysml-mutability cname raw-mut (default-mut : :string)) => :string
     (if (and (string? raw-mut) (> (string-length (string-trim raw-mut)) 0))
       (let ((trimmed (string-trim raw-mut)))
         (unless (member trimmed +valid-sysml-mutability-tiers+)

@@ -101,32 +101,34 @@
 
 ;; E3.1: Pure Scheme S-expression AST extractor feeding audit-agent-defensive-submission.
 ;; Zero I/O: operates directly on parsed Scheme datums.
-(def (constant-fallback-expr? expr)
-  (or (eq? expr #t)
-      (eq? expr #f)
-      (eq? expr 0)
-      (equal? expr '(quote ()))
-      (equal? expr "")
-      (equal? expr '(void))
-      (and (pair? expr)
-           (eq? (car expr) 'begin)
-           (pair? (cdr expr))
-           (constant-fallback-expr? (car (reverse (cdr expr)))))
-      (and (pair? expr)
-           (eq? (car expr) '.o)
-           (let loop ((xs (cdr expr)))
-             (and (pair? xs) (pair? (cdr xs))
-                  (or (and (eq? (car xs) 'ok:) (eq? (cadr xs) #t))
-                      (loop (cddr xs))))))))
+(def (constant-fallback-expr? expr) => :boolean
+  (if (or (eq? expr #t)
+          (eq? expr #f)
+          (eq? expr 0)
+          (equal? expr '(quote ()))
+          (equal? expr "")
+          (equal? expr '(void))
+          (and (pair? expr)
+               (eq? (car expr) 'begin)
+               (pair? (cdr expr))
+               (constant-fallback-expr? (car (reverse (cdr expr)))))
+          (and (pair? expr)
+               (eq? (car expr) '.o)
+               (let loop ((xs (cdr expr)))
+                 (and (pair? xs) (pair? (cdr xs))
+                      (or (and (eq? (car xs) 'ok:) (eq? (cadr xs) #t))
+                          (loop (cddr xs)))))))
+      #t
+      #f))
 
-(def (poo-keyword-value plist key)
+(def (poo-keyword-value (plist : :list) (key : :keyword))
   (let loop ((xs plist))
     (cond
      ((or (null? xs) (null? (cdr xs))) 'not-found)
      ((eq? (car xs) key) (cadr xs))
      (else (loop (cdr xs))))))
 
-(def (extract-scheme-defensive-facts datums)
+(def (extract-scheme-defensive-facts (datums : :list))
   (def silent '())
   (def floors '())
   (def guards '())
@@ -191,7 +193,7 @@
       guard-proposals: (reverse guards)
       evidence-claims: (reverse claims)))
 
-(def (audit-scheme-defensive-datums datums)
+(def (audit-scheme-defensive-datums (datums : :list))
   (audit-agent-defensive-submission (extract-scheme-defensive-facts datums)))
 
 ;; F1 + F2 + G1 live pure ASCENT Datalog program:

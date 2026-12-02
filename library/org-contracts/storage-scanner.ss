@@ -10,37 +10,41 @@
 
 (export scan-file-storage-hotspots)
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (str-has? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains hay needle) #t #f)))
+(def (str-has? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains hay needle))
+    #t
+    #f))
 
-(def (str-has-ci? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains (string-downcase hay) (string-downcase needle)) #t #f)))
+(def (str-has-ci? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains (string-downcase hay) (string-downcase needle)))
+    #t
+    #f))
 
-(def (str-has-any? hay needles)
+(def (str-has-any? hay (needles :- :list))
   (let loop ((xs needles))
     (cond
      ((null? xs) #f)
      ((str-has? hay (car xs)) #t)
      (else (loop (cdr xs))))))
 
-(def (str-has-any-ci? hay needles)
+(def (str-has-any-ci? hay (needles :- :list))
   (let loop ((xs needles))
     (cond
      ((null? xs) #f)
      ((str-has-ci? hay (car xs)) #t)
      (else (loop (cdr xs))))))
 
-(def (take-chars str n)
+(def (take-chars (str :- :string) (n :- :fixnum)) => :string
   (if (<= (string-length str) n) str (substring str 0 n)))
 
-(def (count-char str ch)
+(def (count-char (str :- :string) (ch :- :char))
   (let ((len (string-length str)))
     (let loop ((i 0) (cnt 0))
       (if (>= i len)
@@ -56,12 +60,12 @@
 (def (wal-or-journal-path? path)
   (str-has-any-ci? (or path "") '("wal" "journal" "commitlog" "binlog" "write_ahead")))
 
-(def (rust-test-attr? code)
+(def (rust-test-attr? (code :- :string))
   (or (str-has? code "#[cfg(test)]")
       (str-has? code "#[test]")
       (str-has? code "#[tokio::test")))
 
-(def (mk-stor-hotspot path line lang rule-id de-module excerpt in-focus?)
+(def (mk-stor-hotspot (path :- :string) (line :- :fixnum) (lang :- :string) (rule-id :- :string) (de-module :- :string) (excerpt :- :string) (in-focus? :- :boolean))
   (.o (kind := 'deterministic-engineering.adp-hotspot.v1)
       (path := path)
       (line := line)
@@ -75,7 +79,7 @@
       (excerpt := (take-chars (string-trim excerpt) 120))
       (in-focus? := in-focus?)))
 
-(def (window-has-any-ci? vec start end needles)
+(def (window-has-any-ci? (vec :- :vector) (start :- :fixnum) (end :- :fixnum) (needles :- :list))
   (let ((lo (max 0 start))
         (hi (min (- (vector-length vec) 1) end)))
     (let loop ((k lo))
@@ -84,7 +88,7 @@
        ((str-has-any-ci? (vector-ref vec k) needles) #t)
        (else (loop (+ k 1)))))))
 
-(def (scan-file-storage-hotspots path lang raw-vec stripped-vec in-focus?)
+(def (scan-file-storage-hotspots (path :- :string) (lang :- :string) (raw-vec :- :vector) (stripped-vec :- :vector) (in-focus? :- :boolean))
   (if (not (durable-state-path? path))
     '()
     (let ((n (vector-length stripped-vec))
@@ -93,7 +97,7 @@
           (test-depth #f)
           (hits '())
           (wal-checked? #f))
-      (def (emit! idx rid mod)
+      (def (emit! (idx :- :fixnum) (rid :- :string) (mod :- :string))
         (set! hits
               (cons (mk-stor-hotspot path (+ idx 1) lang rid mod (vector-ref raw-vec idx) in-focus?)
                     hits)))

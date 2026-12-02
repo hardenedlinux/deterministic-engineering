@@ -9,7 +9,7 @@
   BackpressureCodingPolicy BackpressureDesignPolicy
   integration-case-definitions OwnershipCatalog TraceMapping
   TokioRayonScopeExports)
-(def (specialize-backpressure BackpressureModel method-references)
+(def (specialize-backpressure BackpressureModel (method-references : :list))
   (.o (:: @ BackpressureModel)
       identity: 'rust.resources.backpressure-memory
       revision: "backpressure/v3"

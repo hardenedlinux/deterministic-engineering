@@ -16,7 +16,7 @@
   FormationScopeContract
   FormationReasonSignature
   FormationRenderSignature)
-(def (selected-value identity-value expected)
+(def (selected-value (identity-value : :symbol) expected)
   (yuanxu-predicate-type identity-value (lambda (v) (eq? v expected))))
 (def FormationReasonSignature OrganizationReasonSignature)
 (def FormationRenderSignature OrganizationRenderSignature)
@@ -30,7 +30,7 @@
          render-operation: (selected-value 'formation/render-operation 'render))))
 (def FormationConfigContract
   (.cc YuanxuContract. 'identity 'project-formation/config 'value-contract FormationConfigShape))
-(def (binding-shape key signature-value)
+(def (binding-shape (key : :symbol) signature-value)
   (.cc ObjectContract. 'responsibilities
        (.o
          definition: (.get OrganizationMethodContract value-contract)
@@ -57,17 +57,19 @@
          method-bindings: FormationBindingsShape
          reason: FormationReasonSignature
          render: FormationRenderSignature)))
-(def (associated? value)
-  (and
-   (element? FormationScopeShape value)
-   (andmap
-    (lambda (key)
-      (def binding (.ref (.get value method-bindings) key))
-      (and
-       (eq? (.get binding definition) (.ref (.get value library entry methods) key))
-       (eq? (.get binding program) (.get value program))
-       (eq? (.get binding operation) (.ref value key))))
-    '(reason render))))
+(def (associated? value) => :boolean
+  (if (and
+       (element? FormationScopeShape value)
+       (andmap
+        (lambda (key)
+          (def binding (.ref (.get value method-bindings) key))
+          (and
+           (eq? (.get binding definition) (.ref (.get value library entry methods) key))
+           (eq? (.get binding program) (.get value program))
+           (eq? (.get binding operation) (.ref value key))))
+        '(reason render)))
+      #t
+      #f))
 ;; Children come from actual admitted SD/Config and producer-normalized Functions.
 ;; Validate their full relation and retain them; never normalize away those links.
 (define-type

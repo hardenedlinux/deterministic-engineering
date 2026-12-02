@@ -219,15 +219,17 @@
 (def quint-core-language-grammar
   (language-parser-entry-ref quint-core-language 'descriptor))
 
-(def (quint-source-qualified? source)
-  (and (string? source)
-       (let ((art (parse-quint-core source)))
-         (and (parse-artifact-success? art)
-              (parse-artifact-valid? art)
-              (parse-artifact-valid-for-source? art source)
-              (equal? (parse-artifact-roundtrip art) source)))))
+(def (quint-source-qualified? source) => :boolean
+  (if (and (string? source)
+           (let ((art (parse-quint-core source)))
+             (and (parse-artifact-success? art)
+                  (parse-artifact-valid? art)
+                  (parse-artifact-valid-for-source? art source)
+                  (equal? (parse-artifact-roundtrip art) source))))
+      #t
+      #f))
 
-(def (quint-verify-source-or-error next-src ctx-label)
+(def (quint-verify-source-or-error (next-src : :string) (ctx-label : :string))
   (def art (parse-quint-core next-src))
   (unless (and (parse-artifact-success? art)
                (parse-artifact-valid-for-source? art next-src))
@@ -238,7 +240,7 @@
   (def events (parse-artifact-events art))
   (if (vector? events) (vector->list events) events))
 
-(def (normalize-ws str)
+(def (normalize-ws (str : :string))
   (def len (string-length str))
   (let loop ((i 0) (out '()) (in-ws? #t))
     (if (>= i len)
@@ -255,7 +257,7 @@
           (loop (+ i 1) (cons ch out) #f))))))
 
 ;; Extracts the top-level Module's name, name byte span, and outer brace offsets.
-(def (quint-cst-module-info source)
+(def (quint-cst-module-info (source : :string)) => :list
   (def art (parse-quint-core source))
   (unless (parse-artifact-success? art)
     (error "quint-cst-module-info: failed to parse Quint source"))
@@ -312,7 +314,7 @@
 ;; declarations with exact UTF-8 byte spans: ((kind . sym) (qualifier . str/#f)
 ;; (name . str) (start . int) (end . int) (body-start . int) (body-end . int)
 ;; (body-kind . sym/#f)).
-(def (quint-cst-declarations source)
+(def (quint-cst-declarations (source : :string)) => :list
   (def art (parse-quint-core source))
   (unless (parse-artifact-success? art)
     (error "quint-cst-declarations: failed to parse Quint source"))
@@ -409,7 +411,7 @@
   (reverse results))
 
 ;; Structural CST extraction of direct TypeField entries inside a RecordType span.
-(def (quint-cst-type-fields source bytes span-start span-end)
+(def (quint-cst-type-fields (source : :string) (bytes : :u8vector) (span-start : :fixnum) (span-end : :fixnum)) => :list
   (def art (parse-quint-core source))
   (unless (parse-artifact-success? art)
     (error "quint-cst-type-fields: failed to parse Quint source"))
@@ -465,7 +467,7 @@
   (reverse results))
 
 ;; Structural CST extraction of direct RecordField entries inside a RecordExpr span.
-(def (quint-cst-record-fields source bytes span-start span-end)
+(def (quint-cst-record-fields (source : :string) (bytes : :u8vector) (span-start : :fixnum) (span-end : :fixnum)) => :list
   (def art (parse-quint-core source))
   (unless (parse-artifact-success? art)
     (error "quint-cst-record-fields: failed to parse Quint source"))
@@ -522,14 +524,14 @@
     (event-list-of art))
   (reverse results))
 
-(def (find-decl-by-name decls name)
+(def (find-decl-by-name (decls : :list) (name : :string))
   (let loop ((rest decls))
     (cond
      ((null? rest) #f)
      ((equal? (cdr (assq 'name (car rest))) name) (car rest))
      (else (loop (cdr rest))))))
 
-(def (find-field-by-name fields name)
+(def (find-field-by-name (fields : :list) (name : :string))
   (let loop ((rest fields))
     (cond
      ((null? rest) #f)

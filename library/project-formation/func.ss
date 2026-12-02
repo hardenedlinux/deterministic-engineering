@@ -209,8 +209,8 @@
    ((null? value) '())
    (else (error "unsupported application fact cell" value))))
 
-(def (valid-fact-row-list? rows)
-  (and (list? rows) (andmap list? rows)))
+(def (valid-fact-row-list? rows) => :boolean
+  (if (and (list? rows) (andmap list? rows)) #t #f))
 
 ;; This public probe reports design assertions only. Qualified same-C handoff
 ;; requires the acquisition and evidence owners; raw rows cannot issue it.
@@ -262,7 +262,7 @@
                           (map (lambda (binding) (cons (car binding) (cdr binding))) output-bindings))))
 
 ;; Materialize only a unique structurally eligible model; all names/edges are data.
-(def (model-name text)
+(def (model-name text) => :string
   (unless (and
            (string? text)
            (> (string-length text) 0)
@@ -275,25 +275,25 @@
             (string->list text)))
     (error "unsafe SysML name" text))
   (string-append "'" text "'"))
-(def (qualified-reference catalog text)
+(def (qualified-reference catalog text) => :string
   (model-name text)
   (string-append (model-name catalog) "::" text))
 (def (row-key row)
   (call-with-output-string (lambda (p) (write row p))))
-(def (ordered rows) (list-sort (lambda (a b) (string<? (row-key a) (row-key b))) rows))
+(def (ordered (rows :- :list)) (list-sort (lambda (a b) (string<? (row-key a) (row-key b))) rows))
 ;; Pure render fragments consume only selected ASCENT rows. Formatting never
 ;; performs capture, validation/admission or publication.
-(def (selected-model-rows result relation candidate)
+(def (selected-model-rows result (relation :- :symbol) (candidate :- :string))
   (filter (lambda (row) (equal? (car row) candidate)) ((.ref result 'rows-of) relation)))
 ;; Rendering owns a private output port. It cannot admit evidence or authorize use.
-(def (write-model-part output catalog row)
+(def (write-model-part output (catalog :- :string) (row :- :list))
   (fprintf
    output
    "        part %a : %a;\n"
    (model-name (cadr row))
    (qualified-reference catalog (caddr row))))
 
-(def (write-model-edge output instance edge-name from to)
+(def (write-model-edge output (instance :- :string) (edge-name :- :string) (from :- :string) (to :- :string))
   (fprintf
    output
    "    dependency %a from %a::%a to %a;\n"
@@ -302,7 +302,7 @@
    (model-name from)
    to))
 
-(def (write-model-section output section-name names)
+(def (write-model-section output (section-name :- :string) (names :- :list))
   (fprintf output "    part %a {\n" section-name)
   (for-each
    (lambda (name)
@@ -315,7 +315,7 @@
   (unless (= (length selected) 1)
     (error "model materialization requires one structural candidate; retain alternatives" selected))
   (def chosen (caar selected))
-  (def (rows relation) (selected-model-rows result relation chosen))
+  (def (rows (relation :- :symbol)) (selected-model-rows result relation chosen))
   (def nodes (ordered (rows 'layout_node)))
   (unless (pair? nodes) (error "no declared layout nodes"))
   (def contexts (rows 'model_context))
@@ -384,7 +384,7 @@
 
 (def (bind-formation-methods library-scope)
   (def expected-definitions (.get library-scope entry methods))
-  (def (binding key implementation)
+  (def (binding (key : :symbol) implementation)
     (def definition-value (.ref expected-definitions key))
     (unless (and
              (eq? (.get definition-value operation) key)
@@ -402,7 +402,7 @@
     render: (binding 'render render-formation-model)))
 
 ;; Pure conversion from organization declaration and profile to FormationProgram facts.
-(def (formation-inputs organization profile)
+(def (formation-inputs organization profile) => :list
   (unless (and (object? organization) (object? profile))
     (error "formation-inputs requires POO organization and profile objects"))
   (def project (.get profile project))
@@ -463,7 +463,7 @@
                (let ((c (string-ref str i)))
                  (and (char>=? c #\0) (char<=? c #\9) (loop (+ i 1)))))))))
 
-(def (layer-rank<? r1 r2)
+(def (layer-rank<? (r1 :- :string) (r2 :- :string)) => :boolean
   (def n1 (and (ascii-int-string? r1) (string->number r1)))
   (def n2 (and (ascii-int-string? r2) (string->number r2)))
   (if (and (exact-integer? n1) (exact-integer? n2))
@@ -671,13 +671,13 @@
       (ordered placement-rows))
      (display "    }\n" output))))
 
-(def (strip-trailing-whitespace text)
+(def (strip-trailing-whitespace (text :- :string))
   (let loop ((end (string-length text)))
     (if (and (> end 0) (char-whitespace? (string-ref text (- end 1))))
       (loop (- end 1))
       (substring text 0 end))))
 
-(def (render-formation-model-with-placements result profile)
+(def (render-formation-model-with-placements result profile) => :string
   (def base (render-formation-model result))
   (def catalog (.get profile model-library))
   (def section (render-placement-section catalog (.get profile placement-layout)))

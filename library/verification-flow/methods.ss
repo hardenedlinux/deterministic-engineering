@@ -34,7 +34,7 @@
                        (.get target claim-kind))
    receipt-or-adapter))
 
-(def (target-external-flow target op extra-payload profile policy)
+(def (target-external-flow target (op : :symbol) (extra-payload : :list) profile policy)
   (make-external-admit-flow
     (.get target identity)
     op
@@ -126,6 +126,6 @@
   (require-governance-admitted! subject)
   (flow->dag-receipt (.get subject dag-flow)))
 
-(def (subject->dag-runtime-manifest subject request-id)
+(def (subject->dag-runtime-manifest subject (request-id : :string))
   (require-governance-admitted! subject)
   (flow->dag-runtime-manifest (.get subject dag-flow) request-id))

@@ -34,7 +34,7 @@
 (def (sym->str x)
   (if (symbol? x) (symbol->string x) x))
 
-(def (sort-by lst less?)
+(def (sort-by (lst : :list) (less? : :procedure))
   (define (insert x sorted)
     (cond
      ((null? sorted) (list x))
@@ -45,13 +45,15 @@
 
 ;; Total lexicographic comparator over lists of strings (defeats tie-breaking divergence
 ;; between Scheme & JS when two canonical rows share the same leading key).
-(def (lex-string-list<? a b)
-  (cond
-   ((null? a) (pair? b))
-   ((null? b) #f)
-   ((string<? (car a) (car b)) #t)
-   ((string<? (car b) (car a)) #f)
-   (else (lex-string-list<? (cdr a) (cdr b)))))
+(def (lex-string-list<? (a : :list) (b : :list)) => :boolean
+  (if (cond
+       ((null? a) (pair? b))
+       ((null? b) #f)
+       ((string<? (car a) (car b)) #t)
+       ((string<? (car b) (car a)) #f)
+       (else (lex-string-list<? (cdr a) (cdr b))))
+      #t
+      #f))
 
 ;; Mutually exclusive AI/Human/Policy Role-SoD pairs (1-to-1 mirror of Core/AiGovernance.lean
 ;; and `FORBIDDEN_SOD_ROLE_PAIRS` in `t/harness/offline-attestation-verifier.ts`).
@@ -60,74 +62,79 @@
     ("ai-agent" . "policy-admin")
     ("human-approver" . "policy-admin")))
 
-(def (forbidden-sod-role-collision? roles)
-  (and (list? roles)
-       (ormap (lambda (pair)
-                (and (member (car pair) roles)
-                     (member (cdr pair) roles)
-                     #t))
-              +forbidden-sod-role-pairs+)
-       #t))
+(def (forbidden-sod-role-collision? roles) => :boolean
+  (if (and (list? roles)
+           (ormap (lambda (pair)
+                    (and (member (car pair) roles)
+                         (member (cdr pair) roles)
+                         #t))
+                  +forbidden-sod-role-pairs+))
+      #t
+      #f))
 
 ;; Injective bipartite Role-SoD matcher: verifies every distinct required role is backed
 ;; by a DISTINCT verified cryptographic keyId (defeats single-key dual-role collusion).
 ;; `key-roles-lookup` is a procedure `(kid -> list-of-role-strings)`.
-(def (can-assign-distinct-keys-to-roles? verified-kids key-roles-lookup required-roles)
-  (and (list? verified-kids)
-       (list? required-roles)
-       (let ()
-         (def unique-roles
-           (let loop ((xs required-roles) (acc '()))
+(def (can-assign-distinct-keys-to-roles? verified-kids (key-roles-lookup : :procedure) required-roles) => :boolean
+  (if (and (list? verified-kids)
+           (list? required-roles)
+           (let ()
+             (def unique-roles
+               (let loop ((xs required-roles) (acc '()))
+                 (cond
+                  ((null? xs) (reverse acc))
+                  ((member (car xs) acc) (loop (cdr xs) acc))
+                  (else (loop (cdr xs) (cons (car xs) acc))))))
              (cond
-              ((null? xs) (reverse acc))
-              ((member (car xs) acc) (loop (cdr xs) acc))
-              (else (loop (cdr xs) (cons (car xs) acc))))))
-         (cond
-          ((null? unique-roles) #t)
-          ((< (length verified-kids) (length unique-roles)) #f)
-          (else
-           (let assign ((roles unique-roles) (used '()))
-             (if (null? roles)
-               #t
-               (let ((req (car roles)))
-                 (let try-keys ((ks verified-kids))
-                   (cond
-                    ((null? ks) #f)
-                    ((member (car ks) used) (try-keys (cdr ks)))
-                    ((let ((kroles (key-roles-lookup (car ks))))
-                       (and (list? kroles) (member req kroles)))
-                     (if (assign (cdr roles) (cons (car ks) used))
-                       #t
-                       (try-keys (cdr ks))))
-                    (else (try-keys (cdr ks)))))))))))))
+              ((null? unique-roles) #t)
+              ((< (length verified-kids) (length unique-roles)) #f)
+              (else
+               (let assign ((roles unique-roles) (used '()))
+                 (if (null? roles)
+                   #t
+                   (let ((req (car roles)))
+                     (let try-keys ((ks verified-kids))
+                       (cond
+                        ((null? ks) #f)
+                        ((member (car ks) used) (try-keys (cdr ks)))
+                        ((let ((kroles (key-roles-lookup (car ks))))
+                           (and (list? kroles) (member req kroles)))
+                         (if (assign (cdr roles) (cons (car ks) used))
+                           #t
+                           (try-keys (cdr ks))))
+                        (else (try-keys (cdr ks))))))))))))
+      #t
+      #f))
 
 ;; Strict allowlist validator for module/identifier/theorem tokens passed to external tools:
 ;; non-empty, ASCII `[A-Za-z0-9._-]`, no leading `-` (blocks option injection), no `..`.
-(def (safe-identifier-token? s)
-  (and (string? s)
-       (> (string-length s) 0)
-       (not (char=? (string-ref s 0) #\-))
-       (not (let ((len (string-length s)))
-              (let loop ((i 0))
-                (cond
-                 ((>= i len) #f)
-                 ((and (< (+ i 1) len)
-                       (char=? (string-ref s i) #\.)
-                       (char=? (string-ref s (+ i 1)) #\.))
-                  #t)
-                 (else (loop (+ i 1)))))))
-       (let ((len (string-length s)))
-         (let loop ((i 0))
-           (if (>= i len)
-             #t
-             (let ((c (string-ref s i)))
-               (and (or (and (char>=? c #\a) (char<=? c #\z))
-                        (and (char>=? c #\A) (char<=? c #\Z))
-                        (and (char>=? c #\0) (char<=? c #\9))
-                        (char=? c #\_)
-                        (char=? c #\.)
-                        (char=? c #\-))
-                    (loop (+ i 1)))))))))
+(def (safe-identifier-token? s) => :boolean
+  (if (and (string? s)
+           (> (string-length s) 0)
+           (not (char=? (string-ref s 0) #\-))
+           (not (let ((len (string-length s)))
+                  (let loop ((i 0))
+                    (cond
+                     ((>= i len) #f)
+                     ((and (< (+ i 1) len)
+                           (char=? (string-ref s i) #\.)
+                           (char=? (string-ref s (+ i 1)) #\.))
+                      #t)
+                     (else (loop (+ i 1)))))))
+           (let ((len (string-length s)))
+             (let loop ((i 0))
+               (if (>= i len)
+                 #t
+                 (let ((c (string-ref s i)))
+                   (and (or (and (char>=? c #\a) (char<=? c #\z))
+                            (and (char>=? c #\A) (char<=? c #\Z))
+                            (and (char>=? c #\0) (char<=? c #\9))
+                            (char=? c #\_)
+                            (char=? c #\.)
+                            (char=? c #\-))
+                        (loop (+ i 1))))))))
+      #t
+      #f))
 
 ;; Canonical POSIX single-quote shell escaper: wraps `s` in `'...'`, replacing any
 ;; embedded single quote with `'\''`, and fails closed on NUL bytes.
@@ -145,7 +152,7 @@
             (loop (+ i 1) (cons "'\\''" parts))
             (loop (+ i 1) (cons (string c) parts))))))))
 
-(def (frame-canonical-kv k v)
+(def (frame-canonical-kv k v) => :string
   (def ks (sym->str k))
   (def vs (sym->str v))
   (string-append ks "=" (number->string (string-length vs)) ":" vs "\n"))
@@ -172,34 +179,38 @@
 ;; Pure path-traversal containment predicate for 2-level Merkle Fleet child report paths:
 ;; Rejects empty paths, leading slashes (absolute paths), backslashes, NUL bytes,
 ;; empty segments (`//`), `.` segments, and `..` parent-traversal segments.
-(def (safe-relative-child-path? rel)
-  (and (string? rel)
-       (> (string-length rel) 0)
-       (not (char=? (string-ref rel 0) #\/))
-       (not (char=? (string-ref rel 0) #\\))
-       (let ((len (string-length rel)))
-         (let loop ((i 0))
-           (cond
-            ((>= i len) #t)
-            ((or (char=? (string-ref rel i) #\\)
-                 (char=? (string-ref rel i) #\nul))
-             #f)
-            (else (loop (+ i 1))))))
-       (let ((segs (string-split rel #\/)))
-         (and (pair? segs)
-              (andmap
-                (lambda (seg)
-                  (and (> (string-length seg) 0)
-                       (not (equal? seg "."))
-                       (not (equal? seg ".."))))
-                segs)))))
+(def (safe-relative-child-path? rel) => :boolean
+  (if (and (string? rel)
+           (> (string-length rel) 0)
+           (not (char=? (string-ref rel 0) #\/))
+           (not (char=? (string-ref rel 0) #\\))
+           (let ((len (string-length rel)))
+             (let loop ((i 0))
+               (cond
+                ((>= i len) #t)
+                ((or (char=? (string-ref rel i) #\\)
+                     (char=? (string-ref rel i) #\nul))
+                 #f)
+                (else (loop (+ i 1))))))
+           (let ((segs (string-split rel #\/)))
+             (and (pair? segs)
+                  (andmap
+                    (lambda (seg)
+                      (and (> (string-length seg) 0)
+                           (not (equal? seg "."))
+                           (not (equal? seg ".."))))
+                    segs))))
+      #t
+      #f))
 
-(def (windows-drive-prefix? s)
-  (and (>= (string-length s) 2)
-       (let ((c0 (string-ref s 0)))
-         (and (or (and (char>=? c0 #\a) (char<=? c0 #\z))
-                  (and (char>=? c0 #\A) (char<=? c0 #\Z)))
-              (char=? (string-ref s 1) #\:)))))
+(def (windows-drive-prefix? (s : :string)) => :boolean
+  (if (and (>= (string-length s) 2)
+           (let ((c0 (string-ref s 0)))
+             (and (or (and (char>=? c0 #\a) (char<=? c0 #\z))
+                      (and (char>=? c0 #\A) (char<=? c0 #\Z)))
+                  (char=? (string-ref s 1) #\:))))
+      #t
+      #f))
 
 ;; Pure canonical repo-relative POSIX path normalizer using native Gerbil 0.19 stdlib
 ;; (`:std/string/misc` + `:std/string/path`).
@@ -250,7 +261,7 @@
 ;; standalone compiled `de-offline-verifier` (keeps offline binary free of ASCENT/FunFlow/POO).
 ;; Case-insensitive and boundary-aware to defeat macOS/Windows case-alias bypasses
 ;; (e.g., `JUSTFILE`, `Library/Verification-Flow/ascent-rules.ss`, or bare directory `library/verification-flow`).
-(def (strip-trailing-slashes s)
+(def (strip-trailing-slashes (s : :string))
   (let loop ((end (string-length s)))
     (if (and (> end 0) (char=? (string-ref s (- end 1)) #\/))
       (loop (- end 1))
@@ -258,26 +269,27 @@
 
 (def (governance-core-path-match? raw-path
        (exact-paths +fallback-governance-core-exact-paths+)
-       (path-prefixes +fallback-governance-core-path-prefixes+))
+       (path-prefixes +fallback-governance-core-path-prefixes+)) => :boolean
   (def p (canonicalize-repo-relative-path raw-path))
   (if (not p)
     #f
     (let ((p-lc (string-downcase (strip-trailing-slashes p))))
-      (and (or (ormap (lambda (ep)
-                        (let ((ep-c (canonicalize-repo-relative-path ep)))
-                          (and ep-c
-                               (let ((ep-lc (string-downcase (strip-trailing-slashes ep-c))))
-                                 (or (equal? p-lc ep-lc)
-                                     (string-prefix? (string-append ep-lc "/") p-lc))))))
-                      exact-paths)
-               (ormap (lambda (pref)
-                        (let ((pref-c (canonicalize-repo-relative-path pref)))
-                          (and pref-c
-                               (let ((pref-lc (string-downcase (strip-trailing-slashes pref-c))))
-                                 (or (equal? p-lc pref-lc)
-                                     (string-prefix? (string-append pref-lc "/") p-lc))))))
-                      path-prefixes))
-           #t))))
+      (if (or (ormap (lambda (ep)
+                       (let ((ep-c (canonicalize-repo-relative-path ep)))
+                         (and ep-c
+                              (let ((ep-lc (string-downcase (strip-trailing-slashes ep-c))))
+                                (or (equal? p-lc ep-lc)
+                                    (string-prefix? (string-append ep-lc "/") p-lc))))))
+                     exact-paths)
+              (ormap (lambda (pref)
+                       (let ((pref-c (canonicalize-repo-relative-path pref)))
+                         (and pref-c
+                              (let ((pref-lc (string-downcase (strip-trailing-slashes pref-c))))
+                                (or (equal? p-lc pref-lc)
+                                    (string-prefix? (string-append pref-lc "/") p-lc))))))
+                     path-prefixes))
+        #t
+        #f))))
 
 ;; Pure deterministic anti-replay freshness window predicate for cached witnesses:
 ;; When `max-age-seconds` is `#f`, freshness window enforcement is disabled (returns `#t`).
@@ -285,24 +297,26 @@
 ;;   1. Lower-bound TTL (anti-replay): `now-epoch <= issued-epoch + max-age-seconds`
 ;;   2. Upper-bound future-skew guard: `issued-epoch <= now-epoch + max-future-skew-seconds`
 ;; Missing or non-integer `issued-epoch` is unconditionally rejected when freshness is active.
-(def (witness-epoch-fresh? issued-epoch now-epoch max-age-seconds (max-future-skew-seconds 60))
+(def (witness-epoch-fresh? issued-epoch now-epoch max-age-seconds (max-future-skew-seconds 60)) => :boolean
   (if (not max-age-seconds)
     #t
-    (and (exact-integer? issued-epoch)
-         (>= issued-epoch 0)
-         (exact-integer? now-epoch)
-         (>= now-epoch 0)
-         (exact-integer? max-age-seconds)
-         (>= max-age-seconds 0)
-         (exact-integer? max-future-skew-seconds)
-         (>= max-future-skew-seconds 0)
-         (<= now-epoch (+ issued-epoch max-age-seconds))
-         (<= issued-epoch (+ now-epoch max-future-skew-seconds)))))
+    (if (and (exact-integer? issued-epoch)
+             (>= issued-epoch 0)
+             (exact-integer? now-epoch)
+             (>= now-epoch 0)
+             (exact-integer? max-age-seconds)
+             (>= max-age-seconds 0)
+             (exact-integer? max-future-skew-seconds)
+             (>= max-future-skew-seconds 0)
+             (<= now-epoch (+ issued-epoch max-age-seconds))
+             (<= issued-epoch (+ now-epoch max-future-skew-seconds)))
+        #t
+        #f)))
 
 ;; Deterministic, collision-free byte representation of a cached verification witness.
 ;; `input-pairs` is an alist of (path-string . sha256-hex-string) sorted lexicographically.
 ;; Optional `issued-at` (epoch string) binds issuance timestamp into Ed25519 to defeat rollback/backdating.
-(def (canonical-witness-signing-payload step obligation method claim-kind outcome detail toolchain input-pairs (issued-at ""))
+(def (canonical-witness-signing-payload step obligation method claim-kind outcome detail toolchain (input-pairs : :list) (issued-at "")) => :string
   (def sorted-inputs
     (sort-by (map (lambda (p) (cons (sym->str (car p)) (sym->str (cdr p)))) input-pairs)
              (lambda (a b)
@@ -329,7 +343,7 @@
 ;; Deterministic canonical payload for an emitted multi-method verification report.
 ;; `evidence-rows` is a list of (step obligation method claim-kind outcome detail) lists.
 ;; `toolchain-pairs` is an alist of (step . toolchain-fingerprint).
-(def (canonical-report-signing-payload subject request-id replay-status replay-valid? admitted-subjects evidence-rows toolchain-pairs)
+(def (canonical-report-signing-payload subject request-id replay-status replay-valid? (admitted-subjects : :list) (evidence-rows : :list) (toolchain-pairs : :list)) => :string
   (def sorted-admitted (sort-by (map sym->str admitted-subjects) string<?))
   (def sorted-ev
     (sort-by (map (lambda (r) (map sym->str r)) evidence-rows)
@@ -363,7 +377,7 @@
 
 ;; Deterministic 2-level Merkle payload for a multi-subject Fleet verification report.
 ;; `subject-entries` is a list of (subject-key subject-id report-payload-sha256 replay-valid? admitted?) lists.
-(def (canonical-fleet-signing-payload fleet-id sysml-sha256 subject-entries)
+(def (canonical-fleet-signing-payload fleet-id sysml-sha256 (subject-entries : :list)) => :string
   (def sorted-entries
     (sort-by (map (lambda (e)
                     (list (sym->str (list-ref e 0))
@@ -390,7 +404,7 @@
 
 ;; Standard DSSE v1 Pre-Authentication Encoding (PAE) using exact UTF-8 byte lengths:
 ;;   "DSSEv1 " + utf8ByteLen(payloadType) + " " + payloadType + " " + utf8ByteLen(payload) + " " + payload
-(def (dsse-v1-pae payload-type payload-str)
+(def (dsse-v1-pae payload-type payload-str) => :string
   (def pt (sym->str payload-type))
   (def body (sym->str payload-str))
   (def pt-bytes (u8vector-length (string->utf8 pt)))

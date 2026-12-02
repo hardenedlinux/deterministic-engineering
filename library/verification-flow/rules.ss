@@ -154,7 +154,7 @@
 ;; (`governance-core-path-match?`), taking the Band-5 monotonic union of SysML v2
 ;; `governance-core-guard` with the built-in governance floor so a tampered guard
 ;; can extend protected surfaces but can NEVER remove built-in core paths.
-(def (governance-core-path? raw-path (guard #f))
+(def (governance-core-path? raw-path (guard #f)) => :boolean
   (let* ((extra-exact
            (if (and (object? guard) (.slot? guard 'exact-paths)
                     (list? (.get guard exact-paths)))
@@ -167,7 +167,7 @@
              '()))
          (exact-paths (append extra-exact +fallback-governance-core-exact-paths+))
          (path-prefixes (append extra-prefixes +fallback-governance-core-path-prefixes+)))
-    (governance-core-path-match? raw-path exact-paths path-prefixes)))
+    (if (governance-core-path-match? raw-path exact-paths path-prefixes) #t #f)))
 
 ;; Pure Multi-Subject AI-SE Change-Set Admission Gate (10.154):
 ;; Automatically slices a changed-file set across ALL SysML v2 subjects, fails closed on
@@ -260,7 +260,7 @@
 ;; Projects ALL SysML v2 subjects through ASCENT AR01-AR05 and computes live
 ;; domain coverage, engine/countermodel/LeanPoo theorem counts, and human Step-Up
 ;; escalation surfaces. Zero I/O.
-(def (identity->threat-domain sid)
+(def (identity->threat-domain sid) => :string
   (def parts (string-split (sym->str sid) #\.))
   (cond
    ((and (pair? parts) (equal? (car parts) "threat") (pair? (cdr parts)))
@@ -269,7 +269,7 @@
     "engineering")
    (else "other")))
 
-(def (csv-item-count raw)
+(def (csv-item-count raw) => :fixnum
   (if (and (string? raw) (> (string-length raw) 0))
     (length (filter (lambda (x) (> (string-length x) 0))
                     (map string-trim
@@ -282,7 +282,7 @@
   (def ar-findings ((.ref ai-res 'rows-of) 'ar_finding))
   (def admitted-rows ((.ref ai-res 'rows-of) 'ai_governance_admitted))
   (def domain-counts '())
-  (def (bump-domain! d)
+  (def (bump-domain! (d : :string))
     (let ((cell (assoc d domain-counts)))
       (if cell
         (set-cdr! cell (+ (cdr cell) 1))
@@ -356,16 +356,16 @@
 ;; mutability annotations, policy flags, current input digests, cached witnesses,
 ;; optional live/cached toolchain fingerprints (IR05), and verified attested steps (IR06).
 (def (build-incremental-reuse-sources
-       gov-sources
-       mutability-rows
-       policy-flags
-       current-input-rows
-       cached-witness-rows
-       cached-input-rows
+       (gov-sources : :list)
+       (mutability-rows : :list)
+       (policy-flags : :list)
+       (current-input-rows : :list)
+       (cached-witness-rows : :list)
+       (cached-input-rows : :list)
        (current-toolchain-rows '())
        (cached-toolchain-rows '())
        (attested-steps '())
-       (expired-steps '()))
+       (expired-steps '())) => :list
   (list
     (cons 'flow_step (alist-ref gov-sources 'flow_step '()))
     (cons 'flow_dag_edge (alist-ref gov-sources 'flow_dag_edge '()))
@@ -404,7 +404,7 @@
       reusable: reusable-steps
       invalidations: inv-rows))
 
-(def (flatmap-step-slot steps slot-fn)
+(def (flatmap-step-slot (steps : :list) (slot-fn : :procedure)) => :list
   (apply append
     (map (lambda (st)
            (def stid (symbol->string (.get st identity)))
@@ -412,7 +412,7 @@
          steps)))
 
 ;; Pure conversion from a VerificationSubject POO object to ASCENT MR01-MR06 sources.
-(def (subject->governance-sources subject)
+(def (subject->governance-sources subject) => :list
   (def sid (symbol->string (.get subject identity)))
   (def steps (.get subject steps))
   (list
@@ -452,7 +452,7 @@
 
 ;; Pure projector combining governance sources (from SysML v2 or VerificationSubject)
 ;; with live VerificationEvidenceRecordType observations from Fun-Flow execution.
-(def (governance+evidence->admission-sources gov-sources evidence-records)
+(def (governance+evidence->admission-sources (gov-sources : :list) (evidence-records : :list)) => :list
   (def ev-rows
     (map (lambda (ev)
            (list (sym->str (.get ev step))

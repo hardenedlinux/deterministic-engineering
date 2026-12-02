@@ -25,9 +25,9 @@
   BackpressureDesignReviewPolicyContract
   resource-model-initializer
   resource-model-profile-supported?)
-(def (unique? values) (null? (duplicates values)))
-(def (slots? value names)
-  (and (object? value) (andmap (cut .slot? value <>) names)))
+(def (unique? (items : :list)) => :boolean (null? (duplicates items)))
+(def (slots? value (names : :list)) => :boolean
+  (if (and (object? value) (andmap (cut .slot? value <>) names)) #t #f))
 ;; Finite authored model coverage. Admission and execution use this one table;
 ;; neither capacity nor a Profile label can select an undeclared initializer.
 (def ResourceModelInitializers
@@ -42,8 +42,8 @@
    (let (selected
          (assoc (list (.get value capacity) (.get value queue)) (.ref ResourceModelInitializers mode)))
      (and selected (cdr selected)))))
-(def (resource-model-profile-supported? value mode)
-  (and (resource-model-initializer value mode) #t))
+(def (resource-model-profile-supported? value mode) => :boolean
+  (if (resource-model-initializer value mode) #t #f))
 (def RustModelShape
   (.cc BackpressureModelShape 'responsibilities
        (.+
@@ -52,17 +52,19 @@
           design: String
           trajectories: (List String)
           state-map: (List LibrarySymbolPair)))))
-(def (complete-state-map? value inherited-model)
+(def (complete-state-map? value inherited-model) => :boolean
   (def mapping (.get value state-map))
   (def states (.get value lifecycle))
-  (and
-   (unique? states)
-   (= (length mapping) (length states))
-   (unique? (map car mapping))
-   (andmap
-    (lambda (row)
-      (and (memq (car row) states) (memq (cadr row) (.get inherited-model lifecycle))))
-    mapping)))
+  (if (and
+       (unique? states)
+       (= (length mapping) (length states))
+       (unique? (map car mapping))
+       (andmap
+        (lambda (row)
+          (and (memq (car row) states) (memq (cadr row) (.get inherited-model lifecycle))))
+        mapping))
+      #t
+      #f))
 (def RustResourceModelContract
   (library-definition-contract
    'rust-resources/model
@@ -280,7 +282,7 @@
          required-roles: (List Symbol)
          conditions: (List LibraryPremiseContract)
          limitations: (List String))))
-(def (policy-shape identity-value products duties)
+(def (policy-shape (identity-value : :symbol) (products : :list) (duties : :list))
   (refine
    PolicyShape
    (lambda (value location)
@@ -350,20 +352,22 @@
     integrate: [(Function (list (.get BackpressureIntegrationContract value-contract))
                    (list TokioRayonParentModel LibraryReferenceContract))]))
 (defstruct model-normalization (graph) final: #t)
-(def (closed-model-scope? value)
-  (and
-    (object? value)
-    (.slot? value 'validation)
-    (model-normalization? (.get value validation))
-    (let (graph (model-normalization-graph (.get value validation)))
-      (and
-        (closed? graph)
-        (equal? (closed-names graph) '(scope))
-        (let* ((canonical (closed-ref graph 'scope))
-               (names (.all-slots canonical)))
+(def (closed-model-scope? value) => :boolean
+  (if (and
+        (object? value)
+        (.slot? value 'validation)
+        (model-normalization? (.get value validation))
+        (let (graph (model-normalization-graph (.get value validation)))
           (and
-            (= (length (.all-slots value)) (1+ (length names)))
-            (andmap (lambda (name) (eq? (.ref value name) (.ref canonical name))) names)))))))
+            (closed? graph)
+            (equal? (closed-names graph) '(scope))
+            (let* ((canonical (closed-ref graph 'scope))
+                   (names (.all-slots canonical)))
+              (and
+                (= (length (.all-slots value)) (1+ (length names)))
+                (andmap (lambda (name) (eq? (.ref value name) (.ref canonical name))) names))))))
+      #t
+      #f))
 (define-type
   (TokioRayonScopeType @ Type.)
   identity: 'tokio-rayon/scope

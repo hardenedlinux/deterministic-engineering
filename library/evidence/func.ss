@@ -137,7 +137,7 @@
 
 ;; Pure projection of selected declarations. Source installation below is the
 ;; explicit native Session effect; the projection grants no method attestation.
-(def (resource-review-sources entry profile usage snapshot scopes)
+(def (resource-review-sources entry profile usage snapshot scopes) => :list
   (unless (and (object? entry) (object? profile))
     (error "resource-review-sources expects POO entry and profile objects"))
   (unless (and (symbol? usage) (string? snapshot) (> (string-length snapshot) 0))

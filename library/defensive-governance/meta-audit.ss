@@ -22,7 +22,7 @@
    ((null? value) '())
    (else (error "unsupported defensive-governance fact cell" value))))
 
-(def (run-governance-ascent-program prog-val decl label replacements)
+(def (run-governance-ascent-program prog-val decl (label : :string) replacements)
   (def expected (.ref prog-val 'source-handles))
   (unless (and (list? replacements)
                (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)

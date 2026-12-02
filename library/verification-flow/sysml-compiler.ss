@@ -29,13 +29,13 @@
   compile-sysml-subject-by-key
   sysml-projected->compiled-subjects)
 
-(def (split-csv-s s)
+(def (split-csv-s s) => :list
   (if (or (not (string? s)) (= (string-length s) 0))
     '()
     (filter (lambda (p) (> (string-length p) 0))
             (map string-trim (string-split s #\,)))))
 
-(def (family-obj-for-id fam-id)
+(def (family-obj-for-id (fam-id : :symbol))
   (cond
    ((eq? fam-id 'de-quint) DeQuintTaskFamily)
    ((eq? fam-id 'de-lean-poo) DeLeanPooTaskFamily)
@@ -43,7 +43,7 @@
    ((eq? fam-id 'de-native-oracle) DeNativeOracleTaskFamily)
    (else (error "unknown verification method family in SysML spec" fam-id))))
 
-(def (parse-nat-attr attrs key default)
+(def (parse-nat-attr (attrs : :list) (key : :string) default)
   (let ((raw (alist-ref attrs key #f)))
     (if (not raw)
       default
@@ -52,7 +52,7 @@
           n
           (error "SysML verification attribute must be a positive exact integer" key raw))))))
 
-(def (require-safe-sysml-path! key raw)
+(def (require-safe-sysml-path! (key : :string) raw)
   (if (or (not (string? raw)) (= (string-length (string-trim raw)) 0))
     ""
     (let ((trimmed (string-trim raw)))
@@ -63,7 +63,7 @@
           (error "SysML verification path attribute must be a contained repo-relative path" key raw))
         canon))))
 
-(def (require-safe-sysml-ident! key raw)
+(def (require-safe-sysml-ident! (key : :string) raw) => :string
   (if (or (not (string? raw)) (= (string-length (string-trim raw)) 0))
     ""
     (let ((trimmed (string-trim raw)))
@@ -71,7 +71,7 @@
         (error "SysML verification identifier attribute failed safe-identifier-token?" key raw))
       trimmed)))
 
-(def (target-spec->payload tspec)
+(def (target-spec->payload tspec) => :list
   (def fam (.get tspec family))
   (def attrs (.get tspec attrs))
   (cond
@@ -135,7 +135,7 @@
 
 ;; Compile an ordered list of target specs into (values compiled-steps sequential-flow),
 ;; starting from VerificationInputEnvelopeType and chaining via flow-then.
-(def (compile-arm arm-name tspecs)
+(def (compile-arm (arm-name : :string) (tspecs : :list))
   (unless (pair? tspecs)
     (error "cannot compile empty Fun-Flow DAG arm" arm-name))
   (def head-step (compile-target-spec (car tspecs) VerificationInputEnvelopeType))
@@ -155,7 +155,7 @@
               (+ idx 1)))))
   (values all-steps combined-flow))
 
-(def (find-target-spec tspecs name)
+(def (find-target-spec (tspecs : :list) (name : :string))
   (let loop ((xs tspecs))
     (cond
      ((null? xs) #f)
@@ -165,7 +165,7 @@
 ;; Partition subject targets into 1 or 2 arms respecting ALL declared SysML v2
 ;; dag-edges (producer -> consumer) via topological sort, failing closed on unknown
 ;; endpoints or cycles while guaranteeing depth <= 1 BranchContract.
-(def (partition-target-arms tspecs dag-edges)
+(def (partition-target-arms (tspecs : :list) (dag-edges : :list))
   ;; Fail closed on duplicate target step names before arm compilation.
   (let ((seen (make-hash-table)))
     (for-each
@@ -212,11 +212,11 @@
       (values (list (car tspecs)) (cdr tspecs))
       (values tspecs '()))))
 
-(def (subject-spec->mutability spec)
+(def (subject-spec->mutability spec) => :list
   (map (lambda (ts) (list (.get ts name) (.get ts mutability)))
        (.get spec targets)))
 
-(def (subject-spec->input-files spec)
+(def (subject-spec->input-files spec) => :list
   (map (lambda (ts) (cons (.get ts name) (.get ts input-files)))
        (.get spec targets)))
 
@@ -283,7 +283,7 @@
 (def (compile-sysml-subject-by-key projected subject-key)
   (compile-sysml-subject-spec (find-sysml-subject-spec projected subject-key)))
 
-(def (sysml-projected->compiled-subjects projected)
+(def (sysml-projected->compiled-subjects projected) => :list
   (def seen-keys (make-hash-table))
   (def seen-ids (make-hash-table))
   (map (lambda (spec)

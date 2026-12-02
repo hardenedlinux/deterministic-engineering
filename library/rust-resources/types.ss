@@ -45,106 +45,114 @@
   resource-model-profile-supported?
   resource-model-initializer
   BackpressureScopeContract)
-(def (unique? values) (null? (duplicates values)))
-(def (slots? value names)
-  (and (object? value) (andmap (cut .slot? value <>) names)))
-(def (resource-profile? value)
-  (and
-   (slots?
-    value
-    '(identity
-      capacity
-      queue
-      item
-      fixed
-      budget
-      cache-bytes
-      factors
-      workload
-      runtime
-      inventory
-      tokio-workers
-      rayon-workers
-      cpu-budget
-      lock))
-   (symbol? (.ref value 'identity))
-   (andmap
-    (lambda (key)
-      (let (v (.ref value key))
-        (and (integer? v) (exact? v) (> v 0))))
-    '(capacity queue item budget tokio-workers rayon-workers cpu-budget))
-   (andmap
-    (lambda (key)
-      (let (v (.ref value key))
-        (and (integer? v) (exact? v) (>= v 0))))
-    '(fixed cache-bytes))
-   (resource-model-profile-supported? value 'normal)
-   (list? (.ref value 'factors))
-   (andmap symbol? (.ref value 'factors))
-   (unique? (.ref value 'factors))
-   (memq 'bounded-retention (.ref value 'factors))
-   (andmap (lambda (key) (string? (.ref value key))) '(workload runtime inventory lock))))
-(def (native-profile? value)
-  (and
-   (resource-profile? value)
-   (equal? (.ref value 'runtime) "current-thread/rayon1/unwind")
-   (equal? (.ref value 'inventory) "unique-owned-payload/permit")
-   (equal? (.ref value 'lock) "captured-by-native-method")
-   (equal?
-    (.ref value 'workload)
-    (string-append "controlled-six-case-suite/" (number->string (.ref value 'item))))
-   (andmap
-    (cut memq <> (.ref value 'factors))
-    '(bounded-retention
-      tokio
-      rayon
-      normal-handoff
-      admission-cancellation
-      abandoned-result
-      caller-abort
-      cleanup-full
-      caller-owned-permit))
-   (andmap
-    (lambda (key) (= (.ref value key) 1))
-    '(capacity queue tokio-workers rayon-workers cpu-budget))
-   (= (.ref value 'cache-bytes) 0)
-   (<= (.ref value 'item) 4096)))
-(def (entry? value)
-  (and
-   (object? value)
-   (.slot? value 'contract)
-   (cond
-    ((eq? (.get value contract) RustResourceModelContract)
-     ((.ref (.get RustResourceModelContract value-contract) '.element?) value))
-    ((eq? (.get value contract) BackpressureIntegrationContract)
-     ((.ref (.get BackpressureIntegrationContract value-contract) '.element?) value))
-    (else #f))))
-(def (native-context? value)
-  (and
-   (slots? value '(root entry profile crate cargo rustc mode usage snapshot scopes))
-   (entry? (.ref value 'entry))
-   (native-profile? (.ref value 'profile))
-   (resource-model-profile-supported? (.ref value 'profile) (.ref value 'mode))
-   (andmap
-    (lambda (key) (let (v (.ref value key)) (and (string? v) (> (string-length v) 0))))
-    '(root crate cargo rustc snapshot))
-   (symbol? (.ref value 'usage))
-   (list? (.ref value 'scopes))
-   (andmap
-    (lambda (r)
-      (and
-       (list? r)
-       (= (length r) 3)
-       (eq? (car r) (.ref value 'usage))
-       (symbol? (cadr r))
-       (string? (caddr r))
-       (> (string-length (caddr r)) 0)))
-    (.ref value 'scopes))
-   (= (length (.ref value 'scopes)) 7)
-   (unique? (map cadr (.ref value 'scopes)))
-   (andmap
-    (cut member <> (map cadr (.ref value 'scopes)))
-    '(model arithmetic cache source runtime workload inventory))))
+(def (unique? (items : :list)) => :boolean (null? (duplicates items)))
+(def (slots? value (names : :list)) => :boolean
+  (if (and (object? value) (andmap (cut .slot? value <>) names)) #t #f))
+(def (resource-profile? value) => :boolean
+  (if (and
+       (slots?
+        value
+        '(identity
+          capacity
+          queue
+          item
+          fixed
+          budget
+          cache-bytes
+          factors
+          workload
+          runtime
+          inventory
+          tokio-workers
+          rayon-workers
+          cpu-budget
+          lock))
+       (symbol? (.ref value 'identity))
+       (andmap
+        (lambda (key)
+          (let (v (.ref value key))
+            (and (integer? v) (exact? v) (> v 0))))
+        '(capacity queue item budget tokio-workers rayon-workers cpu-budget))
+       (andmap
+        (lambda (key)
+          (let (v (.ref value key))
+            (and (integer? v) (exact? v) (>= v 0))))
+        '(fixed cache-bytes))
+       (resource-model-profile-supported? value 'normal)
+       (list? (.ref value 'factors))
+       (andmap symbol? (.ref value 'factors))
+       (unique? (.ref value 'factors))
+       (memq 'bounded-retention (.ref value 'factors))
+       (andmap (lambda (key) (string? (.ref value key))) '(workload runtime inventory lock)))
+      #t
+      #f))
+(def (native-profile? value) => :boolean
+  (if (and
+       (resource-profile? value)
+       (equal? (.ref value 'runtime) "current-thread/rayon1/unwind")
+       (equal? (.ref value 'inventory) "unique-owned-payload/permit")
+       (equal? (.ref value 'lock) "captured-by-native-method")
+       (equal?
+        (.ref value 'workload)
+        (string-append "controlled-six-case-suite/" (number->string (.ref value 'item))))
+       (andmap
+        (cut memq <> (.ref value 'factors))
+        '(bounded-retention
+          tokio
+          rayon
+          normal-handoff
+          admission-cancellation
+          abandoned-result
+          caller-abort
+          cleanup-full
+          caller-owned-permit))
+       (andmap
+        (lambda (key) (= (.ref value key) 1))
+        '(capacity queue tokio-workers rayon-workers cpu-budget))
+       (= (.ref value 'cache-bytes) 0)
+       (<= (.ref value 'item) 4096))
+      #t
+      #f))
+(def (entry? value) => :boolean
+  (if (and
+       (object? value)
+       (.slot? value 'contract)
+       (cond
+        ((eq? (.get value contract) RustResourceModelContract)
+         ((.ref (.get RustResourceModelContract value-contract) '.element?) value))
+        ((eq? (.get value contract) BackpressureIntegrationContract)
+         ((.ref (.get BackpressureIntegrationContract value-contract) '.element?) value))
+        (else #f)))
+      #t
+      #f))
+(def (native-context? value) => :boolean
+  (if (and
+       (slots? value '(root entry profile crate cargo rustc mode usage snapshot scopes))
+       (entry? (.ref value 'entry))
+       (native-profile? (.ref value 'profile))
+       (resource-model-profile-supported? (.ref value 'profile) (.ref value 'mode))
+       (andmap
+        (lambda (key) (let (v (.ref value key)) (and (string? v) (> (string-length v) 0))))
+        '(root crate cargo rustc snapshot))
+       (symbol? (.ref value 'usage))
+       (list? (.ref value 'scopes))
+       (andmap
+        (lambda (r)
+          (and
+           (list? r)
+           (= (length r) 3)
+           (eq? (car r) (.ref value 'usage))
+           (symbol? (cadr r))
+           (string? (caddr r))
+           (> (string-length (caddr r)) 0)))
+        (.ref value 'scopes))
+       (= (length (.ref value 'scopes)) 7)
+       (unique? (map cadr (.ref value 'scopes)))
+       (andmap
+        (cut member <> (map cadr (.ref value 'scopes)))
+        '(model arithmetic cache source runtime workload inventory)))
+      #t
+      #f))
 (def PositiveCount
   (yuanxu-predicate-type
    'rust-resources/positive-count
@@ -171,7 +179,7 @@
          runtime: LibraryNonemptyString
          inventory: LibraryNonemptyString
          lock: LibraryNonemptyString)))
-(def (bounded-profile-shape predicate-value)
+(def (bounded-profile-shape (predicate-value : :procedure))
   (refine
    ResourceProfileShape
    (lambda (value location)
@@ -226,7 +234,7 @@
     file-digest
     value-digest
     write-json))
-(def (same-type identity-value expected)
+(def (same-type (identity-value : :symbol) expected)
   (yuanxu-predicate-type identity-value (lambda (value) (eq? value expected))))
 (def RustResourcesConfigShape
   (.cc ObjectContract. 'responsibilities

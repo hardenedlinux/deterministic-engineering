@@ -41,10 +41,10 @@
 
 ;; ── Pure Normalization Helpers (Zero I/O, Zero Eval) ─────────────────────────
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (tok->str v)
+(def (tok->str v) => :string
   (cond
    ((string? v) v)
    ((symbol? v) (symbol->string v))
@@ -96,8 +96,8 @@
 (def (as-nonneg-int v (default 0))
   (if (and (exact-integer? v) (>= v 0)) v default))
 
-(def (alist-like? v)
-  (and (list? v) (pair? v) (andmap pair? v)))
+(def (alist-like? v) => :boolean
+  (if (and (list? v) (pair? v) (andmap pair? v)) #t #f))
 
 (def (state-container->pairs v)
   (cond
@@ -109,7 +109,7 @@
     (map (lambda (p) (cons (tok->str (car p)) (cdr p))) v))
    (else '())))
 
-(def (strip-namespace-prefix key)
+(def (strip-namespace-prefix (key :- :string)) => :string
   (let ((idx (string-contains key "::")))
     (if idx
       (substring key (+ idx 2) (string-length key))
@@ -171,7 +171,7 @@
   (list-sort (lambda (a b) (string<? (car a) (car b)))
              (map (lambda (k) (cons k (hash-get flat k))) (hash-keys flat))))
 
-(def (project-state-keys norm-state keys)
+(def (project-state-keys (norm-state :- :list) (keys :- :list))
   (map (lambda (k)
          (let ((hit (assoc k norm-state)))
            (cons k (if hit (cdr hit) '.__absent__))))
@@ -236,7 +236,7 @@
 
 ;; ── P4-T2 Pure Scheme 2-Row DP LCS Quint ITF <-> Runtime Value Aligner ───────
 
-(def (lcs-length-vec a-vec a-len b-vec b-len)
+(def (lcs-length-vec (a-vec :- :vector) (a-len :- :fixnum) (b-vec :- :vector) (b-len :- :fixnum))
   (if (or (= a-len 0) (= b-len 0))
     0
     (let ((prev (make-vector (+ b-len 1) 0))
@@ -442,7 +442,7 @@
    ((null? value) '())
    (else (error "unsupported trace-conformance fact cell" value))))
 
-(def (run-trace-conformance-ascent replacements)
+(def (run-trace-conformance-ascent (replacements : :list))
   (def prepared (map (lambda (e) (cons (car e) (copy-tc-fact (cdr e)))) replacements))
   (def session (gerbil-ascent-open-session TraceConformanceProgram))
   (def res (gerbil-ascent-session-replace-sources! session prepared))
@@ -773,7 +773,7 @@
   (def findings (.get res tc-findings))
   (def p4-t1 (.get res p4-t1-metrics))
   (def p4-t2 (.get res p4-t2-metrics))
-  (def (rule-findings rid)
+  (def (rule-findings (rid :- :string))
     (filter (lambda (row) (equal? (car row) rid)) findings))
   (def header
     (append

@@ -22,7 +22,7 @@
         enforce-strict-rule-ids?: #t
         default-subdomain-toggle: "auto")))
 
-(def (mk-subdomain-profile sub prof prefix pathols dtog)
+(def (mk-subdomain-profile (sub : :string) (prof : :string) (prefix : :string) (pathols : :list) (dtog : :string))
   (validate DeSubdomainProfileContractType
     (.o subdomain: sub
         profile: prof

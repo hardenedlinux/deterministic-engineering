@@ -188,7 +188,7 @@
   (let ((len (string-length raw-pattern))
         (seen (make-hash-table))
         (stems '()))
-    (def (record! buf)
+    (def (record! (buf :- :list))
       (when (>= (length buf) 4)
         (let ((s (string-downcase (list->string (reverse buf)))))
           (unless (or (member s '("error" "tests" "test" "from" "with" "this" "that" "true" "false"))

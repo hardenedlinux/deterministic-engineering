@@ -21,7 +21,7 @@
         (only-in "storage-scanner.ss" scan-file-storage-hotspots)
         (only-in "contract-validator.ss" validate-hotspots-against-rule-contract))
 
-(def (default-strip-code-only lang line)
+(def (default-strip-code-only (lang :- :string) line)
   (let ((t (string-trim (or line ""))))
     (cond
      ((and (equal? lang "python") (string-prefix? "#" t)) "")
@@ -33,27 +33,29 @@
         EngineeringMetrics.
         scan-repo-sources-adp-metrics)
 
-(def (opt-slot obj key default)
+(def (opt-slot obj (key :- :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (str-has? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains hay needle) #t #f)))
+(def (str-has? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains hay needle))
+    #t
+    #f))
 
-(def (str-has-any? hay needles)
+(def (str-has-any? hay (needles :- :list))
   (let loop ((xs needles))
     (cond
      ((null? xs) #f)
      ((str-has? hay (car xs)) #t)
      (else (loop (cdr xs))))))
 
-(def (take-chars str n)
+(def (take-chars (str :- :string) (n :- :fixnum)) => :string
   (if (<= (string-length str) n) str (substring str 0 n)))
 
 (def (split-lines text)
@@ -84,7 +86,7 @@
      ((or (string-suffix? ".ss" p) (string-suffix? ".scm" p)) "scheme")
      (else #f))))
 
-(def (rust-option-chain? code)
+(def (rust-option-chain? (code :- :string))
   (and (not (str-has? code ".ok()"))
        (or (str-has-any? code '(".get(" ".remove(" ".as_str()" ".as_deref()" ".strip_prefix("
                                 ".strip_suffix(" ".and_then(" ".first()" ".last()"
@@ -93,7 +95,7 @@
                                 ".to_str()" ".filter(" ".map("))
            (string-prefix? ".unwrap_or_default()" code))))
 
-(def (rust-fn-def-line? code)
+(def (rust-fn-def-line? (code :- :string))
   (or (string-prefix? "fn " code)
       (string-prefix? "pub fn " code)
       (string-prefix? "pub(crate) fn " code)
@@ -150,7 +152,7 @@
   nine-pillar-scorecard: '()
   action-authorized?: #f)
 
-(def (mk-hotspot path line lang rule-id pathology severity de-module excerpt in-focus?)
+(def (mk-hotspot (path :- :string) (line :- :fixnum) (lang :- :string) (rule-id :- :string) (pathology :- :string) (severity :- :string) (de-module :- :string) (excerpt :- :string) (in-focus? :- :boolean))
   (.o (:: @ AdpHotspot.)
       (path := path)
       (line := line)
@@ -162,9 +164,9 @@
       (excerpt := (take-chars (string-trim excerpt) 120))
       (in-focus? := in-focus?)))
 
-(def (scan-line-rules path line-num lang raw-line code prev-window next-code in-focus?)
+(def (scan-line-rules (path :- :string) (line-num :- :fixnum) (lang :- :string) (raw-line :- :string) (code :- :string) (prev-window :- :string) (next-code :- :string) (in-focus? :- :boolean))
   (let ((hits '()))
-    (def (emit! rid pathol sev mod)
+    (def (emit! (rid :- :string) (pathol :- :string) (sev :- :string) (mod :- :string))
       (set! hits (cons (mk-hotspot path line-num lang rid pathol sev mod raw-line in-focus?) hits)))
     (cond
      ;; ── Python AI Defensive Programming Rules ──
@@ -251,7 +253,7 @@
         (emit! "ADP-P1-SCHEME-SILENT-CATCH" "P1-masking" "high" "adp-p1-silent-fallback-on-defect"))))
     (reverse hits)))
 
-(def (scan-one-file path text in-focus?
+(def (scan-one-file (path :- :string) (text :- :string) (in-focus? :- :boolean)
                     (adp-core-enabled? #f)
                     (concurrency-enabled? #f)
                     (storage-enabled? #f)
@@ -307,7 +309,7 @@
                     (set! findings (append (reverse line-hits) findings)))
                   (loop (+ i 1)))))))))))
 
-(def (severity-rank sev)
+(def (severity-rank (sev :- :string)) => :fixnum
   (cond
    ((equal? sev "critical") 3)
    ((equal? sev "high") 2)
@@ -324,7 +326,7 @@
      ((not (equal? (.ref a 'path) (.ref b 'path))) (string<? (.ref a 'path) (.ref b 'path)))
      (else (< (.ref a 'line) (.ref b 'line))))))
 
-(def (format-density-per-kloc findings-count total-loc)
+(def (format-density-per-kloc (findings-count :- :fixnum) (total-loc :- :fixnum)) => :string
   (if (<= total-loc 0)
     "0.00"
     (let* ((scaled (quotient (* findings-count 100000) total-loc))
@@ -334,7 +336,7 @@
                      (if (< frac 10) "0" "")
                      (number->string frac)))))
 
-(def (compute-robustness-grade findings-count total-loc p1-count p2-count diff-findings)
+(def (compute-robustness-grade (findings-count :- :fixnum) (total-loc :- :fixnum) (p1-count :- :fixnum) (p2-count :- :fixnum) (diff-findings :- :fixnum)) => :string
   (let ((scaled (if (<= total-loc 0) 0 (quotient (* findings-count 100000) total-loc))))
     (cond
      ((or (> diff-findings 0) (> scaled 2500)) "F")
@@ -343,7 +345,7 @@
      ((or (> scaled 100) (> (+ p1-count p2-count) 0)) "B")
      (else "A"))))
 
-(def (take-at-most xs n)
+(def (take-at-most (xs :- :list) (n :- :fixnum))
   (let loop ((rest xs) (k n) (acc '()))
     (if (or (null? rest) (<= k 0))
       (reverse acc)
@@ -353,14 +355,14 @@
 ;;; `EngineeringMetrics.` (`lambda-aitia.engineering-metrics.v1`).
 (def (scan-repo-sources-adp-metrics
       source-samples
-      focus-paths
+      (focus-paths : :list)
       de-library-rev
       de-catalog-digest
-      de-catalog-total-modules
-      de-catalog-activated-modules
-      formal-models-verified
-      confirmed-repro-witnesses
-      diff-findings-count
+      (de-catalog-total-modules : :fixnum)
+      (de-catalog-activated-modules : :fixnum)
+      (formal-models-verified : :fixnum)
+      (confirmed-repro-witnesses : :fixnum)
+      (diff-findings-count : :fixnum)
       (concurrency-enabled? #f)
       (subdomain-toggle-spec "discover")
       (enabled-subdomains '())

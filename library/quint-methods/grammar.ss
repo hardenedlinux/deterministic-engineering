@@ -27,11 +27,11 @@
 ;; Parser-verified structural rewriting via gerbil-parser's SpanEdit engine:
 ;; inserts a new Quint declaration before the closing brace (UTF-8 byte offset)
 ;; and re-parses the resulting source through parse-quint-core (failing closed on syntax error).
-(def (require-non-empty-quint-fragment value ctx-label)
+(def (require-non-empty-quint-fragment value (ctx-label : :string))
   (unless (and (string? value) (> (string-length (string-trim value)) 0))
     (error "Quint SpanEdit requires a non-empty fragment" ctx-label)))
 
-(def (quint-span-append-decl source decl-text)
+(def (quint-span-append-decl (source : :string) decl-text)
   (require-non-empty-quint-fragment decl-text "quint-span-append-decl")
   (def mod-info (quint-cst-module-info source))
   (def close-pos (cdr (assq 'close-brace mod-info)))
@@ -44,7 +44,7 @@
 ;; Parser-verified monotonic safety strengthening via CST byte spans:
 ;; locates `val safety = <body>` via gerbil-parser CST events and rewrites it to
 ;; `val safety = (<body>) and (<extra-expr>)`.
-(def (quint-span-strengthen-safety source extra-expr)
+(def (quint-span-strengthen-safety (source : :string) extra-expr)
   (require-non-empty-quint-fragment extra-expr "quint-span-strengthen-safety")
   (def decls (quint-cst-declarations source))
   (def safety-decl (find-decl-by-name decls "safety"))
@@ -62,7 +62,7 @@
 
 ;; Parser-verified step extension via CST byte spans:
 ;; locates `action step = ...` via gerbil-parser CST events and merges `<extra-branch>`.
-(def (quint-span-extend-step source extra-branch)
+(def (quint-span-extend-step (source : :string) extra-branch)
   (require-non-empty-quint-fragment extra-branch "quint-span-extend-step")
   (def decls (quint-cst-declarations source))
   (def step-decl (find-decl-by-name decls "step"))
@@ -84,7 +84,7 @@
     (lambda (next-src) (quint-verify-source-or-error next-src extra-branch))))
 
 ;; Helper: find byte index of first '{' (123) and last '}' (125) inside [start, end).
-(def (find-brace-bounds bytes start end)
+(def (find-brace-bounds (bytes : :u8vector) (start : :fixnum) (end : :fixnum)) => :pair
   (def open-pos
     (let loop ((i start))
       (cond
@@ -99,24 +99,26 @@
        (else (loop (- i 1))))))
   (cons open-pos close-pos))
 
-(def (require-brace-bounds bytes start end context-label)
+(def (require-brace-bounds (bytes : :u8vector) (start : :fixnum) (end : :fixnum) (context-label : :string)) => :pair
   (def bounds (find-brace-bounds bytes start end))
   (unless (and (car bounds) (cdr bounds))
     (error "Expected brace-delimited Quint block for structural SpanEdit" context-label))
   bounds)
 
-(def (decl-collision-key d)
+(def (decl-collision-key (d : :list))
   (def k (cdr (assq 'kind d)))
   (if (eq? k 'ImportDeclaration)
     #f
     (cdr (assq 'name d))))
 
-(def (mergeable-decl? d)
+(def (mergeable-decl? (d : :list)) => :boolean
   (def k (cdr (assq 'kind d)))
   (def nm (cdr (assq 'name d)))
-  (or (eq? k 'ImportDeclaration)
-      (and (eq? k 'TypeDeclaration) (equal? nm "State"))
-      (and (eq? k 'OpDeclaration) (member nm '("init" "step" "safety")))))
+  (if (or (eq? k 'ImportDeclaration)
+          (and (eq? k 'TypeDeclaration) (equal? nm "State"))
+          (and (eq? k 'OpDeclaration) (member nm '("init" "step" "safety"))))
+      #t
+      #f))
 
 (def (unquote-quint-string s)
   (if (and (string? s) (>= (string-length s) 2)
@@ -385,7 +387,7 @@
 ;; together with the verified gerbil-parser LR CST so Scheme NEVER duplicates
 ;; state, guards, transitions, safety, traces, or countermodels.
 
-(def (qnt-split-lines str)
+(def (qnt-split-lines (str : :string))
   (def len (string-length str))
   (let loop ((i 0) (start 0) (acc '()))
     (cond
@@ -396,10 +398,10 @@
         (loop (+ i 1) (+ i 1) (cons (substring str start end) acc))))
      (else (loop (+ i 1) start acc)))))
 
-(def (qnt-after-prefix s prefix)
+(def (qnt-after-prefix (s : :string) (prefix : :string)) => :string
   (substring s (string-length prefix) (string-length s)))
 
-(def (qnt-find-substr hay needle (start 0))
+(def (qnt-find-substr (hay : :string) (needle : :string) (start 0))
   (def hlen (string-length hay))
   (def nlen (string-length needle))
   (let loop ((i start))
@@ -408,7 +410,7 @@
      ((equal? (substring hay i (+ i nlen)) needle) i)
      (else (loop (+ i 1))))))
 
-(def (qnt-extract-kv line key)
+(def (qnt-extract-kv (line : :string) (key : :string))
   (def marker (string-append key "="))
   (def pos (qnt-find-substr line marker))
   (if (not pos)
@@ -426,7 +428,7 @@
             (substring line vstart i)
             (loop (+ i 1)))))))))
 
-(def (qnt-first-token s)
+(def (qnt-first-token (s : :string))
   (def trimmed (string-trim s))
   (def len (string-length trimmed))
   (let loop ((i 0))

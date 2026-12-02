@@ -27,14 +27,14 @@
   DeOrgContractsConfigType
   DeOrgContractsScopeType)
 
-(def (ascii-digit? ch)
-  (and (char>=? ch #\0) (char<=? ch #\9)))
+(def (ascii-digit? (ch :- :char)) => :boolean
+  (if (and (char>=? ch #\0) (char<=? ch #\9)) #t #f))
 
-(def (ascii-upper? ch)
-  (and (char>=? ch #\A) (char<=? ch #\Z)))
+(def (ascii-upper? (ch :- :char)) => :boolean
+  (if (and (char>=? ch #\A) (char<=? ch #\Z)) #t #f))
 
-(def (ascii-upper-alnum? ch)
-  (or (ascii-upper? ch) (ascii-digit? ch)))
+(def (ascii-upper-alnum? (ch :- :char)) => :boolean
+  (if (or (ascii-upper? ch) (ascii-digit? ch)) #t #f))
 
 ;;; Pure structural predicate for canonical `DET-YYYY-NNN` detection IDs.
 (def (valid-detection-id-syntax? s)

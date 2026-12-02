@@ -16,7 +16,7 @@
         (rename-in "monitoring-projection.ss"
                    (project-nine-pillar-monitoring mp-project-nine-pillar-monitoring)
                    (project-adaptive-hunting-monitoring mp-project-adaptive-hunting-monitoring))
-        "trace-conformance.ss"
+        (prefix-in "trace-conformance.ss" tc-)
         (prefix-in "nine-pillars.ss" np-))
 (export VerificationFlow)
 
@@ -82,15 +82,15 @@
         project-nine-pillar-monitoring: mp-project-nine-pillar-monitoring
         dossier->org-report: np-dossier->org-report
         parse-nine-pillars-org-bindings: np-parse-nine-pillars-org-bindings
-        trace-conformance-catalog: TraceConformanceCatalog
-        lookup-trace-conformance-spec: lookup-trace-conformance-spec
-        trace-conformance-program: TraceConformanceProgram
-        evaluate-trace-conformance-closure: evaluate-trace-conformance-closure
-        evaluate-runtime-trace-transitions: evaluate-runtime-trace-transitions
-        align-itf-and-runtime-traces-lcs: align-itf-and-runtime-traces-lcs
-        project-trace-conformance-context-org: project-trace-conformance-context-org
-        trace-conformance-dossier->org-report: trace-conformance-dossier->org-report
-        enrich-monitoring-with-trace-conformance: enrich-monitoring-with-trace-conformance
+        trace-conformance-catalog: tc-TraceConformanceCatalog
+        lookup-trace-conformance-spec: tc-lookup-trace-conformance-spec
+        trace-conformance-program: tc-TraceConformanceProgram
+        evaluate-trace-conformance-closure: tc-evaluate-trace-conformance-closure
+        evaluate-runtime-trace-transitions: tc-evaluate-runtime-trace-transitions
+        align-itf-and-runtime-traces-lcs: tc-align-itf-and-runtime-traces-lcs
+        project-trace-conformance-context-org: tc-project-trace-conformance-context-org
+        trace-conformance-dossier->org-report: tc-trace-conformance-dossier->org-report
+        enrich-monitoring-with-trace-conformance: tc-enrich-monitoring-with-trace-conformance
         project-adaptive-hunting-monitoring: mp-project-adaptive-hunting-monitoring
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId

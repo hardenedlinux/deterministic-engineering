@@ -17,14 +17,14 @@
 (.defgeneric quint-model-readme (model qnt-source))
 (.defgeneric quint-guard-audit (model qnt-source))
 
-(def (dedup-syms xs)
+(def (dedup-syms (xs : :list))
   (let loop ((rest xs) (seen '()) (acc '()))
     (cond
      ((null? rest) (reverse acc))
      ((memq (car rest) seen) (loop (cdr rest) seen acc))
      (else (loop (cdr rest) (cons (car rest) seen) (cons (car rest) acc))))))
 
-(def (assert-safe-quint-cli-args! file-name mod-name countermodels)
+(def (assert-safe-quint-cli-args! (file-name : :string) (mod-name : :string) (countermodels : :list))
   (when (string-prefix? "-" file-name)
     (error "quint-methods: leading '-' flag injection rejected" file-name))
   (unless (safe-quint-ident? mod-name)

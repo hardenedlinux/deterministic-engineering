@@ -20,8 +20,8 @@
         converge-defense-graph
         apply-defense-runtime-profile)
 
-(def (monotonic-require-meet a b) (or a b))
-(def (monotonic-forbid-meet a b) (and a b))
+(def (monotonic-require-meet (a : :boolean) (b : :boolean)) => :boolean (if (or a b) #t #f))
+(def (monotonic-forbid-meet (a : :boolean) (b : :boolean)) => :boolean (if (and a b) #t #f))
 
 (def DefenseSlotSpecs
   (list

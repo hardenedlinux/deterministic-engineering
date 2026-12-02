@@ -45,8 +45,8 @@
       (if (and (not (.get value parent)) (eq? (.get value identity) family))
           '()
           (list (.o kind: 'backpressure/generic-parent-or-identity path: location)))))))
-(def (backpressure-model? value)
-  (element? (.get BackpressureModelContract value-contract) value))
+(def (backpressure-model? value) => :boolean
+  (if (element? (.get BackpressureModelContract value-contract) value) #t #f))
 (def BackpressureConfigContract
   (.cc YuanxuContract. 'identity 'backpressure-memory/config
        'value-contract (.cc ObjectContract. 'responsibilities

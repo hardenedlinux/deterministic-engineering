@@ -35,18 +35,20 @@
 
 (def +max-de-org-catalog-bytes+ 262144)
 
-(def (opt-slot obj key default)
+(def (opt-slot obj (key :- :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (str-has-ci? hay needle)
-  (and (non-empty-str? hay)
-       (non-empty-str? needle)
-       (if (string-contains (string-downcase hay) (string-downcase needle)) #t #f)))
+(def (str-has-ci? hay needle) => :boolean
+  (if (and (non-empty-str? hay)
+           (non-empty-str? needle)
+           (string-contains (string-downcase hay) (string-downcase needle)))
+    #t
+    #f))
 
 (def (split-lines text)
   (if (not (string? text))
@@ -103,7 +105,7 @@
   oracle-profiles: '()
   guidance: "")
 
-(def (derive-dispatch-profile sub qmod lmod explicit-prof)
+(def (derive-dispatch-profile (sub :- :string) (qmod :- :string) (lmod :- :string) (explicit-prof :- :string))
   (cond
    ((non-empty-str? explicit-prof) (string-downcase explicit-prof))
    ((equal? sub "compiler-soundness") "compiler-lowering-and-escape-soundness")
@@ -111,14 +113,14 @@
    ((and (non-empty-str? qmod) (not (non-empty-str? lmod))) "bounded-state-machine-protocol")
    (else "dual-protocol-and-conservation")))
 
-(def (derive-method-role explicit-role present? default-role)
+(def (derive-method-role explicit-role (present? :- :boolean) (default-role :- :string))
   (let ((r (string-downcase (or explicit-role ""))))
     (cond
      ((member r '("required" "optional" "not-applicable")) r)
      ((not present?) "not-applicable")
      (else default-role))))
 
-(def (derive-lean-core-bases prof explicit-bases)
+(def (derive-lean-core-bases (prof :- :string) (explicit-bases :- :list))
   (cond
    ((pair? explicit-bases) explicit-bases)
    ((equal? prof "compiler-lowering-and-escape-soundness")
@@ -141,7 +143,7 @@
       "DeterministicEngineering.Core.Conservation"
       "DeterministicEngineering.Core.Transport"))))
 
-(def (dispatch-profile->quint-responsibility prof qrole)
+(def (dispatch-profile->quint-responsibility (prof :- :string) (qrole :- :string)) => :string
   (cond
    ((equal? qrole "not-applicable") "")
    ((equal? prof "compiler-lowering-and-escape-soundness")
@@ -149,7 +151,7 @@
    (else
     "Explore finite-horizon interleavings, fire MR05 dropped-guard countermodels, and emit live ITF traces for P4-T2 runtime alignment (never claim unbounded forall-N proofs in Quint).")))
 
-(def (dispatch-profile->lean-responsibility prof lrole)
+(def (dispatch-profile->lean-responsibility (prof :- :string) (lrole :- :string)) => :string
   (cond
    ((equal? lrole "not-applicable") "")
    ((equal? prof "compiler-lowering-and-escape-soundness")
@@ -159,7 +161,7 @@
    (else
     "Prove unbounded forall-N algebraic/conservation invariants, LeanPoo ObjectContract.refine monotonicity, and Core.Transport frame rules.")))
 
-(def (dispatch-profile->bridge-kind prof)
+(def (dispatch-profile->bridge-kind (prof :- :string)) => :string
   (cond
    ((equal? prof "compiler-lowering-and-escape-soundness") "typed-ir-to-lean-and-quint")
    ((equal? prof "aeneas-llbc-functional-verification") "aeneas-llbc-to-lean")
@@ -167,7 +169,7 @@
    ((equal? prof "bounded-state-machine-protocol") "quint-only-protocol")
    (else "itf-to-theorem-correspondence")))
 
-(def (org-rec-prop fof rec key (default ""))
+(def (org-rec-prop (fof :- :procedure) rec (key :- :string) (default ""))
   (let ((v (and rec (fof rec (string-append "property:" key)))))
     (if (string? v) (string-trim v) default)))
 
@@ -260,7 +262,7 @@
                 toggle-spec))
    (else '())))
 
-(def (resolve-de-subdomain-toggles entries toggle-spec)
+(def (resolve-de-subdomain-toggles (entries : :list) toggle-spec)
   (let* ((available
           (list-sort string<?
                      (delete-duplicates/hash
@@ -363,7 +365,7 @@
 ;;; Pure AI-driven scoring: modules activate ONLY from explicit AI choices
 ;;; (`explicit-modules`, AI `nlQuery`, AI-toggled `deSubdomains`, or AI-supplied
 ;;; `focusPaths` + `openEdbSignals`). ZERO machine-hardcoded default-on rules!
-(def (score-catalog-entry entry nl-corpus changed-paths open-edb-signals explicit-modules toggle-state)
+(def (score-catalog-entry entry (nl-corpus :- :string) (changed-paths :- :list) (open-edb-signals :- :list) (explicit-modules :- :list) toggle-state)
   (let* ((mid (.ref entry 'module-id))
          (sub (.ref entry 'subdomain))
          (langs (.ref entry 'languages))
@@ -419,7 +421,7 @@
 
 ;;; Returns list of `(score entry why-string)` sorted by descending score.
 (def (match-de-org-catalog-entries
-      entries nl-query changed-paths open-edb-signals explicit-modules
+      (entries : :list) nl-query changed-paths open-edb-signals explicit-modules
       (toggle-state #f))
   (let* ((eff-toggle (or toggle-state (resolve-de-subdomain-toggles entries "auto")))
          (nl-corpus
@@ -439,7 +441,7 @@
            entries)))
     (list-sort (lambda (a b) (> (car a) (car b))) scored)))
 
-(def (org-entry->formal-rec entry why-str rev-str)
+(def (org-entry->formal-rec entry (why-str :- :string) rev-str)
   (let* ((qrole (.ref entry 'quint-role))
          (lrole (.ref entry 'lean-role))
          (dprof (.ref entry 'dispatch-profile))
@@ -488,13 +490,13 @@
         (summary := (string-append "[" (.ref entry 'subdomain) "] "
                                    (.ref entry 'title) " — " (.ref entry 'guidance))))))
 
-(def (take-at-most-list xs cap)
+(def (take-at-most-list (xs :- :list) (cap :- :fixnum))
   (let loop ((rest xs) (n cap) (acc '()))
     (if (or (null? rest) (<= n 0))
       (reverse acc)
       (loop (cdr rest) (- n 1) (cons (car rest) acc)))))
 
-(def (build-catalog-menu entries avail-subs)
+(def (build-catalog-menu (entries :- :list) (avail-subs :- :list))
   (map (lambda (sub)
          (let ((sub-entries (filter (lambda (e) (equal? (.ref e 'subdomain) sub)) entries)))
            (.o (subdomain := sub)
