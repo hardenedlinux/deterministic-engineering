@@ -1,14 +1,60 @@
 # SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 # SPDX-License-Identifier: LGPL-2.1-or-later
-#+TITLE: Deterministic Engineering — Dynamic Modular Verification Catalog
-#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-library.v1
+#+TITLE: Deterministic Engineering — Dynamic Modular AI Anti-Defensive-Programming & Formal Verification Catalog
+#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-library.v2
 #+PROPERTY: OWNER deterministic-engineering
-#+DESCRIPTION: Declarative Emacs Org-mode verification catalog loaded dynamically at runtime by lambda-aitia from a pinned Git REV (DE_LIBRARY_ROOT / DE_LIBRARY_REV). Zero aitia recompilation is needed when adding or refining modules, natural-language triggers, ASP lenses, or Quint/Lean model references.
+#+DESCRIPTION: Declarative Emacs Org-mode verification catalog loaded dynamically at runtime by lambda-aitia from a pinned Git REV (DE_LIBRARY_ROOT / DE_LIBRARY_REV). Covers DE Pathologies P1-masking, P2-misplaced, P3-over-blocking, P4-bloat, G2 AI Defensive Programming controls, and verified Quint/Lean bases with zero aitia recompilation.
 
-* Bounded Cache & Capacity Contract Validation
+* [P1] Silent Fallback & Error Swallowing on Defect (c1.silent-fallback-on-defect)
+:PROPERTIES:
+:ID: de-mod:adp-p1-silent-fallback-on-defect
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:PATHOLOGY: P1-masking
+:MUTABILITY: M1-immutable
+:G2_CLASS: silent-fallback
+:SEVERITY: critical
+:LANGUAGES: python, rust, go, ts, c, cpp, scheme
+:NL_TRIGGERS: silent fallback, except pass, bare except, swallow error, unwrap_or_default, ok unwrap_or, return none on error, catch empty, ignore error, silent masking, defensive fallback, epistemic collapse
+:PATH_TOKENS: handler, client, loader, config, parse, transport, api, service, util
+:ASP_LENSES: defensive-swallow-candidate, storage-state-mutation
+:QUINT_MODEL_ID: engineering.defense.epistemic-state-lattice
+:QUINT_MODULE: epistemic_state_lattice
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice
+:LEAN_MODULE: DeterministicEngineering.Engineering.InformationFlowAndTms
+:INVARIANTS: safety
+:ORACLE_PROFILE: explicit-setup-defect-error, no-success-shaped-fallback, fail-closed-boundary
+:END:
+Detect AI-authored defensive programming that swallows missing data, parse failures, or exceptions into success-shaped empty/default/None returns (`except Exception: pass`, `.ok().unwrap_or(...)`, `catch {}`, `err != nil { return nil }`). Replace with a single trust-boundary parse returning explicit typed errors without mutating output state.
+
+* [P1] Last-Writer-Wins Overwrite of Contradictory State (c1.conflict-last-writer-wins)
+:PROPERTIES:
+:ID: de-mod:adp-p1-conflict-last-writer-wins
+:DE_MODULE: adp-p1-conflict-last-writer-wins
+:PATHOLOGY: P1-masking
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: silent-fallback
+:SEVERITY: high
+:LANGUAGES: python, rust, go, ts, scheme
+:NL_TRIGGERS: last writer wins, overwrite conflict, silent overwrite, duplicate key overwrite, merge conflict, state reconciliation, stale overwrite, competing update
+:PATH_TOKENS: state, store, registry, merge, sync, ledger, session, config
+:ASP_LENSES: storage-state-mutation, unsync-shared-mutation
+:QUINT_MODEL_ID: engineering.defense.epistemic-state-lattice
+:QUINT_MODULE: epistemic_state_lattice
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice
+:LEAN_MODULE: DeterministicEngineering.Engineering.InformationFlowAndTms
+:INVARIANTS: safety
+:ORACLE_PROFILE: preserve-explicit-conflict-state, reject-silent-lww-overwrite
+:END:
+Detect silent last-writer-wins overwrites that erase contradictory records or configuration updates without surfacing an explicit conflict or version/CAS mismatch.
+
+* [P1] Bounded Cache & Capacity Contract Validation
 :PROPERTIES:
 :ID: de-mod:bounded-cache-invariants
 :DE_MODULE: bounded-cache-invariants
+:PATHOLOGY: P1-masking
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
 :LANGUAGES: python, rust, go, c, cpp, ts
 :NL_TRIGGERS: cache, lru, evict, eviction, capacity, max_size, max_entries, negative capacity, bounded cache, pop missing key, KeyError, sentinel default
 :PATH_TOKENS: cache, lru, bounded_cache, evict, quota, capacity, pool
@@ -22,27 +68,14 @@
 :END:
 Verify that bounded caches and resource pools validate capacity boundaries (`<= 0`, negative) atomically before mutating stored entries, maintain strict occupancy bounds (`len <= max_size`), and preserve map/dict API contracts on missing keys (e.g., `pop(k)` without default raises `KeyError` rather than returning `None`).
 
-* C/C++ Memory Lifecycle & Aliasing Safety
-:PROPERTIES:
-:ID: de-mod:c-memory-lifecycle
-:DE_MODULE: c-memory-lifecycle
-:LANGUAGES: c, cpp
-:NL_TRIGGERS: malloc, calloc, realloc, free, self-assignment, alias, aliasing, lifetime, ownership, dangling pointer, memory leak, bounds check, string ownership, cjson
-:PATH_TOKENS: cjson, alloc, mem, pool, arena, heap, buffer, string
-:ASP_LENSES: unbounded-buffer-alloc, resource-lease-unbounded, unsync-shared-mutation
-:QUINT_MODEL_ID: engineering.concurrency.quiescence-resource-drain
-:QUINT_MODULE: concurrency_quiescence_drain
-:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/quiescence-resource-drain/QuiescenceResourceDrain
-:LEAN_MODULE: DeterministicEngineering.Core.Conservation
-:INVARIANTS: safety
-:ORACLE_PROFILE: self-assignment-aliasing, asan-ubsan-clean, allocation-failure-atomicity
-:END:
-Verify C/C++ heap ownership transitions across `malloc`/`realloc`/`free`, self-assignment (`dst == src`) aliasing before `free`, allocation-failure cleanup without dangling pointers, and bounds-checked writes using `cc-test -fsanitize=address,undefined` or `c++-test -fsanitize=address,undefined`.
-
-* Parser Boundedness, Escaping & Truncation Contracts
+* [P1] Parser Boundedness, Escaping & Truncation Contracts
 :PROPERTIES:
 :ID: de-mod:parser-boundedness-and-truncation
 :DE_MODULE: parser-boundedness-and-truncation
+:PATHOLOGY: P1-masking
+:MUTABILITY: M1-immutable
+:G2_CLASS: silent-fallback
+:SEVERITY: high
 :LANGUAGES: rust, go, c, cpp, python, ts
 :NL_TRIGGERS: parser, parse, diff parser, hunk, truncation, silent truncation, escape, unescape, codec, lexer, tokenizer, malformed input, slice bounds, utf8 boundary, doc contract drift
 :PATH_TOKENS: parse, parser, diff_parser, escape, lexer, token, decode, codec, format, syntax
@@ -56,10 +89,14 @@ Verify C/C++ heap ownership transitions across `malloc`/`realloc`/`free`, self-a
 :END:
 Verify that parsers, diff hunks, and codecs never silently drop or truncate data without an explicit status flag or error, maintain documented escaping/roundtrip contracts, and bound memory/line consumption cleanly.
 
-* API Contract & Boundary Validation
+* [P1] API Contract & Boundary Validation
 :PROPERTIES:
 :ID: de-mod:api-contract-and-boundary-validation
 :DE_MODULE: api-contract-and-boundary-validation
+:PATHOLOGY: P1-masking
+:MUTABILITY: M1-immutable
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
 :LANGUAGES: python, rust, go, ts, c, cpp
 :NL_TRIGGERS: api contract, boundary validation, off-by-one, integer overflow, underflow, invalid argument, precondition, postcondition, sentinel, default argument, invariant violation, state corruption
 :PATH_TOKENS: utils, api, contract, validate, schema, config, option, boundary
@@ -73,12 +110,121 @@ Verify that parsers, diff hunks, and codecs never silently drop or truncate data
 :END:
 Verify that public APIs check preconditions before mutating internal state, fail closed on invalid arguments without partial corruption, and distinguish omitted arguments from explicit `None`/`null`/zero values.
 
-* Async Cancellation, Permits & Backpressure Safety
+* [P2] Blind Retry on Unknown Remote Effect (c1.blind-retry-unknown-effect)
+:PROPERTIES:
+:ID: de-mod:adp-p2-blind-retry-unknown-effect
+:DE_MODULE: adp-p2-blind-retry-unknown-effect
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: python, rust, go, ts
+:NL_TRIGGERS: blind retry, retry loop, timeout retry, idempotency, duplicate side effect, non-idempotent retry, retry without key, unknown remote effect, backoff retry
+:PATH_TOKENS: retry, client, rpc, grpc, http, request, worker, gateway, queue
+:ASP_LENSES: defensive-swallow-candidate, storage-state-mutation, blocking-in-async
+:QUINT_MODEL_ID: engineering.defense.unknown-effect-retry
+:QUINT_MODULE: unknown_effect_retry
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/unknown-effect-retry/UnknownEffectRetry
+:LEAN_MODULE: DeterministicEngineering.Core.Stability
+:INVARIANTS: safety
+:ORACLE_PROFILE: pending-unknown-effect-state, idempotency-key-required-for-retry, bounded-retry-budget
+:END:
+Detect AI defensive retry loops that blindly re-execute timed-out remote mutations without an explicit idempotency key, compensation protocol, or bounded retry budget, risking duplicate side effects and retry storms.
+
+* [P2] Metastable Retry Amplification & Queue Collapse
+:PROPERTIES:
+:ID: de-mod:adp-p2-metastable-retry-collapse
+:DE_MODULE: adp-p2-metastable-retry-collapse
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: python, rust, go, ts
+:NL_TRIGGERS: metastable, retry storm, amplification, circuit breaker, overload, unbounded retry, sleep loop, queue saturation, backoff jitter
+:PATH_TOKENS: retry, backoff, scheduler, router, balancer, proxy, server, engine
+:ASP_LENSES: unbounded-channel, blocking-in-async
+:QUINT_MODEL_ID: engineering.concurrency.metastable-retry-collapse
+:QUINT_MODULE: concurrency_metastable_retry
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/metastable-retry-collapse/MetastableRetryCollapse
+:LEAN_MODULE: DeterministicEngineering.Core.Budget
+:INVARIANTS: safety
+:ORACLE_PROFILE: bounded-retry-budget, jittered-backoff, load-shedding-under-saturation
+:END:
+Verify that retry policies enforce strict total attempt budgets and load shedding so transient latency spikes cannot trigger metastable retry collapse.
+
+* [P2] Premature Permit Release & Capacity Accounting (c1.premature-permit-release)
+:PROPERTIES:
+:ID: de-mod:adp-p2-premature-permit-release
+:DE_MODULE: adp-p2-premature-permit-release
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, go, python, c, cpp, ts
+:NL_TRIGGERS: permit release, semaphore leak, drop order, raii, backpressure, memory accounting, reservation leak, unreleased lock, resource cleanup, quota accounting
+:PATH_TOKENS: permit, semaphore, quota, pool, memory, backpressure, allocator, slot, kv_cache
+:ASP_LENSES: resource-lease-unbounded, unbounded-buffer-alloc, unbounded-channel
+:QUINT_MODEL_ID: engineering.concurrency.backpressure-memory
+:QUINT_MODULE: BackpressureOwners
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/backpressure-memory/BackpressureOwners
+:LEAN_MODULE: DeterministicEngineering.Engineering.Backpressure
+:INVARIANTS: memoryBoundInv, permitConservationInv
+:ORACLE_PROFILE: payload-before-permit-cleanup, conservation-on-error-or-cancel, bounded-memory-reservation
+:END:
+Verify that capacity/memory permits are released strictly after payload cleanup completes and are conserved across every error, panic, and cancellation path.
+
+* [P2] Request-Time vs Consumption-Time Authority / Fencing (c1.request-time-toctou-authority)
+:PROPERTIES:
+:ID: de-mod:adp-p2-request-time-toctou-authority
+:DE_MODULE: adp-p2-request-time-toctou-authority
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, go, python, ts, scheme
+:NL_TRIGGERS: stale grant, cached permission, fencing token, epoch check, lease expiry, revocation check, split brain, stale leader, consumption time check
+:PATH_TOKENS: auth, lease, fence, epoch, token, grant, policy, session, actor
+:ASP_LENSES: auth-boundary-check, toctou-check-mutate
+:QUINT_MODEL_ID: engineering.concurrency.lease-fencing-token
+:QUINT_MODULE: lease_fencing_token
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/lease-fencing-token/LeaseFencingToken
+:LEAN_MODULE: DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback
+:INVARIANTS: safety
+:ORACLE_PROFILE: monotonic-fencing-epoch, reject-stale-generation, consumption-time-revalidation
+:END:
+Verify that state-mutating operations validate live monotonic fencing epochs or active lease grants at consumption time rather than relying solely on stale request-time checks.
+
+* [P2] C/C++ Memory Lifecycle & Aliasing Safety
+:PROPERTIES:
+:ID: de-mod:c-memory-lifecycle
+:DE_MODULE: c-memory-lifecycle
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: c, cpp
+:NL_TRIGGERS: malloc, calloc, realloc, free, self-assignment, alias, aliasing, lifetime, ownership, dangling pointer, memory leak, bounds check, string ownership, cjson
+:PATH_TOKENS: cjson, alloc, mem, pool, arena, heap, buffer, string
+:ASP_LENSES: unbounded-buffer-alloc, resource-lease-unbounded, unsync-shared-mutation
+:QUINT_MODEL_ID: engineering.concurrency.quiescence-resource-drain
+:QUINT_MODULE: concurrency_quiescence_drain
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/quiescence-resource-drain/QuiescenceResourceDrain
+:LEAN_MODULE: DeterministicEngineering.Core.Conservation
+:INVARIANTS: safety
+:ORACLE_PROFILE: self-assignment-aliasing, asan-ubsan-clean, allocation-failure-atomicity
+:END:
+Verify C/C++ heap ownership transitions across `malloc`/`realloc`/`free`, self-assignment (`dst == src`) aliasing before `free`, allocation-failure cleanup without dangling pointers, and bounds-checked writes using `cc-test -fsanitize=address,undefined` or `c++-test -fsanitize=address,undefined`.
+
+* [P2] Async Cancellation, Singleflight & Backpressure Safety
 :PROPERTIES:
 :ID: de-mod:async-cancellation-and-backpressure
 :DE_MODULE: async-cancellation-and-backpressure
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
 :LANGUAGES: rust, go, python, ts
-:NL_TRIGGERS: async, await, tokio, semaphore, permit leak, cancellation, cancel safety, drop, backpressure, channel, unbounded channel, deadlock, lock across await, starvation, poll
+:NL_TRIGGERS: async, await, tokio, semaphore, permit leak, cancellation, cancel safety, drop, backpressure, channel, unbounded channel, deadlock, lock across await, starvation, poll, singleflight
 :PATH_TOKENS: async, sync, tokio, semaphore, channel, mailbox, queue, scheduler, stream, simplex
 :ASP_LENSES: holds-lock-across-await, unbounded-channel, blocking-in-async, concurrent-entry
 :QUINT_MODEL_ID: engineering.concurrency.structured-cancellation
@@ -88,12 +234,16 @@ Verify that public APIs check preconditions before mutating internal state, fail
 :INVARIANTS: safety
 :ORACLE_PROFILE: drop-cancellation-permit-conservation, bounded-queue-admission, nonblocking-poll
 :END:
-Verify that async state machines, semaphores, and channels conserve permits across cancellation/Drop, avoid holding mutexes across `.await` points, and enforce explicit bounded backpressure.
+Verify that async state machines, singleflight groups, semaphores, and channels conserve permits across cancellation/Drop, avoid holding mutexes across `.await` points, and enforce explicit bounded backpressure.
 
-* Concurrency, Check-Then-Act & Fencing Consistency
+* [P2] Concurrency, Check-Then-Act & MVCC/SSI Consistency
 :PROPERTIES:
 :ID: de-mod:state-machine-concurrency-toctou
 :DE_MODULE: state-machine-concurrency-toctou
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
 :LANGUAGES: rust, go, c, cpp, python, ts
 :NL_TRIGGERS: toctou, race condition, data race, write skew, mvcc, ssi, check then act, atomic, mutex, rwlock, fencing, epoch, stale lease, concurrent mutation, aba
 :PATH_TOKENS: lock, mutex, atomic, race, mvcc, ssi, lease, fence, epoch, tx, store
@@ -107,10 +257,14 @@ Verify that async state machines, semaphores, and channels conserve permits acro
 :END:
 Verify that concurrent check-then-act state transitions and shared mutable structures are serialized or fenced with monotonic epochs, verified under `-race`, `loom`/`shuttle`, or `-fsanitize=thread`.
 
-* Subprocess, Path & Sandbox Confinement
+* [P2] Subprocess, Path & Sandbox Confinement
 :PROPERTIES:
 :ID: de-mod:subprocess-and-path-confinement
 :DE_MODULE: subprocess-and-path-confinement
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
 :LANGUAGES: rust, go, python, c, cpp, ts, scheme
 :NL_TRIGGERS: subprocess, command execution, option delimiter, canonical path, symlink boundary, sandbox, confinement, worktree, git ops, process leak, orphan process
 :PATH_TOKENS: git, gitops, subprocess, exec, cmd, sandbox, path, fs, worktree
@@ -124,13 +278,59 @@ Verify that concurrent check-then-act state transitions and shared mutable struc
 :END:
 Verify that filesystem and subprocess wrappers canonicalize paths within the intended workspace root, insert `--` option delimiters before user-supplied paths, and reclaim child process trees deterministically.
 
-* Error Propagation & Buffer Reclamation Hygiene
+* [P3] Global Cache Purge & Unknown-as-Violation Over-Blocking (c1.global-purge-on-negative-change)
+:PROPERTIES:
+:ID: de-mod:adp-p3-global-purge-and-overblocking
+:DE_MODULE: adp-p3-global-purge-and-overblocking
+:PATHOLOGY: P3-over-blocking
+:MUTABILITY: M2-negative-domain
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: medium
+:LANGUAGES: python, rust, go, ts, scheme
+:NL_TRIGGERS: global purge, cache clear, clear all, invalidate all, over-blocking, pending scope, unknown as error, blanket invalidation, flush entire cache
+:PATH_TOKENS: cache, invalidat, index, graph, snapshot, context, kv
+:ASP_LENSES: storage-state-mutation
+:QUINT_MODEL_ID: engineering.defense.bounded-negative-revalidation
+:QUINT_MODULE: bounded_negative_revalidation
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/bounded-negative-revalidation/BoundedNegativeRevalidation
+:LEAN_MODULE: DeterministicEngineering.Engineering.InformationFlowAndTms
+:INVARIANTS: safety
+:ORACLE_PROFILE: bounded-incremental-invalidation, preserve-independent-snapshots
+:END:
+Detect over-broad invalidation (`cache.clear()` / global purge) or collapsing unknown/pending checks into hard errors that block unrelated healthy state.
+
+* [P4] Floor Weakening, Test Suppression & Redundant Defensive Glue (g2.floor-weakening)
+:PROPERTIES:
+:ID: de-mod:adp-p4-floor-weakening-and-test-suppression
+:DE_MODULE: adp-p4-floor-weakening-and-test-suppression
+:PATHOLOGY: P4-bloat
+:MUTABILITY: M1-immutable
+:G2_CLASS: floor-weakening
+:SEVERITY: high
+:LANGUAGES: python, rust, go, ts, c, cpp, scheme
+:NL_TRIGGERS: floor weakening, test skip, pytest mark skip, ignore test, allow warnings, type ignore, noqa, ndebug, redundant guard, redundant defensive glue, suppressed check, disabled assertion
+:PATH_TOKENS: test, policy, guard, check, gate, lint, audit, validate
+:ASP_LENSES: defensive-swallow-candidate
+:QUINT_MODEL_ID: engineering.defense.policy-admission-sufficiency
+:QUINT_MODULE: policy_admission_sufficiency
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/policy-admission-sufficiency/PolicyAdmissionSufficiency
+:LEAN_MODULE: DeterministicEngineering.Core.MetaGovernance
+:INVARIANTS: safety
+:ORACLE_PROFILE: preserve-assertion-floor, zero-unwitnessed-skip, prune-redundant-guards
+:END:
+Detect AI-generated floor weakening (`#[ignore]`, `pytest.mark.skip`, `#define NDEBUG`, blanket `# noqa` / `#[allow(warnings)]`) and redundant internal validation wrappers that add noise without discharging a boundary obligation.
+
+* [P4] Error Propagation & Buffer Reclamation Hygiene
 :PROPERTIES:
 :ID: de-mod:error-propagation-and-buffer-hygiene
 :DE_MODULE: error-propagation-and-buffer-hygiene
+:PATHOLOGY: P4-bloat
+:MUTABILITY: M1-immutable
+:G2_CLASS: redundant-defensive-glue
+:SEVERITY: medium
 :LANGUAGES: rust, go, python, c, cpp, ts
-:NL_TRIGGERS: silent fallback, swallowed error, unwrap_or_default, error propagation, buffer ratchet, memory growth, high water mark, shrink_to_fit, silent ignore
-:PATH_TOKENS: error, fallback, buffer, ring, ratchet, transport, handler
+:NL_TRIGGERS: error propagation, buffer ratchet, memory growth, high water mark, shrink_to_fit, silent ignore, read_to_end, unbounded buffer
+:PATH_TOKENS: error, fallback, buffer, ring, ratchet, transport, handler, stream
 :ASP_LENSES: defensive-swallow-candidate, unbounded-buffer-alloc
 :QUINT_MODEL_ID: engineering.concurrency.buffer-ratchet-reclamation
 :QUINT_MODULE: concurrency_buffer_ratchet
@@ -139,4 +339,4 @@ Verify that filesystem and subprocess wrappers canonicalize paths within the int
 :INVARIANTS: safety
 :ORACLE_PROFILE: explicit-error-propagation, no-silent-default-masking, bounded-buffer-reclamation
 :END:
-Verify that errors are propagated explicitly without silent default fallbacks (`unwrap_or_default`, bare `except: pass`) and that reusable buffers reclaim high-water-mark spikes cleanly.
+Verify that errors are propagated explicitly without silent default fallbacks and that reusable buffers reclaim high-water-mark spikes cleanly.
