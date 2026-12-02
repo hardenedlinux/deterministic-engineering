@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "@deterministic-engineering/agent-defense-audit",
+  "scopeKind": "project",
+  "subjectPath": "packages/agent-defense-audit",
+  "targetImage": "docs/frontier-defense-gate.png",
+  "imageSHA256": "1e41ba1aeb055c91c4624651ffb8a942b4d7b1bdb3a673aa51ea4e0bd90adba5",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "5-item typed Agent Submission Bundle aligned 1-to-1 with 5 Quint-grounded deterministic auditors (R1, R2, R3, R4, R6)",
+    "Fail-Closed AND Conjunction Gate checking allRequiredPresent & findings == 0",
+    "Dual terminal emission: ADMIT (exit 0 + SHA-256 Report Receipt) vs REFUSE (exit 1 + SARIF 2.1.0 CI Code Scanning Log)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "8367f1b6ecc94312597340775bf0772cf0e7a70098e8cb45b9c367e6d4f1e0f8",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-0978",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Nemotron-CORTEXA: Enhancing LLM Agents for Software Engineering Tasks via Improved Localization and Solution Diversity",
+        "paperUrl": "https://proceedings.mlr.press/v267/sohrabizadeh25a.html",
+        "imagePath": "images/icml/final/icml2025-0978.jpg",
+        "sha256": "34ee6298efe1d70b2ef86d2af12de163483be5500183cc30ee75b6868cb8c0d9",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0323",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Large-Scale Terminal Agentic Trajectory Generation from Dockerized Environments",
+        "paperUrl": "https://openreview.net/forum?id=PeFSCRulgy",
+        "imagePath": "images/icml/final/icml2026-0323.jpg",
+        "sha256": "367e36e4cc3a47732502eef07fc1512f9ac94ae23e1a5bfbb81cb6a69d72ee7c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-27",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/5a7c947568c1b1328ccc5230172e1e7c-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-27.jpg",
+        "sha256": "2556582c41c911e7c9b93af093d17664b131f42300610ab58f3fbde86157fc13",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "5-item typed Agent Submission Bundle aligned 1-to-1 with 5 Quint-grounded deterministic auditors (R1, R2, R3, R4, R6)",
+      "Fail-Closed AND Conjunction Gate checking allRequiredPresent & findings == 0",
+      "Dual terminal emission: ADMIT (exit 0 + SHA-256 Report Receipt) vs REFUSE (exit 1 + SARIF 2.1.0 CI Code Scanning Log)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "ICML/ICLR 3-Stage Parallel Verification Bus & Fail-Closed Conjunction Gate Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "neurips",
+        "acl"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "icml2025-0978",
+        "icml2026-0323",
+        "neurips2024-27"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Three-stage left-to-right systems architecture: 5-item Agent Submission Bundle -> 5 Parallel Deterministic Frontier Auditors (R1/R2/R3/R4/R6) -> Fail-Closed AND Conjunction Gate branching to ADMIT (exit 0) vs REFUSE / SARIF 2.1.0 (exit 1)",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with dark slate header bands, aligned 1-to-1 horizontal bus connectors, and generous right-hand decision spacing"
+    },
+    "visualMetaphor": "Parallel 5-track hardware/CI verification bus converging into a single fail-closed logical AND gate with cryptographic receipt vs SARIF 2.1.0 output",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title, monospace package subtitle, white-on-navy stage headers, bold pillar titles (R1..R6), crisp monospace technical predicates",
+      "labelStyle": "High-contrast charcoal ink with crisp monospace gate rule (allRequiredPresent & findings == 0)",
+      "calloutStyle": "Color-coded left accent stripes per pillar (cobalt, amber, teal, purple, emerald) and emerald ADMIT / crimson REFUSE terminal pills"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white base; navy headers (#1E293B); distinct semantic pastel rows (<14% opacity) for R1..R6; emerald/crimson strictly reserved for ADMIT/REFUSE"
+    },
+    "elements": {
+      "containerStyle": "Crisp rounded stage enclosures with dark header bars, color-accented horizontal pillar strips, and bold cobalt AND gate enclosure",
+      "connectorStyle": "Strict orthogonal horizontal arrows connecting bundle inputs 1-to-1 to auditors and converging cleanly into the AND gate",
+      "iconStyle": "Zero cartoon illustrations or decorative shields; pure publication-grade CI/systems architecture diagram",
+      "focalHighlight": "Fail-Closed AND Conjunction Gate (allRequiredPresent & findings == 0) and ADMIT (exit 0) / REFUSE (exit 1, SARIF 2.1.0) pills"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or golden shields",
+      "No misaligned bus connectors or truncated formulas",
+      "No decorative clutter or bottom red-X cards"
+    ],
+    "rationale": "Package-level project architecture figure (scopeKind: project) for @deterministic-engineering/agent-defense-audit unifying R1, R2, R3, R4, and R6 under one fail-closed CLI + SARIF 2.1.0 pipeline.",
+    "grammarSHA256": "5bb2cf36ddd1b68d0b6d9f8d7e32d2e179f1f74f14f8bb5603959b647048135a"
+  },
+  "briefSHA256": "70faf4d8817f416df9f773922f8b8d30d0d572fa212dec8a893c7b3f40eed7b4",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "60ef0aa4d92236fddabf7de320f8817a777ae3b224e8794a7929b08615baefb6"
+}

@@ -50,4 +50,18 @@ bun packages/agent-defense-audit/src/agent-defense-audit.ts --diff --agent-feedb
 
 # Run the LeanPoo + Quint + ASCENT fleet attestation gate
 bun packages/agent-defense-audit/src/leanpoo-fleet-audit.ts --json
+
+# Run the Unified 5-Pillar Frontier AI Defense Gate (R1 + R2 + R3 + R4 + R6) with SARIF 2.1.0
+bun packages/agent-defense-audit/src/frontier-defense-gate.ts --input bundle.json --sarif
 #+end_src
+
+* Unified 5-Pillar Frontier Defense Gate (R7)
+
+[[file:docs/frontier-defense-gate.png]]
+
+Orchestrates all five Quint-verified frontier defense auditors in fail-closed AND-conjunction with SHA-256 receipts and SARIF 2.1.0 CI reporting (=docs/frontier-defense-gate.profile.json=):
+- *R1* (=epistemic-answer-calibration.ts=): Kalai behavioral calibration, evidential Vacuity/Dissonance, AbstentionBench CoT-doubt integrity, BrokenMath/SycEval anti-sycophancy.
+- *R2* (=oracle-integrity-auditor.ts=): ImpossibleBench test-tamper, =__eq__= forgery, =exit(0)= evasion, and =arXiv:2610.12822= multi-agent anti-contagion quarantine.
+- *R3* (=argument-monotonic-confinement.ts=): Progent monotonic policy narrowing ($P_{t+1} \subseteq P_t$) and FIDES dual-axis Integrity × Confidentiality IFC enforcement.
+- *R4* (=dual-functional-exploit-oracle.ts=): BaxBench / CWEval / SecCodePLT dual functional + sandboxed dynamic CWE exploit verification (=func-sec@1=).
+- *R6* (=vericoding-proof-integrity.ts=): Vericoding / AutoVerus / AlphaVerus sealed spec SHA-256 lock, bounded Treefinement, and multi-prover escape-hatch firewall (Lean 4 / Verus / Dafny / Quint).

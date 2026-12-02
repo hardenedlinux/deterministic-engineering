@@ -23,3 +23,4 @@ export * from './oracle-integrity-auditor.ts';
 export * from './argument-monotonic-confinement.ts';
 export * from './dual-functional-exploit-oracle.ts';
 export * from './vericoding-proof-integrity.ts';
+export * from './frontier-defense-gate.ts';
