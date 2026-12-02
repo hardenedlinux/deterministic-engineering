@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: 10.224 Nine-Pillar Fun-Flow Closure, Org Context Projection & Downstream Library Interface
+#+LANGUAGE: en
+#+PROPERTY: JD_ID 10.224
+#+STARTUP: overview
+#+OPTIONS: toc:3 num:nil
+#+FILETAGS: :architecture:verification-flow:nine-pillars:funflow:context-system:ascent:org:
+
+[[file:../../00-09-project/00-documentation/00.01-index.org][Index]] | [[file:10.153-defensive-engineering-taxonomy-and-modular-organization.org][10.153 Defensive taxonomy]] | [[file:10.154-multi-method-funflow-runnable-and-leanpoo-architecture.org][10.154 Fun-Flow & ASCENT]] | [[file:10.155-ai-agent-coding-governance-and-anti-evasion-architecture.org][10.155 Anti-evasion governance]] | [[file:10.221-de-owned-monitoring-projection-aitia-declarative-interface-and-marlin-dual-grpc-orchestrator.org][10.221 Monitoring projection]] | [[file:10.222-dynamic-ascent-funflow-de-library-overlays-trace-conformance-and-frontier-defense-benchmark.org][10.222 Dynamic ASCENT DAG]]
+
+* Architectural Topology
+:PROPERTIES:
+:CUSTOM_ID: np224-topology
+:STATUS: implemented-verified
+:END:
+
+Across the three-layer stack:
+
+1. *Upstream Control Plane (=tao3k/agentic-ai-lab=)*: =graph-engine= +
+   =context-system= -> =funflow= provides DAG execution, task families, and
+   Two-Zone Org context projection.
+2. *Middle Engineering Library (=deterministic-engineering=)*: maintains formal
+   models (=packages/quint-models/=, =packages/lean-models/=), pure zero-I/O
+   Scheme engineering contracts (=library/verification-flow/interface.ss=), and
+   structured Org natural-language specifications
+   ([[file:../../../library/verification-flow/nine-pillars.org][nine-pillars.org]]).
+3. *Downstream Consumers (=lambda-aitia=, =marlin-agent-core=, SMP runtimes)*:
+   already import =:deterministic-engineering/library/verification-flow/interface=
+   directly as a lean AOT-friendly Gerbil/Yuanxu Library without extra package
+   wiring or heavy I/O dependencies.
+
+* Phase 5 Stratified ASCENT Rules (=PR01=–=PR09=)
+:PROPERTIES:
+:CUSTOM_ID: np224-rules
+:END:
+
+Implemented in [[file:../../../library/verification-flow/nine-pillars.ss][nine-pillars.ss]]
+and exported directly on =VerificationFlow= in
+[[file:../../../library/verification-flow/interface.ss][interface.ss]], Phase 5
+(=NinePillarClosureProgram=) joins =MR01=–=MR09= (Phase 1), =ER01=–=ER04=
+(Phase 2), =IR01=–=IR08= (Phase 3), and =AR01=–=AR05= (Phase 4):
+
+| Rule | Pillar ID | Activation Factors | Mechanical Refusal Conditions |
+|------+-----------+--------------------+-------------------------------|
+| =PR01= | =adversarial-reflection= | =concurrency-or-protocol=, =security-boundary=, =adversarial-surface=, =all-pillars= | Pressure =< ADV-L3=, missing live RED->GREEN, or whitebox private-field coupling |
+| =PR02= | =architectural-leverage= | =perf-critical=, =architecture-refactor=, =all-pillars= | Local 1:1 patch without shared data-structure/hot-path/protocol leverage |
+| =PR03= | =scientific-measurement= | =perf-critical=, =benchmark-claim=, =all-pillars= | Modified baseline, build-flag mismatch (e.g. =-O= bias), rounds < 3, non-robust stat, or cherry-picked points |
+| =PR04= | =zero-hardcoding= | =always= | Non-parameterized formal bounds or host-specific hardcoded absolute paths |
+| =PR05= | =repo-wide-root-cause-audit= | =always= | Single-file patch without =repo-wide= sweep when defects found, or =remediated < found= |
+| =PR06= | =native-semantics-extension= | =concurrency-or-protocol=, =perf-critical=, =runtime-extension=, =all-pillars= | Empty native primitives, alien wrapper layer, or broken RFC/native semantics |
+| =PR07= | =formal-model-code-binding= | =concurrency-or-protocol=, =security-boundary=, =formal-state-machine=, =all-pillars= | Missing safety or liveness/termination proof, or missing/unidirectional code-to-model static gate |
+| =PR08= | =zero-reinvention= | =always= | Duplicate primitive without waiver or missing canonical reuse accounting |
+| =PR09= | =anti-ai-defensive-audit= | =always= | Bridged =defensive-governance= G2 findings, silent swallow, fake retry, redundant lock wrapper, dead code, RFC drift, or prose-only claim |
+
+* Org Context Projection & Bidirectional Static Binding
+:PROPERTIES:
+:CUSTOM_ID: np224-projection
+:END:
+
+- *Context-System Org Projection*: =project-nine-pillar-context-org= and
+  =project-nine-pillar-monitoring= emit factor-trimmed Org subtrees
+  (=:CUSTOM_ID: PR01..PR09=, =:PILLAR_ID:=, =:REQUIRED_WITNESS:=,
+  =:REFUSAL_CONDITION:=) ready for direct =context-system= Zone-1 KV-Prefix
+  injection without P4 bloat.
+- *Triple-Gate Fun-Flow DAG Admission*:
+  [[file:../../../library/verification-flow/dynamic-dag.ss][dynamic-dag.ss]]
+  executes =MR= + =AR= + optional =PR01=–=PR09= (activated via
+  =ninePillarDossier= or factor ="require-nine-pillar-closure"=, preserving 100%
+  backward compatibility for existing =lambda-aitia= callers).
+- *Self-Bootstrapping Formal Model & 1:1 Static Binding*:
+  [[file:../../../packages/quint-models/engineering/defense/nine-pillar-engineering-closure/NinePillarEngineeringClosure.qnt][NinePillarEngineeringClosure.qnt]]
+  (registered in
+  [[file:../../../library/verification-flow/formal-catalog.ss][formal-catalog.ss]])
+  proves closure soundness against 4 Apalache countermodels, while
+  [[file:../../../t/yanxu/Library/verification-flow/nine-pillars-test.ss][nine-pillars-test.ss]]
+  enforces 1:1 bidirectional parity across =nine-pillars.org=,
+  =NinePillarCatalog=, =NinePillarClosureProgram=, and =DeFormalLibraryCatalog=.
