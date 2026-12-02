@@ -33,6 +33,8 @@
   save-exec-cache!)
 
 (def (exec-bash-captured cwd script (timeout-sec 300))
+  (unless (and (exact-integer? timeout-sec) (> timeout-sec 0))
+    (error "exec-bash-captured expects a positive exact integer timeout-sec" timeout-sec))
   (def full-script
     (string-append
       "export PATH=\"$HOME/.bun/bin:$HOME/.elan/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\n"
@@ -119,7 +121,9 @@
                  (ormap (lambda (inp) (hash-key? changed-tbl inp)) (.get u inputs)))))
       units))
   (def lim (.get opts limit))
-  (if (and lim (>= lim 0) (< lim (length matched)))
+  (when (and lim (not (and (exact-integer? lim) (>= lim 0))))
+    (error "filter-units expects #f or a non-negative exact integer limit" lim))
+  (if (and lim (< lim (length matched)))
     (list-take matched lim)
     matched))
 
@@ -172,12 +176,18 @@
 
 (def *funflow-cache-schema* "deterministic-engineering.funflow-exec-cache.v1")
 
-;; Symlink-hardened, random-temp-file crash-safe atomic JSON writer (BUG-R19 / BUG-R41 / BUG-R43).
+;; Symlink-hardened, random-temp-file crash-safe atomic JSON writer (BUG-R19 / BUG-R41 / BUG-R43 / BUG-R61).
 (def (write-funflow-json-atomic! target-path payload label)
   (let* ((parent-dir (strip-trailing-slash (path-directory target-path)))
-         (tmp-file (string-append target-path "." (hex-encode (random-bytes 8)) ".tmp")))
-    (assert-not-symlink-path! parent-dir (string-append label " parent directory"))
-    (assert-not-symlink-path! target-path label)
+         (tmp-file (string-append target-path "." (hex-encode (random-bytes 8)) ".tmp"))
+         (tft (lstat-file-type target-path))
+         (pft (lstat-file-type parent-dir)))
+    (when (and (not (member parent-dir '("/" "/tmp" "/var")))
+               pft
+               (not (eq? pft 'directory)))
+      (error (string-append "Refusing symlinked or non-directory " label " parent directory") parent-dir))
+    (when (and tft (not (eq? tft 'regular)))
+      (error (string-append "Refusing symlink or non-regular path for " label) target-path))
     (create-directory* parent-dir)
     (with-catch
       (lambda (e)

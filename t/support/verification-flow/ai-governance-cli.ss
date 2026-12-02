@@ -23,21 +23,32 @@
   format-ai-security-posture-markdown)
 
 (def (split-colon-parts s expected-n label)
+  (unless (string? s)
+    (error (string-append "invalid non-string " label " argument") s))
   (def parts (string-split s #\:))
-  (unless (= (length parts) expected-n)
+  (unless (and (= (length parts) expected-n)
+               (andmap (lambda (p) (> (string-length p) 0)) parts))
     (error (string-append "invalid " label " format (expected "
-                          (number->string expected-n) " colon-separated fields)")
+                          (number->string expected-n) " non-empty colon-separated fields)")
            s))
   parts)
 
-;; Blocks git option injection (e.g. `--base --output=/tmp/pwned` or whitespace/NUL).
+;; Blocks git option injection (e.g. `--base --output=/tmp/pwned` or whitespace/control/NUL).
 (def (assert-safe-git-ref! ref)
   (unless (and (string? ref)
                (> (string-length ref) 0)
                (not (char=? (string-ref ref 0) #\-))
-               (not (string-any (lambda (c) (or (char-whitespace? c) (char=? c #\nul))) ref)))
+               (not (string-any (lambda (c)
+                                  (let ((code (char->integer c)))
+                                    (or (char-whitespace? c) (< code 32) (= code 127))))
+                                ref)))
     (error "Refusing unsafe git --base revision (option injection or control characters blocked)" ref))
   ref)
+
+(def (assert-nonempty-flag-arg! label val)
+  (unless (and (string? val) (> (string-length val) 0))
+    (error (string-append label " requires a non-empty string argument") val))
+  val)
 
 (def (parse-check-ai-patch-args subject-arg raw-args)
   (let loop ((xs raw-args)
@@ -67,7 +78,8 @@
       (loop (cdr xs) json? #t files touch-deps sec-deps claim-reuse role-bindings extra-steps))
      ((and (equal? (car xs) "--file") (pair? (cdr xs)))
       (loop (cddr xs) json? require-no-stepup?
-            (cons (cadr xs) files) touch-deps sec-deps claim-reuse role-bindings extra-steps))
+            (cons (assert-nonempty-flag-arg! "--file" (cadr xs)) files)
+            touch-deps sec-deps claim-reuse role-bindings extra-steps))
      ((and (equal? (car xs) "--touch-dep") (pair? (cdr xs)))
       (loop (cddr xs) json? require-no-stepup?
             files (cons (split-colon-parts (cadr xs) 2 "--touch-dep") touch-deps)
@@ -78,7 +90,9 @@
             claim-reuse role-bindings extra-steps))
      ((and (equal? (car xs) "--claim-reuse") (pair? (cdr xs)))
       (loop (cddr xs) json? require-no-stepup?
-            files touch-deps sec-deps (cons (cadr xs) claim-reuse) role-bindings extra-steps))
+            files touch-deps sec-deps
+            (cons (assert-nonempty-flag-arg! "--claim-reuse" (cadr xs)) claim-reuse)
+            role-bindings extra-steps))
      ((and (equal? (car xs) "--role-binding") (pair? (cdr xs)))
       (loop (cddr xs) json? require-no-stepup?
             files touch-deps sec-deps claim-reuse
@@ -183,7 +197,7 @@
       (loop (cddr xs) json? require-no-stepup? (assert-safe-git-ref! (cadr xs)) files role-bindings extra-steps))
      ((and (equal? (car xs) "--file") (pair? (cdr xs)))
       (loop (cddr xs) json? require-no-stepup? base-ref
-            (cons (cadr xs) files) role-bindings extra-steps))
+            (cons (assert-nonempty-flag-arg! "--file" (cadr xs)) files) role-bindings extra-steps))
      ((and (equal? (car xs) "--role-binding") (pair? (cdr xs)))
       (loop (cddr xs) json? require-no-stepup? base-ref files
             (cons (split-colon-parts (cadr xs) 3 "--role-binding") role-bindings) extra-steps))

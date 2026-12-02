@@ -41,15 +41,22 @@
         "../../../support/offline-verifier/test-helpers.ss"
         "../../../support/verification-flow/engine-ops.ss"
         "../../../support/verification-flow/cache-and-attestation.ss"
+        (only-in "../../../support/verification-flow/ai-governance-cli.ss"
+                 run-check-ai-patch-verdict
+                 run-check-ai-diff-verdict)
         (only-in "../../../harness/funflow-exec/utils.ss"
                  find-files
+                 read-all-sexprs
                  sha256-of-unit)
         (only-in "../../../harness/funflow-exec/engine.ss"
+                 filter-units
                  partition-conflict-free-waves
                  git-changed-files
                  write-funflow-json-atomic!
                  save-exec-cache!
                  load-exec-cache)
+        (rename-in (only-in "../../../harness/funflow-exec/engine.ss" exec-bash-captured)
+                   (exec-bash-captured funflow-exec-bash-captured))
         (rename-in (only-in "../../../support/verification-flow-runner.ss" main)
                    (main runner-main)))
 (export verification-flow-runner-hardening-redteam-test)
@@ -612,4 +619,60 @@
       (check-exception
         (validate VerificationMethodFamilyType
           (.o identity: 'de-quint descriptor: (.o) claim-kinds: '()))
-        TypeError?))))
+        TypeError?))
+
+    (yuanxu-test-case "BUG-R61: funflow-exec traversal/intermediate-symlink/non-regular target/negative-limit & AI CLI empty-field/ctrl-char refusal"
+      (call-with-temporary-directory "de-r61-"
+        (lambda (work)
+          (def real-dir (path-expand "real-dir" work))
+          (create-directory real-dir)
+          (def real-f (path-expand "real.ss" real-dir))
+          (call-with-output-file real-f (lambda (p) (display "(def ok 1)\n" p)))
+          (def link-dir (path-expand "linked-dir" work))
+          (run-process (list "ln" "-s" real-dir link-dir))
+          (def link-f (path-expand "linked.ss" work))
+          (run-process (list "ln" "-s" real-f link-f))
+          ;; 1. sha256-of-unit rejects `..` traversal, absolute paths, and intermediate symlinked directories
+          (check-equal?
+            (throws? (lambda ()
+                       (sha256-of-unit work (.o id: "u-trav" kind: 'scheme script: "true" inputs: '("../outside.ss")))))
+            #t)
+          (check-equal?
+            (throws? (lambda ()
+                       (sha256-of-unit work (.o id: "u-abs" kind: 'scheme script: "true" inputs: (list real-f)))))
+            #t)
+          (check-equal?
+            (throws? (lambda ()
+                       (sha256-of-unit work (.o id: "u-idir" kind: 'scheme script: "true" inputs: '("linked-dir/real.ss")))))
+            #t)
+          (check-equal?
+            (= (string-length
+                 (sha256-of-unit work (.o id: "u-ok" kind: 'scheme script: "true" inputs: '("real-dir/real.ss"))))
+               64)
+            #t)
+          ;; 2. read-all-sexprs returns '() on symlinked file and reads regular file
+          (check-equal? (read-all-sexprs link-f) '())
+          (check-equal? (pair? (read-all-sexprs real-f)) #t)
+          ;; 3. funflow-exec timeout, negative limit & existing-directory atomic target fail closed
+          (check-equal? (throws? (lambda () (funflow-exec-bash-captured work "true" 0))) #t)
+          (check-equal? (throws? (lambda () (funflow-exec-bash-captured work "true" -5))) #t)
+          (def bad-opts
+            (.o impact?: #f changed-files: '() include-external?: #t
+                mounts: '() langs: '() domains: '() modules: '()
+                tag-groups: '() all-tags: '() only: '() skip: '() limit: -1))
+          (check-equal? (throws? (lambda () (filter-units work '() bad-opts))) #t)
+          (check-equal?
+            (throws? (lambda () (write-funflow-json-atomic! real-dir (hash ("ok" #t)) "--report file")))
+            #t)))
+      ;; 4. AI governance CLI refuses empty colon fields, empty --file & control chars in --base
+      (check-equal?
+        (throws? (lambda () (run-check-ai-patch-verdict repo-root "process-tree-reclamation" '("--touch-dep" ":dep"))))
+        #t)
+      (check-equal?
+        (throws? (lambda () (run-check-ai-patch-verdict repo-root "process-tree-reclamation" '("--file" ""))))
+        #t)
+      (check-equal?
+        (throws? (lambda ()
+                   (run-check-ai-diff-verdict repo-root
+                     (list "--base" (string-append "HEAD" (string (integer->char 7)))))))
+        #t))))

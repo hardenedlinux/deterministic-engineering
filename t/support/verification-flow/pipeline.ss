@@ -32,6 +32,7 @@
   :deterministic-engineering/library/verification-flow/sysml-compiler
   :deterministic-engineering/library/verification-flow/methods
   (only-in "../offline-verifier/crypto.ss"
+           regular-non-symlink-file?
            assert-fresh-non-symlink-dir-path!
            write-json-file-atomic!)
   "engine-ops.ss"
@@ -57,6 +58,8 @@
     (lambda (wave)
       (def (run-one step-str)
         (def ts (hash-get tspec-by-name step-str))
+        (unless ts
+          (error "execute-parallel-frontier-waves: unknown step target spec" step-str))
         (def st0 (real-time))
         (def raw (dispatch-verification-operation
                    repo-root
@@ -365,6 +368,17 @@
     (or explicit-subject-keys
         (map (lambda (sp) (string->symbol (.get sp subject-key)))
              (.get projected subject-specs))))
+  (unless (and (list? subject-keys)
+               (pair? subject-keys)
+               (andmap symbol? subject-keys))
+    (error "run-multi-method-fleet requires a non-empty list of symbol subject-keys" subject-keys))
+  (let ((seen (make-hash-table)))
+    (for-each
+      (lambda (sk)
+        (when (hash-key? seen sk)
+          (error "run-multi-method-fleet refuses duplicate subject-key" sk))
+        (hash-put! seen sk #t))
+      subject-keys))
   (def resolved-out (path-expand output-dir repo-root))
   (assert-fresh-non-symlink-dir-path! resolved-out "fresh fleet output directory required")
   (create-directory* resolved-out)
@@ -577,7 +591,7 @@
   (def pub-key
     (and resolved-cache-dir
          (let ((p (path-expand "attestation-ed25519.pub.pem" resolved-cache-dir)))
-           (and (file-exists? p) p))))
+           (and (regular-non-symlink-file? p) p))))
   (def effective-flags
     (if (and cache-file (not (member "require-signed-cache" policy-flags)))
       (cons "require-signed-cache" policy-flags)

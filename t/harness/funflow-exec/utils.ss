@@ -12,7 +12,9 @@
   :std/misc/ports
   (only-in :std/string/misc string-trim string-join)
   (only-in :clan/poo/object .get)
-  (only-in :deterministic-engineering/library/verification-flow/attestation posix-shell-quote))
+  (only-in :deterministic-engineering/library/verification-flow/attestation
+           posix-shell-quote
+           safe-relative-child-path?))
 (export
   skip-walk-dirs
   auto-env-prefixes
@@ -158,7 +160,7 @@
   (sort-strings acc))
 
 (def (read-all-sexprs file-path)
-  (if (not (regular-file? file-path))
+  (if (not (regular-non-symlink-file? file-path))
     '()
     (call-with-input-file file-path
       (lambda (port)
@@ -198,20 +200,34 @@
     xs)
   (sort-strings acc))
 
+(def (resolve-contained-unit-input repo-root rp)
+  (unless (safe-relative-child-path? rp)
+    (error "Refusing unsafe or repo-escaping verification input path" rp))
+  (let loop ((segs (string-split rp #\/)) (acc repo-root))
+    (let* ((seg (car segs))
+           (rest (cdr segs))
+           (cur (path-expand seg acc))
+           (ft (lstat-file-type cur)))
+      (when (eq? ft 'symbolic-link)
+        (error "Refusing symlinked verification input" rp cur))
+      (if (null? rest)
+        (values cur ft)
+        (cond
+         ((not ft) (values cur #f))
+         ((eq? ft 'directory) (loop rest cur))
+         (else (error "Refusing non-directory intermediate verification input path" rp cur)))))))
+
 (def (sha256-of-unit repo-root unit)
   (def parts
     (list (string-append "unit:" (.get unit id) "\nkind:" (symbol->string (.get unit kind))
                          "\nscript:" (.get unit script) "\n")))
   (for-each
     (lambda (rp)
-      (def full (path-expand rp repo-root))
-      (def ft (lstat-file-type full))
-      (when (eq? ft 'symbolic-link)
-        (error "Refusing symlinked verification input" rp))
-      (set! parts (cons (string-append "file:" rp "\n") parts))
-      (when (eq? ft 'regular)
-        (set! parts (cons (hex-encode (sha256 (read-file-u8vector full))) parts))
-        (set! parts (cons "\n" parts))))
+      (let-values (((full ft) (resolve-contained-unit-input repo-root rp)))
+        (set! parts (cons (string-append "file:" rp "\n") parts))
+        (when (eq? ft 'regular)
+          (set! parts (cons (hex-encode (sha256 (read-file-u8vector full))) parts))
+          (set! parts (cons "\n" parts)))))
     (.get unit inputs))
   (hex-encode (sha256 (string->bytes (apply string-append (reverse parts))))))
 
@@ -276,7 +292,7 @@
   (for-each
     (lambda (mod)
       (def mod-dir (path-join lib-dir mod))
-      (when (dir-exists? mod-dir)
+      (when (non-symlink-dir? mod-dir)
         (let ((deps '()))
           (for-each
             (lambda (fname)
@@ -287,7 +303,7 @@
                       (for-each
                         (lambda (d)
                           (when (and (not (equal? d mod))
-                                     (dir-exists? (path-join lib-dir d))
+                                     (non-symlink-dir? (path-join lib-dir d))
                                      (not (member d deps)))
                             (set! deps (cons d deps))))
                         (extract-library-imports-from-form (cdr f)))))
