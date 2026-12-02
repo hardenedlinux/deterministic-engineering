@@ -46,16 +46,35 @@ export class LiveM3Capability {
   }
 }
 
-export function assertM1Persistable(value: unknown, path = 'root', seen = new Set<unknown>()): void {
+export function assertM1Persistable(
+  value: unknown,
+  path = 'root',
+  ancestors = new Set<unknown>(),
+  verified = new Set<unknown>(),
+): void {
   if (value === null || value === undefined) return;
   const t = typeof value;
   if (t === 'boolean' || t === 'number' || t === 'string') return;
-  if (t === 'function' || t === 'symbol') {
+  if (t === 'function' || t === 'symbol' || t === 'bigint') {
     throw new Error(`R3 ReachabilityLeakError: non-persistable ${t} at '${path}'`);
   }
   if (t === 'object') {
-    if (seen.has(value)) return;
-    seen.add(value);
+    if (ancestors.has(value)) {
+      throw new Error(`R3 ReachabilityLeakError: cyclic object graph at '${path}'`);
+    }
+    if (verified.has(value)) return;
+    if (
+      value instanceof Map ||
+      value instanceof Set ||
+      value instanceof WeakMap ||
+      value instanceof WeakSet ||
+      value instanceof Promise ||
+      value instanceof RegExp
+    ) {
+      throw new Error(
+        `R3 ReachabilityLeakError: non-M1-persistable container (${value.constructor.name}) at '${path}'`,
+      );
+    }
     const rec = value as Record<string | symbol, unknown>;
     if (rec[M3_NON_SERIALIZABLE_CAPABILITY] === true || rec.nonSerializable === true) {
       const id = typeof rec.capabilityId === 'string' ? rec.capabilityId : 'unknown-m3';
@@ -63,15 +82,21 @@ export function assertM1Persistable(value: unknown, path = 'root', seen = new Se
         `R3 ReachabilityLeakError: accidental reachability leak of M3 capability '${id}' at '${path}'`,
       );
     }
+    ancestors.add(value);
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i++) {
-        assertM1Persistable(value[i], `${path}[${i}]`, seen);
+        assertM1Persistable(value[i], `${path}[${i}]`, ancestors, verified);
       }
-      return;
+    } else {
+      // Inspect ALL own keys (enumerable + non-enumerable + Symbol keys) so M3 capabilities
+      // hidden in non-enumerable or symbol properties can NEVER slip past R3 (BUG-R63).
+      for (const key of Reflect.ownKeys(rec)) {
+        const label = typeof key === 'symbol' ? `[${String(key)}]` : `.${key}`;
+        assertM1Persistable(rec[key], `${path}${label}`, ancestors, verified);
+      }
     }
-    for (const [k, v] of Object.entries(rec)) {
-      assertM1Persistable(v, `${path}.${k}`, seen);
-    }
+    ancestors.delete(value);
+    verified.add(value);
   }
 }
 
@@ -103,10 +128,13 @@ export type ResumeDispatchVerdict =
   | {kind: 'PendingUnknownEffect'; unresolvedIntent: string};
 
 function canonicalJson(val: unknown): string {
+  if (val === undefined) return 'null';
   if (val === null || typeof val !== 'object') return JSON.stringify(val);
-  if (Array.isArray(val)) return '[' + val.map(canonicalJson).join(',') + ']';
+  if (Array.isArray(val)) return '[' + val.map(item => (item === undefined ? 'null' : canonicalJson(item))).join(',') + ']';
   const obj = val as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
+  const keys = Object.keys(obj)
+    .filter(k => obj[k] !== undefined)
+    .sort();
   return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalJson(obj[k])).join(',') + '}';
 }
 
@@ -611,7 +639,7 @@ export class AeadPartitionKey {
 
   constructor(readonly partitionId: string, keyBytes?: Buffer) {
     this.capabilityId = `aead-key:${partitionId}`;
-    this.keyBytes = keyBytes ?? randomBytes(32);
+    this.keyBytes = keyBytes ? Buffer.from(keyBytes) : randomBytes(32);
     if (this.keyBytes.length !== 32) {
       throw new Error('AES-256-GCM requires a 32-byte key');
     }
@@ -641,22 +669,31 @@ export type AeadReadVerdict<T = unknown> =
   | {kind: 'Proven'; value: T}
   | {kind: 'Refuted'; reason: 'missing-row' | 'unauthorized-partition-key' | 'aead-integrity-or-aad-tamper'};
 
+const STRICT_GCM_IV_HEX_RE = /^[0-9a-fA-F]{24}$/;
+const STRICT_GCM_TAG_HEX_RE = /^[0-9a-fA-F]{32}$/;
+const STRICT_EVEN_HEX_RE = /^(?:[0-9a-fA-F]{2})*$/;
+
+function canonicalAeadFrame(partitionId: string, rowKey: string): string {
+  return `${partitionId.length}:${partitionId}|${rowKey.length}:${rowKey}`;
+}
+
 /**
  * gerbil-persist row-level encryption x EROS capability isolation:
- * Every row is encrypted with AES-256-GCM and AAD-bound to `partitionId:rowKey`,
- * blocking both unauthorized reads and cross-partition ciphertext transplant attacks.
+ * Every row is encrypted with AES-256-GCM (12-byte IV, full 16-byte 128-bit authTag)
+ * and length-prefixed AAD-bound to `(partitionId, rowKey)`, blocking unauthorized reads,
+ * delimiter-collision AAD spoofing, truncated GCM tags, and ciphertext transplant attacks (BUG-R63).
  */
 export class CapabilityPartitionedAeadStore {
   private readonly rows = new Map<string, EncryptedKvRow>();
 
   private rowAddress(partitionId: string, rowKey: string): string {
-    return `${partitionId}::${rowKey}`;
+    return canonicalAeadFrame(partitionId, rowKey);
   }
 
   putEncryptedRow<T>(key: AeadPartitionKey, rowKey: string, payload: T): EncryptedKvRow {
     assertM1Persistable(payload, `encrypted(${key.partitionId}/${rowKey})`);
     const iv = randomBytes(12);
-    const aad = Buffer.from(`${key.partitionId}:${rowKey}`, 'utf8');
+    const aad = Buffer.from(canonicalAeadFrame(key.partitionId, rowKey), 'utf8');
     const cipher = createCipheriv('aes-256-gcm', key._rawKey(), iv);
     cipher.setAAD(aad);
     const plaintext = Buffer.from(canonicalJson(payload), 'utf8');
@@ -688,11 +725,19 @@ export class CapabilityPartitionedAeadStore {
     if (callerKey.partitionId !== partitionId) {
       return {kind: 'Refuted', reason: 'unauthorized-partition-key'};
     }
+    // Enforce full 96-bit IV + full 128-bit AES-GCM authTag (blocks OpenSSL 4-byte tag truncation!)
+    if (
+      !STRICT_GCM_IV_HEX_RE.test(row.ivHex) ||
+      !STRICT_GCM_TAG_HEX_RE.test(row.authTagHex) ||
+      !STRICT_EVEN_HEX_RE.test(row.ciphertextHex)
+    ) {
+      return {kind: 'Refuted', reason: 'aead-integrity-or-aad-tamper'};
+    }
     try {
       const iv = Buffer.from(row.ivHex, 'hex');
       const authTag = Buffer.from(row.authTagHex, 'hex');
       const ciphertext = Buffer.from(row.ciphertextHex, 'hex');
-      const aad = Buffer.from(`${partitionId}:${rowKey}`, 'utf8');
+      const aad = Buffer.from(canonicalAeadFrame(partitionId, rowKey), 'utf8');
       const decipher = createDecipheriv('aes-256-gcm', callerKey._rawKey(), iv);
       decipher.setAAD(aad);
       decipher.setAuthTag(authTag);

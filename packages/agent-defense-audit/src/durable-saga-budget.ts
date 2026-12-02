@@ -209,6 +209,9 @@ export type SagaRegistrationVerdict =
       kind: 'Refuted';
       reason:
         | 'empty-saga'
+        | 'duplicate-saga-id'
+        | 'duplicate-step-id'
+        | 'invalid-step-cost'
         | 'multiple-pivots-forbidden'
         | 'missing-write-ahead-compensator'
         | 'compensable-step-after-pivot-forbidden';
@@ -253,6 +256,7 @@ interface SagaRuntimeState {
   unknownStep: {stepId: string; idempotencyKey: string; index: number} | null;
   pivotStepId: string | null;
   pivotCrossed: boolean;
+  rolledBack: boolean;
   nextIndex: number;
 }
 
@@ -265,18 +269,31 @@ export class DurableAgentSagaEngine {
   ) {}
 
   /**
-   * Registers a Saga plan and validates Garcia-Molina/Salem structural invariants:
-   *  1. At most ONE `PivotIrreversible` step.
-   *  2. No `Compensable` steps after the Pivot (post-pivot steps must be retriable/roll-forward).
-   *  3. Every `Compensable` step MUST declare its write-ahead compensator spec & callback.
+   * Registers a Saga plan and validates Garcia-Molina/Salem structural invariants (BUG-R64):
+   *  1. Immutable sagaId (refuses silent overwrite of active/pivoted sagas!).
+   *  2. Unique stepIds and positive integer costUnits.
+   *  3. At most ONE `PivotIrreversible` step.
+   *  4. No `Compensable` steps after the Pivot (post-pivot steps must be retriable/roll-forward).
+   *  5. Every `Compensable` step MUST declare its write-ahead compensator spec & callback.
    */
   registerSaga(sagaId: string, steps: SagaStepSpec[]): SagaRegistrationVerdict {
+    if (this.sagas.has(sagaId)) {
+      return {kind: 'Refuted', reason: 'duplicate-saga-id'};
+    }
     if (steps.length === 0) {
       return {kind: 'Refuted', reason: 'empty-saga'};
     }
     let pivotIdx = -1;
+    const seenStepIds = new Set<string>();
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i]!;
+      if (!s.stepId || seenStepIds.has(s.stepId)) {
+        return {kind: 'Refuted', reason: 'duplicate-step-id'};
+      }
+      seenStepIds.add(s.stepId);
+      if (!Number.isInteger(s.costUnits) || s.costUnits <= 0) {
+        return {kind: 'Refuted', reason: 'invalid-step-cost'};
+      }
       if (s.reversibility === 'PivotIrreversible') {
         if (pivotIdx !== -1) {
           return {kind: 'Refuted', reason: 'multiple-pivots-forbidden'};
@@ -310,12 +327,13 @@ export class DurableAgentSagaEngine {
 
     this.sagas.set(sagaId, {
       sagaId,
-      steps,
+      steps: [...steps],
       completedStepIds: [],
       compensatedStepIds: [],
       unknownStep: null,
       pivotStepId: pivotIdx >= 0 ? steps[pivotIdx]!.stepId : null,
       pivotCrossed: false,
+      rolledBack: false,
       nextIndex: 0,
     });
     return {kind: 'Registered', sagaId, sagaPlanMerkleHash};
@@ -336,10 +354,21 @@ export class DurableAgentSagaEngine {
     if (st.pivotCrossed) {
       return {kind: 'Refuted', reason: 'rollback-forbidden-past-pivot'};
     }
+    if (st.rolledBack) {
+      return {
+        kind: 'CompensatedRollback',
+        sagaId,
+        failedAtStepId: st.steps[Math.min(st.nextIndex, st.steps.length - 1)]!.stepId,
+        failureReason: 'saga-already-rolled-back',
+        compensatedStepsInOrder: [...st.compensatedStepIds],
+        compensationReceipts: [],
+      };
+    }
     if (st.unknownStep) {
       return {kind: 'Refuted', reason: 'pending-unknown-effect-must-reconcile'};
     }
     const receipts = this.compensateCompletedInReverse(st, reason);
+    st.rolledBack = true;
     return {
       kind: 'Compensated',
       compensatedStepsInOrder: receipts.map(r => r.stepId),
@@ -358,10 +387,13 @@ export class DurableAgentSagaEngine {
     externalProofDigest: string,
   ):
     | {kind: 'Reconciled'; stepId: string; resolution: 'Committed' | 'NotApplied'}
-    | {kind: 'Refuted'; reason: 'unknown-saga' | 'no-unknown-effect-pending'} {
+    | {kind: 'Refuted'; reason: 'unknown-saga' | 'no-unknown-effect-pending' | 'missing-reconciliation-proof'} {
     const st = this.sagas.get(sagaId);
     if (!st) return {kind: 'Refuted', reason: 'unknown-saga'};
     if (!st.unknownStep) return {kind: 'Refuted', reason: 'no-unknown-effect-pending'};
+    if (externalProofDigest.trim().length === 0) {
+      return {kind: 'Refuted', reason: 'missing-reconciliation-proof'};
+    }
 
     const {stepId, index} = st.unknownStep;
     const step = st.steps[index]!;
@@ -389,6 +421,16 @@ export class DurableAgentSagaEngine {
     const st = this.sagas.get(sagaId);
     if (!st) {
       throw new Error(`Unknown sagaId '${sagaId}'`);
+    }
+    if (st.rolledBack) {
+      return {
+        kind: 'CompensatedRollback',
+        sagaId,
+        failedAtStepId: st.steps[Math.min(st.nextIndex, st.steps.length - 1)]!.stepId,
+        failureReason: 'saga-already-rolled-back',
+        compensatedStepsInOrder: [...st.compensatedStepIds],
+        compensationReceipts: [],
+      };
     }
     if (st.unknownStep) {
       return {
@@ -437,6 +479,7 @@ export class DurableAgentSagaEngine {
           };
         }
         const receipts = this.compensateCompletedInReverse(st, 'budget-exhausted-halt');
+        st.rolledBack = true;
         return {
           kind: 'CompensatedRollback',
           sagaId,
@@ -491,6 +534,7 @@ export class DurableAgentSagaEngine {
         };
       }
       const receipts = this.compensateCompletedInReverse(st, outcome.errorCode);
+      st.rolledBack = true;
       return {
         kind: 'CompensatedRollback',
         sagaId,
