@@ -8,10 +8,12 @@ import {join, relative} from 'node:path';
 import {
   REPO_ROOT,
   assertNotSymlinkPath,
+  buildQuintSubdomainMatrix,
   checkLeanAxiomOutput,
   computeHarnessFingerprint,
   computeUnitDigest,
   extractLeanTheoremsFromSource,
+  filterUnits,
   findFiles,
   getGitChangedFiles,
   loadCache,
@@ -214,5 +216,46 @@ describe('verify-framework.ts Red-Team hardening (BUG-R41 / BUG-R42 / BUG-R43 / 
       meta: {},
     };
     expect(() => computeUnitDigest(symUnit)).toThrow(/Refusing symlinked verification input/);
+  });
+
+  test('BUG-R62: empty CLI paths, negative filterUnits limit, zero-theorem Lean guard, non-regular atomic target, array cache & repo-escaping inputs fail closed', () => {
+    expect(() => parseQueryFlags(['--cache='])).toThrow(/Invalid empty --cache/);
+    expect(() => parseQueryFlags(['--report='])).toThrow(/Invalid empty --report/);
+
+    const unit: VerificationUnit = {
+      id: 'u-r62',
+      kind: 'ts',
+      mount: 'm',
+      module: 'mod',
+      domain: 'd',
+      tags: [],
+      inputs: ['../outside-r62-nonexistent.ts'],
+      conflictKey: null,
+      timeoutSec: 10,
+      meta: {},
+    };
+    const badOpts = {...parseQueryFlags([]), limit: -1};
+    expect(() => filterUnits([unit], badOpts)).toThrow(/Invalid filterUnits limit/);
+
+    expect(() => checkLeanAxiomOutput('Demo', '', 0)).toThrow(/expectedTheoremCount >= 1/);
+    expect(() => checkLeanAxiomOutput('Demo', '', -2)).toThrow(/expectedTheoremCount >= 1/);
+    expect(() => buildQuintSubdomainMatrix(0)).toThrow(/Invalid maxModelsPerShard/);
+    expect(() => buildQuintSubdomainMatrix(-3)).toThrow(/Invalid maxModelsPerShard/);
+
+    const dirTarget = join(WORK_DIR, 'dir-as-json-target');
+    mkdirSync(dirTarget, {recursive: true});
+    expect(() => writeJsonFileAtomic(dirTarget, {ok: true}, '--report file')).toThrow(/Refusing non-regular target/);
+
+    const badCacheDir = join(WORK_DIR, 'array-cache-entries');
+    mkdirSync(badCacheDir, {recursive: true});
+    writeFileSync(
+      join(badCacheDir, 'verify-framework-cache.v2.json'),
+      JSON.stringify({schema: 'de.verify-framework-cache.v2', entries: []}),
+      'utf8',
+    );
+    expect(loadCache(badCacheDir)).toEqual({schema: 'de.verify-framework-cache.v2', entries: {}});
+
+    expect(() => computeUnitDigest(unit)).toThrow(/Refusing repo-escaping verification input/);
+    expect(() => computeUnitDigest({...unit, inputs: ['/etc/passwd']})).toThrow(/Refusing repo-escaping verification input/);
   });
 });

@@ -107,7 +107,10 @@ export function filterUnits(units: VerificationUnit[], opts: QueryOptions): Veri
     return true;
   });
 
-  if (opts.limit !== null && opts.limit >= 0) {
+  if (opts.limit !== null) {
+    if (!Number.isInteger(opts.limit) || opts.limit < 0) {
+      throw new Error(`Invalid filterUnits limit (expected non-negative integer): ${String(opts.limit)}`);
+    }
     filtered = filtered.slice(0, opts.limit);
   }
   return filtered;
@@ -193,6 +196,20 @@ export function computeEngineFingerprintForKind(kind: UnitKind): string {
   return digest;
 }
 
+function isSafeRepoRelativeInputPath(relPath: string): boolean {
+  if (
+    relPath.length === 0 ||
+    relPath.startsWith('/') ||
+    relPath.includes('\\') ||
+    relPath.includes('\0') ||
+    /^[A-Za-z]:/.test(relPath)
+  ) {
+    return false;
+  }
+  const segs = relPath.split('/');
+  return segs.every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+}
+
 export function computeUnitDigest(unit: VerificationUnit, checkAxioms = true): string {
   const h = createHash('sha256');
   h.update(
@@ -201,20 +218,35 @@ export function computeUnitDigest(unit: VerificationUnit, checkAxioms = true): s
   for (const relPath of unit.inputs) {
     const full = join(REPO_ROOT, relPath);
     h.update(`file:${relPath}\n`);
-    let st;
+    let leafSt;
     try {
-      st = lstatSync(full);
+      leafSt = lstatSync(full);
     } catch (err) {
       if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        if (!isSafeRepoRelativeInputPath(relPath)) {
+          throw new Error(`Refusing repo-escaping verification input: ${relPath}`);
+        }
         h.update('\n');
         continue;
       }
       throw err;
     }
-    if (st.isSymbolicLink()) {
+    if (leafSt.isSymbolicLink()) {
       throw new Error(`Refusing symlinked verification input: ${relPath}`);
     }
-    if (st.isFile()) {
+    if (!isSafeRepoRelativeInputPath(relPath)) {
+      throw new Error(`Refusing repo-escaping verification input: ${relPath}`);
+    }
+    let acc = REPO_ROOT;
+    const segs = relPath.split('/');
+    for (let i = 0; i < segs.length - 1; i += 1) {
+      acc = join(acc, segs[i]!);
+      const segSt = lstatSync(acc);
+      if (segSt.isSymbolicLink()) {
+        throw new Error(`Refusing symlinked verification input directory: ${relPath}`);
+      }
+    }
+    if (leafSt.isFile()) {
       h.update(readFileSync(full));
     }
     h.update('\n');
@@ -237,8 +269,26 @@ export function assertNotSymlinkPath(targetPath: string, label: string): void {
 
 export function writeJsonFileAtomic(targetPath: string, payload: unknown, label: string): void {
   const parentDir = dirname(targetPath);
-  assertNotSymlinkPath(parentDir, `${label} parent directory`);
+  if (parentDir !== '/' && parentDir !== '/tmp' && parentDir !== '/var') {
+    assertNotSymlinkPath(parentDir, `${label} parent directory`);
+    try {
+      const pst = lstatSync(parentDir);
+      if (!pst.isDirectory()) {
+        throw new Error(`Refusing non-directory ${label} parent directory: ${parentDir}`);
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err;
+    }
+  }
   assertNotSymlinkPath(targetPath, label);
+  try {
+    const tst = lstatSync(targetPath);
+    if (!tst.isFile()) {
+      throw new Error(`Refusing non-regular target for ${label}: ${targetPath}`);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err;
+  }
   mkdirSync(parentDir, {recursive: true});
   const tmpPath = `${targetPath}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
   try {
@@ -262,11 +312,19 @@ export function loadCache(cacheDir: string | null): CacheFile {
   assertNotSymlinkPath(cachePath, '--cache file');
   if (!existsSync(cachePath)) return {schema: 'de.verify-framework-cache.v2', entries: {}};
   try {
-    const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as CacheFile;
-    if (parsed.schema !== 'de.verify-framework-cache.v2' || !parsed.entries) {
+    const parsed: unknown = JSON.parse(readFileSync(cachePath, 'utf8'));
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed) ||
+      (parsed as Record<string, unknown>).schema !== 'de.verify-framework-cache.v2' ||
+      typeof (parsed as Record<string, unknown>).entries !== 'object' ||
+      (parsed as Record<string, unknown>).entries === null ||
+      Array.isArray((parsed as Record<string, unknown>).entries)
+    ) {
       return {schema: 'de.verify-framework-cache.v2', entries: {}};
     }
-    return parsed;
+    return parsed as CacheFile;
   } catch {
     return {schema: 'de.verify-framework-cache.v2', entries: {}};
   }

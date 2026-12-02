@@ -12,7 +12,7 @@
  *   - `verify-framework/executors.ts`: Lean 4 comment-aware axiom audit & polyglot executors
  */
 
-import {statSync} from 'node:fs';
+import {lstatSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {
   REPO_ROOT,
@@ -48,17 +48,29 @@ interface QuintShardEntry {
   modelCount: number;
 }
 
+function isNonSymlinkDirectory(p: string): boolean {
+  try {
+    const st = lstatSync(p);
+    return !st.isSymbolicLink() && st.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 export function buildQuintSubdomainMatrix(maxModelsPerShard: number): {include: QuintShardEntry[]} {
+  if (!Number.isInteger(maxModelsPerShard) || maxModelsPerShard < 1) {
+    throw new Error(`Invalid maxModelsPerShard (expected positive integer): ${String(maxModelsPerShard)}`);
+  }
   const modelsRoot = join(REPO_ROOT, 'packages/quint-models');
   const domainGroups = new Map<string, Array<{subdomain: string; count: number}>>();
 
   for (const domain of listDirSorted(modelsRoot)) {
     const domainDir = join(modelsRoot, domain);
-    if (!statSync(domainDir).isDirectory() || domain.startsWith('.') || domain === 'docs') continue;
+    if (!isNonSymlinkDirectory(domainDir) || domain.startsWith('.') || domain === 'docs') continue;
     const subs: Array<{subdomain: string; count: number}> = [];
     for (const sub of listDirSorted(domainDir)) {
       const subDir = join(domainDir, sub);
-      if (!statSync(subDir).isDirectory()) continue;
+      if (!isNonSymlinkDirectory(subDir)) continue;
       const count = findFiles(subDir, (_, n) => n.endsWith('.qnt')).length;
       if (count > 0) subs.push({subdomain: sub, count});
     }
@@ -218,16 +230,22 @@ export function parseQueryFlags(args: string[]): QueryOptions {
     else if (arg.startsWith('--changed=')) {
       opts.impact = true;
       opts.changedFiles.push(...splitCsv(arg.slice(10)).map((p) => p.replace(/^\.\//, '')));
-    } else if (arg.startsWith('--cache=')) opts.cacheDir = arg.slice(8);
-    else if (arg.startsWith('--jobs=')) {
+    } else if (arg.startsWith('--cache=')) {
+      const raw = arg.slice(8);
+      if (raw.length === 0) throw new Error(`Invalid empty --cache value: ${arg}`);
+      opts.cacheDir = raw;
+    } else if (arg.startsWith('--jobs=')) {
       const raw = arg.slice(7);
       if (!/^[1-9]\d*$/.test(raw)) {
         throw new Error(`Invalid --jobs value (expected positive integer): ${arg}`);
       }
       opts.jobs = Number.parseInt(raw, 10);
     } else if (arg === '--plan') opts.planOnly = true;
-    else if (arg.startsWith('--report=')) opts.reportPath = arg.slice(9);
-    else if (arg.startsWith('--limit=')) {
+    else if (arg.startsWith('--report=')) {
+      const raw = arg.slice(9);
+      if (raw.length === 0) throw new Error(`Invalid empty --report value: ${arg}`);
+      opts.reportPath = raw;
+    } else if (arg.startsWith('--limit=')) {
       const raw = arg.slice(8);
       if (!/^\d+$/.test(raw)) {
         throw new Error(`Invalid --limit value (expected non-negative integer): ${arg}`);
@@ -265,7 +283,14 @@ async function main(): Promise<void> {
   if (cmd === 'matrix') {
     const target = rawArgs[1] ?? 'quint';
     const maxArg = rawArgs.find((a) => a.startsWith('--max-per-shard='));
-    const maxPerShard = maxArg ? Math.max(4, Number.parseInt(maxArg.slice(16), 10) || 24) : 24;
+    let maxPerShard = 24;
+    if (maxArg !== undefined) {
+      const raw = maxArg.slice(16);
+      if (!/^[1-9]\d*$/.test(raw)) {
+        throw new Error(`Invalid --max-per-shard value (expected positive integer): ${maxArg}`);
+      }
+      maxPerShard = Math.max(4, Number.parseInt(raw, 10));
+    }
     if (target === 'quint') {
       console.log(JSON.stringify(buildQuintSubdomainMatrix(maxPerShard)));
       return;

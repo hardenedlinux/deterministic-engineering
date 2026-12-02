@@ -173,6 +173,11 @@ export function checkLeanAxiomOutput(
   expectedTheoremCount: number,
   expectedTheorems?: string[],
 ): void {
+  if (!Number.isInteger(expectedTheoremCount) || expectedTheoremCount < 1) {
+    throw new Error(
+      `CRITICAL: checkLeanAxiomOutput requires expectedTheoremCount >= 1 for ${modName}, got ${String(expectedTheoremCount)}`,
+    );
+  }
   if (stdout.includes('sorryAx')) {
     throw new Error(`CRITICAL: sorryAx detected in ${modName}:\n${stdout}`);
   }
@@ -255,6 +260,9 @@ export async function runLeanBatch(
   if (checkAxioms) {
     for (const u of leanUnits) {
       const mod = String(u.meta.modName);
+      if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(mod)) {
+        throw new Error(`Refusing unsafe Lean module identifier: ${mod}`);
+      }
       const fullPath = join(REPO_ROOT, String(u.meta.file));
       const theorems = extractLeanTheorems(fullPath);
       if (theorems.length === 0) continue;
@@ -458,6 +466,9 @@ export async function runSingleUnit(
       console.log(
         `\n▶ [${unit.id}] Running ${selected.length}/${allTests.length} resolver tests${skipped.length ? ` (skipped: ${skipped.join(', ')})` : ''}`,
       );
+      if (selected.length === 0) {
+        return fail(`No eligible resolver tests matched host/portable constraints (${skipped.length} skipped)`);
+      }
       const r = await execAsync(['bun', 'test', ...selected], {inherit: inheritOutput});
       return r.exitCode === 0 ? ok(`resolver tests (${selected.length}/${allTests.length}) PASS`) : fail(r.output || `exit ${r.exitCode}`);
     }

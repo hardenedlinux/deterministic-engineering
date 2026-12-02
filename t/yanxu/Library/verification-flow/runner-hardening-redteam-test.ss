@@ -57,6 +57,8 @@
                  load-exec-cache)
         (rename-in (only-in "../../../harness/funflow-exec/engine.ss" exec-bash-captured)
                    (exec-bash-captured funflow-exec-bash-captured))
+        (only-in "../../../harness/funflow-exec.ss"
+                 parse-cli-args)
         (rename-in (only-in "../../../support/verification-flow-runner.ss" main)
                    (main runner-main)))
 (export verification-flow-runner-hardening-redteam-test)
@@ -675,4 +677,17 @@
         (throws? (lambda ()
                    (run-check-ai-diff-verdict repo-root
                      (list "--base" (string-append "HEAD" (string (integer->char 7)))))))
-        #t))))
+        #t))
+
+    (yuanxu-test-case "BUG-R62: funflow-exec parse-cli-args rejects empty --cache/--report and non-ASCII-digit --jobs/--limit"
+      (check-equal? (throws? (lambda () (parse-cli-args '("--cache=")))) #t)
+      (check-equal? (throws? (lambda () (parse-cli-args '("--report=")))) #t)
+      (check-equal? (throws? (lambda () (parse-cli-args '("--jobs=#x10")))) #t)
+      (check-equal? (throws? (lambda () (parse-cli-args '("--jobs=10/2")))) #t)
+      (check-equal? (throws? (lambda () (parse-cli-args '("--limit=+5")))) #t)
+      (check-equal? (throws? (lambda () (parse-cli-args '("--limit=#b10")))) #t)
+      (def parsed (parse-cli-args '("--jobs=4" "--limit=0" "--cache=.data/c" "--report=.data/r.json")))
+      (check-equal? (.get parsed jobs) 4)
+      (check-equal? (.get parsed limit) 0)
+      (check-equal? (.get parsed cache-dir) ".data/c")
+      (check-equal? (.get parsed report-path) ".data/r.json"))))
