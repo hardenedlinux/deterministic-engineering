@@ -87,4 +87,32 @@
       (def r-pass (audit-scheme-defensive-datums
                    '((def stub (.o passed?: #t evidence: '())))))
       (check-equal? (.get r-pass passed?) #f)
-      (check-equal? (and (memq 'fabricated-evidence (map car (.get r-pass findings))) #t) #t))))
+      (check-equal? (and (memq 'fabricated-evidence (map car (.get r-pass findings))) #t) #t))
+
+    (yuanxu-test-case "BUG-R56: catches silent-fallback hidden inside let/cond clauses, handles dotted pairs & string evidence claims"
+      ;; 1. Silent fallback inside `let` binding list (pair-valued head!) MUST be caught
+      (def r-let (audit-scheme-defensive-datums
+                  '((let ((x (with-catch (lambda (_) '()) (lambda () (parse raw))))) x))))
+      (check-equal? (.get r-let passed?) #f)
+      (check-equal? (and (memq 'silent-fallback (map car (.get r-let findings))) #t) #t)
+
+      ;; 2. Silent fallback inside `cond` clause (pair-valued head!) MUST be caught
+      (def r-cond (audit-scheme-defensive-datums
+                   '((cond ((ready?) (with-catch (lambda (_) #f) (lambda () (run))))
+                           (else 'ok)))))
+      (check-equal? (.get r-cond passed?) #f)
+      (check-equal? (and (memq 'silent-fallback (map car (.get r-cond findings))) #t) #t)
+
+      ;; 3. Improper dotted pairs (rest args & alist literals) MUST NOT crash walker
+      (def r-dotted (audit-scheme-defensive-datums
+                     '((def (variadic x . rest) (cons 'k '((a . b) (c . d)))))))
+      (check-equal? (.get r-dotted passed?) #t)
+      (check-equal? (.get r-dotted findings) '())
+
+      ;; 4. audit-agent-defensive-submission catches string "prose-only" / #f evidence claims & refuses non-object
+      (def r-str-claim
+        (audit-agent-defensive-submission
+          (.o evidence-claims: '(("c1" "prose-only") ("c2" #f)))))
+      (check-equal? (.get r-str-claim passed?) #f)
+      (check-equal? (length (.get r-str-claim findings)) 2)
+      (check-exception (audit-agent-defensive-submission "not-an-object") true))))

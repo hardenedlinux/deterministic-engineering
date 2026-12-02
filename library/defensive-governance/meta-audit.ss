@@ -9,6 +9,7 @@
         :gerbil-ascent/rules/func
         (only-in :gerbil-ascent/rules/declaration rule-module-program rule-module-bindings))
 (export copy-fact
+        run-governance-ascent-program
         DurableGovernanceMetaAuditDeclaration
         DurableGovernanceMetaAuditProgram
         make-durable-governance-meta-audit-program
@@ -20,6 +21,49 @@
    ((pair? value) (cons (copy-fact (car value)) (copy-fact (cdr value))))
    ((null? value) '())
    (else (error "unsupported defensive-governance fact cell" value))))
+
+(def (run-governance-ascent-program prog-val decl label replacements)
+  (def expected (.ref prog-val 'source-handles))
+  (unless (and (list? replacements)
+               (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+               (= (length replacements) (length (delete-duplicates/hash (map car replacements)))))
+    (error (string-append label " replacements must be a duplicate-free symbol alist")))
+  (for-each
+    (lambda (entry)
+      (unless (memq (car entry) expected)
+        (error (string-append "unknown " label " source") (car entry))))
+    replacements)
+  (for-each
+    (lambda (handle)
+      (unless (assq handle replacements)
+        (error (string-append "missing " label " source") handle)))
+    expected)
+  (def prepared (map (lambda (entry) (cons (car entry) (copy-fact (cdr entry)))) replacements))
+  (def session (gerbil-ascent-open-session prog-val))
+  (def result
+    (gerbil-ascent-session-replace-sources!
+      session
+      prepared
+      (lambda (prospective)
+        (and (.ref prospective 'finished)
+             (andmap
+               (lambda (entry)
+                 (let ((actual ((.ref prospective 'rows-of) (car entry)))
+                       (wanted (cdr entry)))
+                   (and (andmap (cut member <> wanted) actual)
+                        (andmap (cut member <> actual) wanted))))
+               prepared)))))
+  (unless (.ref result 'finished)
+    (error (string-append label " evaluation incomplete")))
+  (def native-rows (.ref result 'rows-of))
+  (def out-bindings
+    (filter
+      (lambda (binding) (not (memq (cdr binding) expected)))
+      (rule-module-bindings decl)))
+  (.o bind-these: #f
+      program: prog-val
+      output-bindings: (lambda () (map (lambda (e) (cons (car e) (cdr e))) out-bindings))
+      rows-of: (lambda (name) (copy-fact (native-rows name)))))
 
 ;; Phase 19/22 (10.167 / 10.170): Cross-Pillar B1-B10 Declarative ASCENT Datalog Meta-Governance Auditor.
 ;; Independent heterogeneous verifier in pure stratified Datalog over cold M1 evidence graphs:
@@ -733,42 +777,8 @@
 (def DurableGovernanceMetaAuditProgram (rule-module-program DurableGovernanceMetaAuditDeclaration))
 
 (def (reason-durable-governance-meta-audit replacements)
-  (def mprog-val DurableGovernanceMetaAuditProgram)
-  (def expected (.ref mprog-val 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error "durable-governance-meta-audit replacements must be an alist"))
-  (for-each
-    (lambda (entry)
-      (unless (memq (car entry) expected)
-        (error "unknown durable-governance-meta-audit source" (car entry))))
-    replacements)
-  (for-each
-    (lambda (handle)
-      (unless (assq handle replacements)
-        (error "missing durable-governance-meta-audit source" handle)))
-    expected)
-  (def prepared (map (lambda (entry) (cons (car entry) (copy-fact (cdr entry)))) replacements))
-  (def session (gerbil-ascent-open-session mprog-val))
-  (def result
-    (gerbil-ascent-session-replace-sources!
-      session
-      prepared
-      (lambda (prospective)
-        (and (.ref prospective 'finished)
-             (andmap
-               (lambda (entry)
-                 (let ((actual ((.ref prospective 'rows-of) (car entry)))
-                       (wanted (cdr entry)))
-                   (and (andmap (cut member <> wanted) actual)
-                        (andmap (cut member <> actual) wanted))))
-               prepared)))))
-  (unless (.ref result 'finished)
-    (error "durable-governance-meta-audit evaluation incomplete"))
-  (def native-rows (.ref result 'rows-of))
-  (def mout-bindings
-    (filter
-      (lambda (binding) (not (memq (cdr binding) expected)))
-      (rule-module-bindings DurableGovernanceMetaAuditDeclaration)))
-  (.o program: mprog-val
-      output-bindings: (lambda () (map (lambda (e) (cons (car e) (cdr e))) mout-bindings))
-      rows-of: (lambda (name) (copy-fact (native-rows name)))))
+  (run-governance-ascent-program
+    DurableGovernanceMetaAuditProgram
+    DurableGovernanceMetaAuditDeclaration
+    "durable-governance-meta-audit"
+    replacements))

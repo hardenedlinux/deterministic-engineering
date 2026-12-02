@@ -653,4 +653,24 @@
       (check-equal? (assert-m1-persistable! cyc) #t)
       (check-exception
         (assert-m1-persistable! (.o mutability: 'M3-mutable-root secret: "live-token"))
+        true)
+
+      ;; 5. BUG-R56: assert-m1-persistable! refuses NaN/Inf and string "M3-mutable-root";
+      ;;    all governance ASCENT runners refuse duplicate source handles
+      (check-exception (assert-m1-persistable! +nan.0) true)
+      (check-exception (assert-m1-persistable! +inf.0) true)
+      (check-exception
+        (assert-m1-persistable! (.o mutability: "M3-mutable-root" token: "live"))
+        true)
+      (check-exception
+        (reason-hot-policy-coevolution
+          (list
+            (cons 'suspended_verdict '())
+            (cons 'suspended_verdict '(("dup")))
+            (cons 'verdict_depends_on_domain '())
+            (cons 'verdict_policy_digest '())
+            (cons 'active_policy_digest '())
+            (cons 'domain_changed_in_upgrade '())
+            (cons 'm1_evidence_leaf '())
+            (cons 'frozen_historical_cut '())))
         true))))

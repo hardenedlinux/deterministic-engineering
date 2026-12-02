@@ -43,6 +43,8 @@
 ;;   - redundant-defensive-glue: (guard-id has-witness? has-owner? has-obligation?) missing any required field
 ;;   - fabricated-evidence:     (claim-id backing-kind) where backing-kind is 'prose-only or 'absent
 (def (audit-agent-defensive-submission submission)
+  (unless (object? submission)
+    (error "audit-agent-defensive-submission expects a POO submission object" submission))
   (def silent-items
     (if (.slot? submission 'silent-fallbacks) (.ref submission 'silent-fallbacks) '()))
   (def floor-items
@@ -80,9 +82,17 @@
   (def f4
     (filter-map
       (lambda (row)
-        (let ((cid (car row)) (backing (cadr row)))
-          (if (memq backing '(prose-only absent))
-            (list 'fabricated-evidence cid backing)
+        (let* ((cid (car row))
+               (backing (cadr row))
+               (backing-sym (cond
+                             ((symbol? backing) backing)
+                             ((and (string? backing) (> (string-length backing) 0))
+                              (string->symbol backing))
+                             (else 'absent))))
+          (if (or (not backing)
+                  (equal? backing "")
+                  (memq backing-sym '(prose-only absent fabricated unverified)))
+            (list 'fabricated-evidence cid backing-sym)
             #f)))
       claim-items))
   (def audit-findings (append f1 f2 f3 f4))
@@ -126,11 +136,11 @@
       (let ((head (car form)) (rest (cdr form)))
         (cond
          ;; P1: (with-catch (lambda (<err>) ... <constant-ok-or-empty-or-false-or-void>) ...)
-         ((and (eq? head 'with-catch) (>= (length rest) 2))
+         ((and (eq? head 'with-catch) (list? rest) (>= (length rest) 2))
           (let ((handler (car rest)))
-            (when (and (pair? handler)
-                       (eq? (car handler) 'lambda)
+            (when (and (list? handler)
                        (>= (length handler) 3)
+                       (eq? (car handler) 'lambda)
                        (constant-fallback-expr? (car (reverse (cddr handler)))))
               (set! silent
                     (cons (list 'with-catch
@@ -139,10 +149,10 @@
                                   'swallows-exception-into-constant))
                           silent)))))
          ;; P4: vacuous (guard <id> #t ...)
-         ((and (eq? head 'guard) (>= (length rest) 2) (symbol? (car rest)) (eq? (cadr rest) #t))
+         ((and (eq? head 'guard) (list? rest) (>= (length rest) 2) (symbol? (car rest)) (eq? (cadr rest) #t))
           (set! guards (cons (list (car rest) #f #t #t) guards)))
          ;; G2 floor-weakening & fabricated-evidence inside (.o ...) / (.def ...)
-         ((memq head '(.o .def))
+         ((and (memq head '(.o .def)) (list? rest))
           (let ((plist (if (eq? head '.def) (if (pair? rest) (cdr rest) '()) rest)))
             (for-each
               (lambda (row)
@@ -166,7 +176,15 @@
                            (equal? (poo-keyword-value plist 'evidence:) '(quote ()))))
               (set! claims (cons (list 'poo-verified-without-witness 'absent) claims)))))
          (else #f))
-        (for-each walk rest))))
+        ;; Walk BOTH pair-valued heads (e.g., `let` bindings, `cond` clauses, IIFEs) AND proper/dotted tails.
+        (when (pair? head) (walk head))
+        (let loop ((xs rest))
+          (cond
+           ((pair? xs)
+            (walk (car xs))
+            (loop (cdr xs)))
+           ((not (null? xs))
+            (walk xs)))))))
   (for-each walk datums)
   (.o silent-fallbacks: (reverse silent)
       floor-overrides: (reverse floors)
@@ -355,45 +373,11 @@
 (def BoundedRevalidationProgram (rule-module-program BoundedRevalidationDeclaration))
 
 (def (reason-bounded-revalidation replacements)
-  (def prog-val BoundedRevalidationProgram)
-  (def expected (.ref prog-val 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error "bounded-revalidation replacements must be an alist"))
-  (for-each
-    (lambda (entry)
-      (unless (memq (car entry) expected)
-        (error "unknown bounded-revalidation source" (car entry))))
-    replacements)
-  (for-each
-    (lambda (handle)
-      (unless (assq handle replacements)
-        (error "missing bounded-revalidation source" handle)))
-    expected)
-  (def prepared (map (lambda (entry) (cons (car entry) (copy-fact (cdr entry)))) replacements))
-  (def session (gerbil-ascent-open-session prog-val))
-  (def result
-    (gerbil-ascent-session-replace-sources!
-      session
-      prepared
-      (lambda (prospective)
-        (and (.ref prospective 'finished)
-             (andmap
-               (lambda (entry)
-                 (let ((actual ((.ref prospective 'rows-of) (car entry)))
-                       (wanted (cdr entry)))
-                   (and (andmap (cut member <> wanted) actual)
-                        (andmap (cut member <> actual) wanted))))
-               prepared)))))
-  (unless (.ref result 'finished)
-    (error "bounded-revalidation evaluation incomplete"))
-  (def native-rows (.ref result 'rows-of))
-  (def out-bindings
-    (filter
-      (lambda (binding) (not (memq (cdr binding) expected)))
-      (rule-module-bindings BoundedRevalidationDeclaration)))
-  (.o program: prog-val
-      output-bindings: (lambda () (map (lambda (e) (cons (car e) (cdr e))) out-bindings))
-      rows-of: (lambda (name) (copy-fact (native-rows name)))))
+  (run-governance-ascent-program
+    BoundedRevalidationProgram
+    BoundedRevalidationDeclaration
+    "bounded-revalidation"
+    replacements))
 
 ;; G5 / 10.155 Live pure ASCENT Datalog program for AI Agent Patch Transcript Auditing:
 ;; Cross-validates multi-attempt governance transcripts against scope fencing, anti-evasion findings,
@@ -477,45 +461,11 @@
 (def AgentTranscriptAuditProgram (rule-module-program AgentTranscriptAuditDeclaration))
 
 (def (reason-agent-transcript replacements)
-  (def tprog-val AgentTranscriptAuditProgram)
-  (def expected (.ref tprog-val 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error "agent-transcript replacements must be an alist"))
-  (for-each
-    (lambda (entry)
-      (unless (memq (car entry) expected)
-        (error "unknown agent-transcript source" (car entry))))
-    replacements)
-  (for-each
-    (lambda (handle)
-      (unless (assq handle replacements)
-        (error "missing agent-transcript source" handle)))
-    expected)
-  (def prepared (map (lambda (entry) (cons (car entry) (copy-fact (cdr entry)))) replacements))
-  (def session (gerbil-ascent-open-session tprog-val))
-  (def result
-    (gerbil-ascent-session-replace-sources!
-      session
-      prepared
-      (lambda (prospective)
-        (and (.ref prospective 'finished)
-             (andmap
-               (lambda (entry)
-                 (let ((actual ((.ref prospective 'rows-of) (car entry)))
-                       (wanted (cdr entry)))
-                   (and (andmap (cut member <> wanted) actual)
-                        (andmap (cut member <> actual) wanted))))
-               prepared)))))
-  (unless (.ref result 'finished)
-    (error "agent-transcript evaluation incomplete"))
-  (def native-rows (.ref result 'rows-of))
-  (def tout-bindings
-    (filter
-      (lambda (binding) (not (memq (cdr binding) expected)))
-      (rule-module-bindings AgentTranscriptAuditDeclaration)))
-  (.o program: tprog-val
-      output-bindings: (lambda () (map (lambda (e) (cons (car e) (cdr e))) tout-bindings))
-      rows-of: (lambda (name) (copy-fact (native-rows name)))))
+  (run-governance-ascent-program
+    AgentTranscriptAuditProgram
+    AgentTranscriptAuditDeclaration
+    "agent-transcript"
+    replacements))
 
 ;; R3 (10.156): Mechanical Prevention of Accidental Reachability Leaks into M1 Persistent Blobs.
 ;; Constructs sealed non-serializable M3 live-authority wrappers and recursively rejects
@@ -532,7 +482,11 @@
   (def visited (make-hash-table-eq))
   (let walk ((node datum) (cur-path path))
     (cond
-     ((or (null? node) (boolean? node) (number? node) (string? node) (symbol? node) (keyword? node))
+     ((or (null? node) (boolean? node) (string? node) (symbol? node) (keyword? node))
+      #t)
+     ((number? node)
+      (unless (and (real? node) (finite? node))
+        (error "R3 refusal: non-finite or complex number cannot enter M1 persistent blob" cur-path node))
       #t)
      ((port? node)
       (error "R3 refusal: accidental reachability leak of live I/O port into M1 persistent blob" cur-path))
@@ -543,7 +497,9 @@
           (error "R3 refusal: accidental reachability leak of non-serializable M3 capability into M1 persistent blob"
                  cur-path
                  (if (.slot? node 'capability-id) (.ref node 'capability-id) 'unknown-capability)))
-        (when (and (.slot? node 'mutability) (eq? (.ref node 'mutability) 'M3-mutable-root))
+        (when (and (.slot? node 'mutability)
+                   (let ((m (.ref node 'mutability)))
+                     (or (eq? m 'M3-mutable-root) (equal? m "M3-mutable-root"))))
           (error "R3 refusal: M3 mutable-root object cannot enter M1 persistent Merkle store"
                  cur-path
                  (if (.slot? node 'capability-id) (.ref node 'capability-id) 'unnamed-m3-root)))
@@ -646,43 +602,9 @@
 (def HotPolicyCoEvolutionProgram (rule-module-program HotPolicyCoEvolutionDeclaration))
 
 (def (reason-hot-policy-coevolution replacements)
-  (def pprog-val HotPolicyCoEvolutionProgram)
-  (def expected (.ref pprog-val 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error "hot-policy-coevolution replacements must be an alist"))
-  (for-each
-    (lambda (entry)
-      (unless (memq (car entry) expected)
-        (error "unknown hot-policy-coevolution source" (car entry))))
-    replacements)
-  (for-each
-    (lambda (handle)
-      (unless (assq handle replacements)
-        (error "missing hot-policy-coevolution source" handle)))
-    expected)
-  (def prepared (map (lambda (entry) (cons (car entry) (copy-fact (cdr entry)))) replacements))
-  (def session (gerbil-ascent-open-session pprog-val))
-  (def result
-    (gerbil-ascent-session-replace-sources!
-      session
-      prepared
-      (lambda (prospective)
-        (and (.ref prospective 'finished)
-             (andmap
-               (lambda (entry)
-                 (let ((actual ((.ref prospective 'rows-of) (car entry)))
-                       (wanted (cdr entry)))
-                   (and (andmap (cut member <> wanted) actual)
-                        (andmap (cut member <> actual) wanted))))
-               prepared)))))
-  (unless (.ref result 'finished)
-    (error "hot-policy-coevolution evaluation incomplete"))
-  (def native-rows (.ref result 'rows-of))
-  (def pout-bindings
-    (filter
-      (lambda (binding) (not (memq (cdr binding) expected)))
-      (rule-module-bindings HotPolicyCoEvolutionDeclaration)))
-  (.o program: pprog-val
-      output-bindings: (lambda () (map (lambda (e) (cons (car e) (cdr e))) pout-bindings))
-      rows-of: (lambda (name) (copy-fact (native-rows name)))))
+  (run-governance-ascent-program
+    HotPolicyCoEvolutionProgram
+    HotPolicyCoEvolutionDeclaration
+    "hot-policy-coevolution"
+    replacements))
 
