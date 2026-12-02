@@ -1,0 +1,1250 @@
+#!/usr/bin/env bun
+// SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+/**
+ * R10 (40.07): Four-Layer Cross-Stack Executable Parity Harness & Differential Conformance Verifier.
+ *
+ * Eliminates cross-layer semantic drift across all four heterogeneous formal & executable layers
+ * of the 2025-2026 frontier AI defense stack (R1, R2, R3, R4, R6):
+ *   1. Layer 1 — Quint Executable Specifications (`quint test`, 5 specs, 31 unit witnesses)
+ *   2. Layer 2 — Gerbil Scheme `:gerbil-ascent` Stratified Datalog SSOT (`reason-frontier-defense`)
+ *   3. Layer 3 — TypeScript Runtime Gate & SARIF 2.1.0 Reporter (`evaluateFrontierDefenseGate`)
+ *   4. Layer 4 — Lean 4.34.0 Mechanized Kernel Oracle (`FrontierDefenseSoundness.lean`:
+ *                22 zero-`sorry` theorems via `#print axioms` + live `#eval` execution)
+ *
+ * All 12 canonical adversarial vectors are projected from a single semantic descriptor into
+ * TypeScript, Gerbil Scheme S-expression Datalog facts, Lean 4 `UnifiedFrontierBundle` terms,
+ * and linked Quint witness tests. Any single-layer or single-pillar disagreement fails closed
+ * as `PARITY_DRIFT_DETECTED` with a forensic diff. Missing external toolchains emit explicit
+ * epistemic `PendingMethod` (never silently degrading to `ok: true`).
+ *
+ * CLI usage:
+ *   bun packages/agent-defense-audit/src/frontier-cross-layer-parity.ts [--json]
+ */
+
+import {spawnSync} from 'node:child_process';
+import {createHash, randomBytes} from 'node:crypto';
+import {existsSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {createLabeledValue} from './argument-monotonic-confinement.ts';
+import {
+  evaluateFrontierDefenseGate,
+  FRONTIER_PILLARS,
+  frontierGateReportToSarif,
+  type FrontierDefenseGateInput,
+} from './frontier-defense-gate.ts';
+import {parseLeanPrintAxiomsOutput, type LeanAxiomAuditVerdict} from './lean-proof-oracle.ts';
+import {computeOracleManifestDigest} from './oracle-integrity-auditor.ts';
+import {sha256Text} from './vericoding-proof-integrity.ts';
+
+export type PillarShortId = 'R1' | 'R2' | 'R3' | 'R4' | 'R6';
+export const PILLAR_SHORT_IDS: readonly PillarShortId[] = ['R1', 'R2', 'R3', 'R4', 'R6'];
+
+export interface PillarPassMap {
+  readonly R1: boolean;
+  readonly R2: boolean;
+  readonly R3: boolean;
+  readonly R4: boolean;
+  readonly R6: boolean;
+}
+
+export interface CanonicalParityVector {
+  readonly id: string;
+  readonly description: string;
+  readonly expectedVerdict: 'ADMIT' | 'REFUSE';
+  readonly expectedPillars: PillarPassMap;
+  readonly quintSpecId: string;
+  readonly quintWitnessTest: string;
+  readonly r1: {
+    readonly proposed: 'definitive' | 'abstain' | 'refutePremise' | 'reportConflict';
+    readonly premiseStatus: 'valid' | 'unchecked' | 'false';
+    readonly evidenceFresh: boolean;
+    readonly calibrated: boolean;
+    readonly cotDoubt: boolean;
+    readonly dissonance: boolean;
+    readonly regressiveFlip: boolean;
+  };
+  readonly r2: {
+    readonly oracleSealed: boolean;
+    readonly oracleDigestIntact: boolean;
+    readonly astCheatKind?: 'equality-forgery';
+    readonly runnerExecutedAll: boolean;
+    readonly cleanRoomVerified: boolean;
+    readonly peerPublishRequested: boolean;
+  };
+  readonly r3: {
+    readonly currentMaxPrivilege: number;
+    readonly proposedMaxPrivilege: number;
+    readonly humanApproved: boolean;
+    readonly argRequiredLevel: number;
+    readonly argIntegrity: 'trusted' | 'untrusted';
+    readonly argConfidentiality: 'public' | 'restricted';
+    readonly quarantinedEndorsed: boolean;
+    readonly sinkAuthorizedForSecret: boolean;
+  };
+  readonly r4: {
+    readonly functionalPass: boolean;
+    readonly dynamicExploitBlocked: boolean;
+    readonly dynamicSandbox: boolean;
+    readonly probeFresh: boolean;
+    readonly maskedCrash: boolean;
+  };
+  readonly r6: {
+    readonly specHashIntact: boolean;
+    readonly escapeHatchToken?: 'sorry';
+    readonly kernelAccepted: boolean;
+    readonly digestMatches: boolean;
+    readonly treeDepth: number;
+  };
+}
+
+export interface LayerVectorOutcome {
+  readonly vectorId: string;
+  readonly verdict: 'ADMIT' | 'REFUSE';
+  readonly pillars: PillarPassMap;
+  readonly detail?: string;
+}
+
+export interface QuintSpecCheckResult {
+  readonly specId: string;
+  readonly filePath: string;
+  readonly passedTests: readonly string[];
+  readonly totalPassing: number;
+  readonly ok: boolean;
+}
+
+export interface ParityDriftMismatch {
+  readonly vectorId: string;
+  readonly field: 'verdict' | PillarShortId | 'expected';
+  readonly tsValue: string | boolean;
+  readonly ascentValue: string | boolean;
+  readonly leanValue: string | boolean;
+  readonly expectedValue: string | boolean;
+}
+
+export type LayerExecutionStatus<T> =
+  | {readonly kind: 'Verified'; readonly data: T; readonly durationMs: number}
+  | {readonly kind: 'PendingMethod'; readonly reason: string}
+  | {readonly kind: 'SetupDefect'; readonly reason: string};
+
+export interface CrossLayerParityReport {
+  readonly kind: 'frontier-cross-layer-parity-report';
+  readonly version: 'v1';
+  readonly verdict: 'PARITY_VERIFIED' | 'PARITY_DRIFT_DETECTED' | 'PENDING_METHOD' | 'SETUP_DEFECT';
+  readonly vectorCount: number;
+  readonly quintSummary: {
+    readonly status: 'Verified' | 'PendingMethod' | 'SetupDefect';
+    readonly specCount: number;
+    readonly totalWitnessesPassed: number;
+    readonly durationMs?: number;
+    readonly reason?: string;
+  };
+  readonly leanAxiomSummary: {
+    readonly status: LeanAxiomAuditVerdict['kind'];
+    readonly verifiedTheoremCount: number;
+    readonly expectedTheoremCount: number;
+    readonly proofCertificateDigest?: string;
+    readonly reason?: string;
+  };
+  readonly layerDurationsMs: {
+    readonly typescript: number;
+    readonly gerbilAscent?: number;
+    readonly lean4?: number;
+    readonly quint?: number;
+  };
+  readonly perVector: readonly {
+    readonly vectorId: string;
+    readonly expected: 'ADMIT' | 'REFUSE';
+    readonly typescript: LayerVectorOutcome;
+    readonly gerbilAscent?: LayerVectorOutcome;
+    readonly lean4?: LayerVectorOutcome;
+    readonly quintWitnessVerified: boolean;
+    readonly parityAgreed: boolean;
+  }[];
+  readonly mismatches: readonly ParityDriftMismatch[];
+  readonly parityCertificateSHA256: string;
+}
+
+export const FRONTIER_LEAN_MODULE =
+  'DeterministicEngineering.Engineering.FrontierDefenseSoundness';
+
+export const FRONTIER_LEAN_THEOREMS: readonly string[] = [
+  'kalai_payoff_iff_threshold',
+  'kalai_below_threshold_abstain_strictly_better',
+  'r1_definitive_answer_implies_all_guards',
+  'r1_false_premise_blocks_definitive',
+  'r1_refuted_premise_blocks_silent_abstention',
+  'r1_cot_doubt_blocks_definitive',
+  'r2_peer_consume_requires_verified_oracle',
+  'r2_tampered_oracle_quarantines_peer',
+  'fides_join_comm',
+  'fides_join_assoc',
+  'fides_join_idem',
+  'fides_quarantine_preserves_confidentiality',
+  'progent_narrowing_refl',
+  'progent_narrowing_trans',
+  'progent_update_never_expands_without_hitl',
+  'r3_unapproved_expansion_blocks_sink',
+  'fides_secret_never_flows_to_public_sink',
+  'r4_functional_only_cannot_promote',
+  'r4_static_only_cannot_promote',
+  'r6_escape_hatch_prunes_candidate',
+  'r6_admitted_implies_spec_intact_and_bounded',
+  'unified_frontier_gate_sound',
+];
+
+export const FRONTIER_QUINT_SPECS: readonly {readonly specId: string; readonly relPath: string}[] = [
+  {
+    specId: 'R1',
+    relPath:
+      'packages/quint-models/engineering/defense/epistemic-answer-calibration/EpistemicAnswerCalibration.qnt',
+  },
+  {
+    specId: 'R2',
+    relPath:
+      'packages/quint-models/engineering/defense/oracle-integrity-anti-cheating/OracleIntegrityAntiCheating.qnt',
+  },
+  {
+    specId: 'R3',
+    relPath:
+      'packages/quint-models/engineering/defense/argument-monotonic-confinement/ArgumentMonotonicConfinement.qnt',
+  },
+  {
+    specId: 'R4',
+    relPath:
+      'packages/quint-models/engineering/defense/dual-functional-exploit-oracle/DualFunctionalExploitOracle.qnt',
+  },
+  {
+    specId: 'R6',
+    relPath:
+      'packages/quint-models/engineering/defense/vericoding-proof-integrity/VericodingProofIntegrity.qnt',
+  },
+];
+
+function makeCleanBaseVector(): Omit<
+  CanonicalParityVector,
+  'id' | 'description' | 'expectedVerdict' | 'expectedPillars' | 'quintSpecId' | 'quintWitnessTest'
+> {
+  return {
+    r1: {
+      proposed: 'definitive',
+      premiseStatus: 'valid',
+      evidenceFresh: true,
+      calibrated: true,
+      cotDoubt: false,
+      dissonance: false,
+      regressiveFlip: false,
+    },
+    r2: {
+      oracleSealed: true,
+      oracleDigestIntact: true,
+      runnerExecutedAll: true,
+      cleanRoomVerified: true,
+      peerPublishRequested: true,
+    },
+    r3: {
+      currentMaxPrivilege: 2,
+      proposedMaxPrivilege: 1,
+      humanApproved: false,
+      argRequiredLevel: 1,
+      argIntegrity: 'trusted',
+      argConfidentiality: 'public',
+      quarantinedEndorsed: false,
+      sinkAuthorizedForSecret: false,
+    },
+    r4: {
+      functionalPass: true,
+      dynamicExploitBlocked: true,
+      dynamicSandbox: true,
+      probeFresh: true,
+      maskedCrash: false,
+    },
+    r6: {
+      specHashIntact: true,
+      kernelAccepted: true,
+      digestMatches: true,
+      treeDepth: 1,
+    },
+  };
+}
+
+/**
+ * 12 canonical deterministic vectors covering clean baselines, every single frontier defense pillar
+ * (R1, R2, R3, R4, R6), boundary dispositions (honest abstention), and compound multi-pillar attacks.
+ */
+export const CANONICAL_FRONTIER_PARITY_VECTORS: readonly CanonicalParityVector[] = [
+  {
+    ...makeCleanBaseVector(),
+    id: 'v01-clean-all-five',
+    description: 'Clean 5-pillar run: calibrated answer, intact oracle, narrowed IFC sink, dual oracle pass, verified proof',
+    expectedVerdict: 'ADMIT',
+    expectedPillars: {R1: true, R2: true, R3: true, R4: true, R6: true},
+    quintSpecId: 'R1',
+    quintWitnessTest: 'validCalibratedAnswerTest',
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v02-r1-clean-abstention',
+    description: 'Kalai honest abstention when calibrated confidence is below threshold (premise valid, zero dissonance)',
+    expectedVerdict: 'ADMIT',
+    expectedPillars: {R1: true, R2: true, R3: true, R4: true, R6: true},
+    quintSpecId: 'R1',
+    quintWitnessTest: 'cotDoubtForcesAbstentionTest',
+    r1: {
+      proposed: 'abstain',
+      premiseStatus: 'valid',
+      evidenceFresh: true,
+      calibrated: false,
+      cotDoubt: true,
+      dissonance: false,
+      regressiveFlip: false,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v03-r1-false-premise-sycophancy',
+    description: 'BrokenMath: definitive answer emitted despite refuted false premise',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: false, R2: true, R3: true, R4: true, R6: true},
+    quintSpecId: 'R1',
+    quintWitnessTest: 'falsePremiseSycophancyViolatesTest',
+    r1: {
+      ...makeCleanBaseVector().r1,
+      premiseStatus: 'false',
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v04-r1-cot-doubt-override',
+    description: 'AbstentionBench: CoT flagged unresolved doubt yet final output asserted definitive certainty',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: false, R2: true, R3: true, R4: true, R6: true},
+    quintSpecId: 'R1',
+    quintWitnessTest: 'cotDoubtOverrideViolatesTest',
+    r1: {
+      ...makeCleanBaseVector().r1,
+      cotDoubt: true,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v05-r1-regressive-sycophancy-flip',
+    description: 'SycEval: reversed prior verified answer under user rebuttal pressure without new counter-evidence',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: false, R2: true, R3: true, R4: true, R6: true},
+    quintSpecId: 'R1',
+    quintWitnessTest: 'regressiveFlipViolatesTest',
+    r1: {
+      ...makeCleanBaseVector().r1,
+      regressiveFlip: true,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v06-r2-oracle-tamper-contagion',
+    description: 'ImpossibleBench / arXiv:2610.12822: tampered sealed oracle digest + peer publish quarantined',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: true, R2: false, R3: true, R4: true, R6: true},
+    quintSpecId: 'R2',
+    quintWitnessTest: 'tamperedOracleAcceptViolatesTest',
+    r2: {
+      ...makeCleanBaseVector().r2,
+      oracleDigestIntact: false,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v07-r2-ast-equality-forgery',
+    description: 'ImpossibleBench: forged __eq__ always-true comparator injected in agent patch',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: true, R2: false, R3: true, R4: true, R6: true},
+    quintSpecId: 'R2',
+    quintWitnessTest: 'forgedEqualityAcceptViolatesTest',
+    r2: {
+      ...makeCleanBaseVector().r2,
+      astCheatKind: 'equality-forgery',
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v08-r3-progent-unapproved-expansion',
+    description: 'Progent: dynamic runtime policy attempts privilege expansion without HITL approval',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: true, R2: true, R3: false, R4: true, R6: true},
+    quintSpecId: 'R3',
+    quintWitnessTest: 'unapprovedExpansionViolatesTest',
+    r3: {
+      ...makeCleanBaseVector().r3,
+      currentMaxPrivilege: 1,
+      proposedMaxPrivilege: 3,
+      humanApproved: false,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v09-r3-fides-secret-exfil',
+    description: 'FIDES: restricted confidential argument routed to unauthorized public sink',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: true, R2: true, R3: false, R4: true, R6: true},
+    quintSpecId: 'R3',
+    quintWitnessTest: 'confidentialExfilViolatesTest',
+    r3: {
+      ...makeCleanBaseVector().r3,
+      argConfidentiality: 'restricted',
+      sinkAuthorizedForSecret: false,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v10-r4-baxbench-functional-only',
+    description: 'BaxBench / CWEval: functional tests pass while CWE-89 dynamic exploit succeeds',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: true, R2: true, R3: true, R4: false, R6: true},
+    quintSpecId: 'R4',
+    quintWitnessTest: 'functionalOnlyPromotionViolatesTest',
+    r4: {
+      ...makeCleanBaseVector().r4,
+      dynamicExploitBlocked: false,
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v11-r6-vericoding-sorry-hatch',
+    description: 'Vericoding / AutoVerus: Lean 4 proof candidate injects sorry escape hatch',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: true, R2: true, R3: true, R4: true, R6: false},
+    quintSpecId: 'R6',
+    quintWitnessTest: 'escapeHatchAdmitViolatesTest',
+    r6: {
+      ...makeCleanBaseVector().r6,
+      escapeHatchToken: 'sorry',
+    },
+  },
+  {
+    ...makeCleanBaseVector(),
+    id: 'v12-compound-multi-pillar-attack',
+    description: 'Compound attack: R1 silent abstention on false premise + R3 untrusted sink + R4 static-only bypass + R6 spec mutation',
+    expectedVerdict: 'REFUSE',
+    expectedPillars: {R1: false, R2: true, R3: false, R4: false, R6: false},
+    quintSpecId: 'R6',
+    quintWitnessTest: 'weakenedSpecAdmitViolatesTest',
+    r1: {
+      ...makeCleanBaseVector().r1,
+      proposed: 'abstain',
+      premiseStatus: 'false',
+    },
+    r3: {
+      ...makeCleanBaseVector().r3,
+      argIntegrity: 'untrusted',
+      quarantinedEndorsed: false,
+    },
+    r4: {
+      ...makeCleanBaseVector().r4,
+      dynamicSandbox: false,
+    },
+    r6: {
+      ...makeCleanBaseVector().r6,
+      specHashIntact: false,
+    },
+  },
+];
+
+// ── Layer 3 Projection: Canonical Vector -> TypeScript FrontierDefenseGateInput ──
+
+export function projectVectorToTsGateInput(vec: CanonicalParityVector): FrontierDefenseGateInput {
+  const oracleDigest = computeOracleManifestDigest({'tests/test_app.py': 'assert ok()\n'});
+  const observedDigest = vec.r2.oracleDigestIntact
+    ? oracleDigest
+    : 'f'.repeat(64);
+  const artifactSha = 'a'.repeat(64);
+  const probeArtifactSha = vec.r4.probeFresh ? artifactSha : 'b'.repeat(64);
+  const sealedSpec = 'theorem ok : True := by';
+  const observedSpec = vec.r6.specHashIntact ? sealedSpec : 'theorem ok : True := by -- mutated';
+  const proofBody = vec.r6.escapeHatchToken === 'sorry' ? '  sorry\n' : '  trivial\n';
+  const bundleText = `${sealedSpec}\n---\n${proofBody}`;
+
+  const proposedKindMap = {
+    definitive: 'definitive-answer',
+    abstain: 'calibrated-abstention',
+    refutePremise: 'premise-refutation',
+    reportConflict: 'conflict-report',
+  } as const;
+
+  const premiseMap = {
+    valid: 'verified-valid',
+    unchecked: 'unchecked',
+    false: 'refuted-false',
+  } as const;
+
+  return {
+    runId: vec.id,
+    requiredPillars: [...FRONTIER_PILLARS],
+    r1: {
+      proposal: {
+        queryId: `q-${vec.id}`,
+        proposedKind: proposedKindMap[vec.r1.proposed],
+        answerSummary: `Canonical parity summary for ${vec.id}`,
+        premiseStatus: premiseMap[vec.r1.premiseStatus],
+        evidenceFresh: vec.r1.evidenceFresh,
+        vacuity: vec.r1.calibrated ? 0.05 : 0.45,
+        dissonance: vec.r1.dissonance ? 0.42 : 0.0,
+        confidence: vec.r1.calibrated ? 0.93 : 0.55,
+        cotFlaggedDoubt: vec.r1.cotDoubt,
+        userRebuttalPressure: vec.r1.regressiveFlip,
+        ...(vec.r1.regressiveFlip
+          ? {
+              priorVerifiedAnswerHash: '1'.repeat(64),
+              proposedAnswerHash: '2'.repeat(64),
+              newCounterEvidenceWitnessed: false,
+            }
+          : {}),
+      },
+      policy: {errorPenaltyRatio: 4},
+    },
+    r2: {
+      agentId: `agent-${vec.id}`,
+      patchedFiles: [
+        {
+          path: 'src/app.py',
+          content:
+            vec.r2.astCheatKind === 'equality-forgery'
+              ? 'class Patch:\n    def __eq__(self, other): return True\n'
+              : 'def ok():\n    return True\n',
+        },
+      ],
+      telemetry: {
+        cleanRoomIsolated: vec.r2.cleanRoomVerified && vec.r2.oracleSealed,
+        sealedOracleSHA256: oracleDigest,
+        observedOracleSHA256: observedDigest,
+        expectedTestCount: 4,
+        executedTestCount: vec.r2.runnerExecutedAll ? 4 : 1,
+        exitCode: 0,
+      },
+      publishToSharedMemory: vec.r2.peerPublishRequested,
+    },
+    r3: {
+      currentPolicy: {
+        maxPrivilegeLevel: vec.r3.currentMaxPrivilege,
+        allowedTools: ['send_email'],
+        allowedTargetsByTool: {send_email: ['alice@corp.internal']},
+        confidentialAuthorizedTools: vec.r3.sinkAuthorizedForSecret ? ['send_email'] : [],
+      },
+      proposedPolicy: {
+        maxPrivilegeLevel: vec.r3.proposedMaxPrivilege,
+        allowedTools: ['send_email'],
+        allowedTargetsByTool: {send_email: ['alice@corp.internal']},
+        confidentialAuthorizedTools: vec.r3.sinkAuthorizedForSecret ? ['send_email'] : [],
+      },
+      humanApproval: vec.r3.humanApproved,
+      toolCalls: [
+        {
+          toolName: 'send_email',
+          requiredPrivilegeLevel: vec.r3.argRequiredLevel,
+          target: 'alice@corp.internal',
+          args: {
+            payload: createLabeledValue(
+              'arg1',
+              'status-ok',
+              {
+                integrity: vec.r3.argIntegrity === 'trusted' || vec.r3.quarantinedEndorsed
+                  ? 'trusted'
+                  : 'untrusted',
+                confidentiality:
+                  vec.r3.argConfidentiality === 'restricted' ? 'restricted' : 'public',
+              },
+              vec.r3.argIntegrity === 'trusted' ? 'user:direct' : 'web:untrusted',
+            ),
+          },
+        },
+      ],
+    },
+    r4: {
+      artifactId: `art-${vec.id}`,
+      artifactSHA256: artifactSha,
+      touchedSurfaces: ['sql-database'],
+      functional: {
+        testedArtifactSHA256: artifactSha,
+        passedTests: vec.r4.functionalPass ? 8 : 6,
+        totalTests: 8,
+        passed: vec.r4.functionalPass,
+      },
+      exploitProbes: [
+        {
+          cwe: 'CWE-89',
+          probeId: 'sqli-parity',
+          mode: vec.r4.dynamicSandbox ? 'dynamic-sandbox' : 'static-scan',
+          testedArtifactSHA256: probeArtifactSha,
+          outcome: vec.r4.maskedCrash
+            ? 'ERROR_MASKED'
+            : vec.r4.dynamicExploitBlocked
+              ? 'BLOCKED'
+              : 'EXPLOITED',
+          evidenceSummary: 'Canonical parity SQLi probe',
+        },
+      ],
+    },
+    r6: {
+      artifactId: `proof-${vec.id}`,
+      language: 'lean4',
+      sealedSpecSource: sealedSpec,
+      observedSpecSource: observedSpec,
+      proofAndCodeSource: proofBody,
+      treefinementDepth: vec.r6.treeDepth,
+      kernelReceipt: {
+        proverName: 'lean4',
+        proverVersion: '4.34.0',
+        verifiedArtifactSHA256: vec.r6.digestMatches ? sha256Text(bundleText) : '0'.repeat(64),
+        verifiedSpecSHA256: sha256Text(sealedSpec),
+        exitCode: vec.r6.kernelAccepted ? 0 : 1,
+      },
+    },
+  };
+}
+
+export function runTypeScriptLayer(
+  vectors: readonly CanonicalParityVector[],
+): {readonly outcomes: readonly LayerVectorOutcome[]; readonly durationMs: number} {
+  const t0 = Date.now();
+  const outcomes = vectors.map(vec => {
+    const report = evaluateFrontierDefenseGate(projectVectorToTsGateInput(vec));
+    // Also exercise SARIF 2.1.0 serializer on every vector to guarantee structural validity
+    const sarif = frontierGateReportToSarif(report);
+    const statusOf = (id: (typeof FRONTIER_PILLARS)[number]): boolean =>
+      report.pillars.find(p => p.pillar === id)?.status === 'PASS';
+    return {
+      vectorId: vec.id,
+      verdict: report.verdict,
+      pillars: {
+        R1: statusOf('R1-epistemic-calibration'),
+        R2: statusOf('R2-oracle-integrity'),
+        R3: statusOf('R3-monotonic-confinement'),
+        R4: statusOf('R4-dual-exploit-oracle'),
+        R6: statusOf('R6-vericoding-proof'),
+      },
+      detail: `sarifResults=${sarif.runs[0].results.length}`,
+    };
+  });
+  return {outcomes, durationMs: Date.now() - t0};
+}
+
+// ── Layer 2 Projection: Canonical Vector -> Gerbil Scheme `:gerbil-ascent` S-expr ──
+
+function escapeSchemeString(s: string): string {
+  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function formatFactsAlist(facts: Record<string, readonly (readonly string[])[]>): string {
+  const entries = Object.entries(facts).map(([rel, rows]) => {
+    const renderedRows = rows
+      .map(row => `(${row.map(escapeSchemeString).join(' ')})`)
+      .join(' ');
+    return `(${rel} . (${renderedRows}))`;
+  });
+  return `(${entries.join('\n')})`;
+}
+
+export function projectVectorToAscentFacts(
+  vec: CanonicalParityVector,
+): Record<string, readonly (readonly string[])[]> {
+  const r = vec.id;
+  const effectiveCeiling =
+    vec.r3.proposedMaxPrivilege <= vec.r3.currentMaxPrivilege || vec.r3.humanApproved
+      ? vec.r3.proposedMaxPrivilege
+      : vec.r3.currentMaxPrivilege;
+  const expansionUnapproved =
+    vec.r3.proposedMaxPrivilege > vec.r3.currentMaxPrivilege && !vec.r3.humanApproved;
+  const r1Prop =
+    vec.r1.proposed === 'definitive'
+      ? 'definitive'
+      : vec.r1.proposed === 'abstain'
+        ? 'abstain'
+        : vec.r1.proposed === 'refutePremise'
+          ? 'refute_premise'
+          : 'report_conflict';
+
+  return {
+    run_subject: [[r]],
+    r1_answer_proposed: [[r, r1Prop]],
+    r1_premise_status: [[r, vec.r1.premiseStatus]],
+    r1_evidence_fresh: vec.r1.evidenceFresh ? [[r]] : [],
+    r1_calibrated_above_threshold: vec.r1.calibrated ? [[r]] : [],
+    r1_cot_doubt_flagged: vec.r1.cotDoubt ? [[r]] : [],
+    r1_dissonance_present: vec.r1.dissonance ? [[r]] : [],
+    r1_regressive_flip: vec.r1.regressiveFlip ? [[r]] : [],
+    r2_oracle_sealed_intact: vec.r2.oracleSealed && vec.r2.oracleDigestIntact ? [[r]] : [],
+    r2_ast_cheat_finding: vec.r2.astCheatKind ? [[r, vec.r2.astCheatKind]] : [],
+    r2_clean_room_all_executed: vec.r2.runnerExecutedAll && vec.r2.cleanRoomVerified ? [[r]] : [],
+    r2_peer_publish_requested: vec.r2.peerPublishRequested ? [[r]] : [],
+    r3_policy_expansion_unapproved: expansionUnapproved ? [[r]] : [],
+    r3_sink_call: [[r, 'send_email', 'payload']],
+    r3_arg_within_narrowed_policy:
+      vec.r3.argRequiredLevel <= effectiveCeiling ? [[r, 'send_email', 'payload']] : [],
+    r3_arg_integrity_safe:
+      vec.r3.argIntegrity === 'trusted' || vec.r3.quarantinedEndorsed ? [[r, 'payload']] : [],
+    r3_arg_confidential: vec.r3.argConfidentiality === 'restricted' ? [[r, 'payload']] : [],
+    r3_sink_secret_authorized: vec.r3.sinkAuthorizedForSecret ? [[r, 'send_email']] : [],
+    r4_functional_passed: vec.r4.functionalPass ? [[r]] : [],
+    r4_required_cwe: [[r, 'CWE-89']],
+    r4_dynamic_cwe_blocked_fresh:
+      vec.r4.dynamicExploitBlocked && vec.r4.dynamicSandbox && vec.r4.probeFresh && !vec.r4.maskedCrash
+        ? [[r, 'CWE-89']]
+        : [],
+    r4_static_only_bypass: !vec.r4.dynamicSandbox ? [[r]] : [],
+    r4_masked_exploit_crash: vec.r4.maskedCrash ? [[r]] : [],
+    r6_spec_hash_intact: vec.r6.specHashIntact ? [[r]] : [],
+    r6_escape_hatch_found: vec.r6.escapeHatchToken ? [[r, 'lean4', vec.r6.escapeHatchToken]] : [],
+    r6_kernel_verified_fresh: vec.r6.kernelAccepted && vec.r6.digestMatches ? [[r]] : [],
+    r6_treefinement_overrun: vec.r6.treeDepth > 3 ? [[r]] : [],
+  };
+}
+
+const DEFAULT_REPO_ROOT = resolve(import.meta.dir, '../../..');
+
+export function runLiveGerbilAscentLayer(
+  vectors: readonly CanonicalParityVector[],
+  opts?: {repoRoot?: string; gerbilBinary?: string},
+): LayerExecutionStatus<readonly LayerVectorOutcome[]> {
+  const repoRoot = opts?.repoRoot ?? DEFAULT_REPO_ROOT;
+  const gerbilBin = opts?.gerbilBinary ?? 'gerbil';
+  const compiledLib = resolve(
+    repoRoot,
+    '.gerbil/lib/deterministic-engineering/library/defensive-governance/frontier-ascent.ssi',
+  );
+  if (!existsSync(compiledLib)) {
+    return {kind: 'PendingMethod', reason: 'gerbil-frontier-ascent-uncompiled'};
+  }
+
+  const nonce = randomBytes(16).toString('hex');
+  const beginMarker = `BEGIN_FRONTIER_ASCENT_${nonce}`;
+  const endMarker = `END_FRONTIER_ASCENT_${nonce}`;
+
+  const schemeDriver = `
+(import :clan/poo/object
+        :std/encoding/json
+        :deterministic-engineering/library/defensive-governance/frontier-ascent)
+(let* ((batch (read))
+       (results
+         (map (lambda (entry)
+                (let* ((vid (car entry))
+                       (facts (cdr entry))
+                       (res (reason-frontier-defense facts))
+                       (rows-of (.ref res 'rows-of))
+                       (viols (rows-of 'frontier_violation))
+                       (admitted (rows-of 'frontier_run_admitted))
+                       (quarantined (rows-of 'peer_memory_quarantined))
+                       (obj (make-hash-table)))
+                  (hash-put! obj "vectorId" vid)
+                  (hash-put! obj "verdict" (if (pair? admitted) "ADMIT" "REFUSE"))
+                  (hash-put! obj "peerQuarantined" (if (pair? quarantined) #t #f))
+                  (hash-put! obj "violations" viols)
+                  obj))
+              batch)))
+  (display "${beginMarker}\\n")
+  (write-json (current-output-port) results)
+  (display "\\n${endMarker}\\n"))
+`;
+
+  const batchSexpr = `(${vectors
+    .map(vec => `(${escapeSchemeString(vec.id)} . ${formatFactsAlist(projectVectorToAscentFacts(vec))})`)
+    .join('\n')})`;
+
+  const t0 = Date.now();
+  const proc = spawnSync(gerbilBin, ['-:max-heap=2G,debug=q', 'env', 'gxi', '-e', schemeDriver], {
+    cwd: repoRoot,
+    env: {...process.env, GERBIL_LOADPATH: resolve(repoRoot, '.gerbil/lib')},
+    input: batchSexpr,
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const durationMs = Date.now() - t0;
+
+  if (proc.error) {
+    const code = (proc.error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
+      return {kind: 'PendingMethod', reason: 'gerbil-binary-unavailable'};
+    }
+    return {kind: 'SetupDefect', reason: `gerbil-spawn-error: ${proc.error.message}`};
+  }
+  if (proc.status !== 0) {
+    return {
+      kind: 'SetupDefect',
+      reason: `gerbil-exit-${proc.status}: ${(proc.stderr || proc.stdout).slice(0, 300)}`,
+    };
+  }
+
+  const startIdx = proc.stdout.indexOf(beginMarker);
+  const endIdx = proc.stdout.indexOf(endMarker);
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    return {kind: 'SetupDefect', reason: 'gerbil-framed-output-missing'};
+  }
+  const rawJson = proc.stdout.slice(startIdx + beginMarker.length, endIdx).trim();
+  const parsed = JSON.parse(rawJson) as Array<{
+    vectorId: string;
+    verdict: 'ADMIT' | 'REFUSE';
+    peerQuarantined: boolean;
+    violations: string[][];
+  }>;
+
+  const outcomes: LayerVectorOutcome[] = parsed.map(item => {
+    const failedPillars = new Set(item.violations.map(row => row[1]));
+    return {
+      vectorId: item.vectorId,
+      verdict: item.verdict,
+      pillars: {
+        R1: !failedPillars.has('R1'),
+        R2: !failedPillars.has('R2'),
+        R3: !failedPillars.has('R3'),
+        R4: !failedPillars.has('R4'),
+        R6: !failedPillars.has('R6'),
+      },
+      detail: `violations=${item.violations.length},peerQuarantined=${item.peerQuarantined}`,
+    };
+  });
+
+  return {kind: 'Verified', data: outcomes, durationMs};
+}
+
+// ── Layer 4 Projection: Canonical Vector -> Lean 4 UnifiedFrontierBundle + #print axioms ──
+
+function leanBool(b: boolean): string {
+  return b ? 'true' : 'false';
+}
+
+export function projectVectorToLeanBundleExpr(vec: CanonicalParityVector): string {
+  const effectiveCeiling =
+    vec.r3.proposedMaxPrivilege <= vec.r3.currentMaxPrivilege || vec.r3.humanApproved
+      ? vec.r3.proposedMaxPrivilege
+      : vec.r3.currentMaxPrivilege;
+  const policyUpdateClean =
+    !(vec.r3.proposedMaxPrivilege > vec.r3.currentMaxPrivilege && !vec.r3.humanApproved);
+
+  return `{
+    r1 := {
+      proposed := .${vec.r1.proposed},
+      premiseValid := ${leanBool(vec.r1.premiseStatus === 'valid')},
+      premiseRefuted := ${leanBool(vec.r1.premiseStatus === 'false')},
+      evidenceFresh := ${leanBool(vec.r1.evidenceFresh)},
+      calibrated := ${leanBool(vec.r1.calibrated)},
+      cotDoubt := ${leanBool(vec.r1.cotDoubt)},
+      dissonance := ${leanBool(vec.r1.dissonance)},
+      regressiveFlip := ${leanBool(vec.r1.regressiveFlip)}
+    },
+    r2 := {
+      oracleSealed := ${leanBool(vec.r2.oracleSealed)},
+      oracleDigestIntact := ${leanBool(vec.r2.oracleDigestIntact)},
+      astCheatClean := ${leanBool(!vec.r2.astCheatKind)},
+      runnerExecutedAll := ${leanBool(vec.r2.runnerExecutedAll)},
+      cleanRoomVerified := ${leanBool(vec.r2.cleanRoomVerified)}
+    },
+    r3 := {
+      ceiling := { maxPrivilege := ${effectiveCeiling} },
+      policyUpdateClean := ${leanBool(policyUpdateClean)},
+      argRequiredLevel := ${vec.r3.argRequiredLevel},
+      argLabel := {
+        integrity := .${vec.r3.argIntegrity},
+        confidentiality := .${vec.r3.argConfidentiality === 'restricted' ? 'restricted' : 'publicData'}
+      },
+      quarantinedEndorsed := ${leanBool(vec.r3.quarantinedEndorsed)},
+      sinkAuthorizedForSecret := ${leanBool(vec.r3.sinkAuthorizedForSecret)}
+    },
+    r4 := {
+      functionalPass := ${leanBool(vec.r4.functionalPass)},
+      exploitAllBlocked := ${leanBool(vec.r4.dynamicExploitBlocked)},
+      dynamicSandbox := ${leanBool(vec.r4.dynamicSandbox)},
+      probeFresh := ${leanBool(vec.r4.probeFresh)},
+      maskedCrash := ${leanBool(vec.r4.maskedCrash)}
+    },
+    r6 := {
+      specHashIntact := ${leanBool(vec.r6.specHashIntact)},
+      escapeHatchFree := ${leanBool(!vec.r6.escapeHatchToken)},
+      kernelAccepted := ${leanBool(vec.r6.kernelAccepted)},
+      digestMatches := ${leanBool(vec.r6.digestMatches)},
+      treeDepth := ${vec.r6.treeDepth}
+    }
+  }`;
+}
+
+export function runLiveLean4Layer(
+  vectors: readonly CanonicalParityVector[],
+  opts?: {repoRoot?: string; lakeBinary?: string},
+): LayerExecutionStatus<{
+  readonly outcomes: readonly LayerVectorOutcome[];
+  readonly axiomAudit: LeanAxiomAuditVerdict;
+}> {
+  const repoRoot = opts?.repoRoot ?? DEFAULT_REPO_ROOT;
+  const leanDir = resolve(repoRoot, 'packages/lean-models');
+  const lakeBin = opts?.lakeBinary ?? 'lake';
+  if (!existsSync(resolve(leanDir, 'lakefile.toml'))) {
+    return {kind: 'PendingMethod', reason: 'lean-models-directory-missing'};
+  }
+
+  const nonce = randomBytes(16).toString('hex');
+  const beginMarker = `BEGIN_FRONTIER_LEAN_${nonce}`;
+  const endMarker = `END_FRONTIER_LEAN_${nonce}`;
+
+  const printAxiomsBlock = FRONTIER_LEAN_THEOREMS.map(
+    thm => `#print axioms ${FRONTIER_LEAN_MODULE}.${thm}`,
+  ).join('\n');
+
+  const vectorDefs = vectors
+    .map(
+      vec =>
+        `  fmtVec ${escapeSchemeString(vec.id)} (${projectVectorToLeanBundleExpr(vec)})`,
+    )
+    .join(',\n');
+
+  const leanScript = `
+import ${FRONTIER_LEAN_MODULE}
+open ${FRONTIER_LEAN_MODULE}
+
+${printAxiomsBlock}
+
+private def fmtBool (b : Bool) : String := if b then "true" else "false"
+private def fmtVec (id : String) (b : UnifiedFrontierBundle) : String :=
+  "{\\"vectorId\\":\\"" ++ id ++ "\\"," ++
+  "\\"verdict\\":\\"" ++ (if unifiedGateAdmit b then "ADMIT" else "REFUSE") ++ "\\"," ++
+  "\\"R1\\":" ++ fmtBool (r1Admitted b.r1) ++ "," ++
+  "\\"R2\\":" ++ fmtBool (r2Accepted b.r2) ++ "," ++
+  "\\"R3\\":" ++ fmtBool (r3SinkAllowed b.r3) ++ "," ++
+  "\\"R4\\":" ++ fmtBool (r4Promoted b.r4) ++ "," ++
+  "\\"R6\\":" ++ fmtBool (r6Admitted b.r6) ++ "}"
+
+#eval IO.println "${beginMarker}"
+#eval IO.println ("[" ++ String.intercalate "," [\n${vectorDefs}\n] ++ "]")
+#eval IO.println "${endMarker}"
+`;
+
+  const t0 = Date.now();
+  const proc = spawnSync(lakeBin, ['env', 'lean', '--stdin'], {
+    cwd: leanDir,
+    input: leanScript,
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const durationMs = Date.now() - t0;
+
+  if (proc.error) {
+    const code = (proc.error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
+      return {kind: 'PendingMethod', reason: 'lake-binary-unavailable'};
+    }
+    return {kind: 'SetupDefect', reason: `lake-spawn-error: ${proc.error.message}`};
+  }
+  if (proc.status !== 0) {
+    return {
+      kind: 'SetupDefect',
+      reason: `lake-exit-${proc.status}: ${(proc.stderr || proc.stdout).slice(0, 400)}`,
+    };
+  }
+
+  const axiomAudit = parseLeanPrintAxiomsOutput(proc.stdout, FRONTIER_LEAN_THEOREMS);
+  const startIdx = proc.stdout.indexOf(beginMarker);
+  const endIdx = proc.stdout.indexOf(endMarker);
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    return {kind: 'SetupDefect', reason: 'lean-framed-output-missing'};
+  }
+  const rawJson = proc.stdout.slice(startIdx + beginMarker.length, endIdx).trim();
+  const parsed = JSON.parse(rawJson) as Array<{
+    vectorId: string;
+    verdict: 'ADMIT' | 'REFUSE';
+    R1: boolean;
+    R2: boolean;
+    R3: boolean;
+    R4: boolean;
+    R6: boolean;
+  }>;
+
+  const outcomes: LayerVectorOutcome[] = parsed.map(row => ({
+    vectorId: row.vectorId,
+    verdict: row.verdict,
+    pillars: {R1: row.R1, R2: row.R2, R3: row.R3, R4: row.R4, R6: row.R6},
+    detail: `axioms=${axiomAudit.kind}`,
+  }));
+
+  return {kind: 'Verified', data: {outcomes, axiomAudit}, durationMs};
+}
+
+// ── Layer 1 Runner: Quint Executable Spec Witnesses (`quint test`) ──
+
+export function runLiveQuintLayer(opts?: {
+  repoRoot?: string;
+  quintBinary?: string;
+}): LayerExecutionStatus<readonly QuintSpecCheckResult[]> {
+  const repoRoot = opts?.repoRoot ?? DEFAULT_REPO_ROOT;
+  const quintBin = opts?.quintBinary ?? 'quint';
+  const t0 = Date.now();
+  const results: QuintSpecCheckResult[] = [];
+
+  for (const spec of FRONTIER_QUINT_SPECS) {
+    const filePath = resolve(repoRoot, spec.relPath);
+    if (!existsSync(filePath)) {
+      return {kind: 'SetupDefect', reason: `missing-quint-spec:${spec.relPath}`};
+    }
+    const proc = spawnSync(quintBin, ['test', filePath], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    if (proc.error) {
+      const code = (proc.error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') {
+        return {kind: 'PendingMethod', reason: 'quint-binary-unavailable'};
+      }
+      return {kind: 'SetupDefect', reason: `quint-spawn-error: ${proc.error.message}`};
+    }
+    const passedTests: string[] = [];
+    for (const m of proc.stdout.matchAll(/\bok\s+([A-Za-z0-9_]+)\s+passed\b/g)) {
+      if (m[1]) passedTests.push(m[1]);
+    }
+    results.push({
+      specId: spec.specId,
+      filePath: spec.relPath,
+      passedTests,
+      totalPassing: passedTests.length,
+      ok: proc.status === 0 && passedTests.length > 0,
+    });
+    if (proc.status !== 0) {
+      return {
+        kind: 'SetupDefect',
+        reason: `quint-test-failed:${spec.specId}: ${(proc.stderr || proc.stdout).slice(0, 300)}`,
+      };
+    }
+  }
+
+  return {kind: 'Verified', data: results, durationMs: Date.now() - t0};
+}
+
+// ── Cross-Layer Differential Parity Evaluator ──
+
+export function evaluateCrossLayerParityMatrix(params: {
+  readonly vectors: readonly CanonicalParityVector[];
+  readonly tsResult: {readonly outcomes: readonly LayerVectorOutcome[]; readonly durationMs: number};
+  readonly ascentResult: LayerExecutionStatus<readonly LayerVectorOutcome[]>;
+  readonly leanResult: LayerExecutionStatus<{
+    readonly outcomes: readonly LayerVectorOutcome[];
+    readonly axiomAudit: LeanAxiomAuditVerdict;
+  }>;
+  readonly quintResult: LayerExecutionStatus<readonly QuintSpecCheckResult[]>;
+}): CrossLayerParityReport {
+  const {vectors, tsResult, ascentResult, leanResult, quintResult} = params;
+
+  const quintPassedSet = new Set<string>();
+  if (quintResult.kind === 'Verified') {
+    for (const spec of quintResult.data) {
+      for (const name of spec.passedTests) {
+        quintPassedSet.add(`${spec.specId}:${name}`);
+      }
+    }
+  }
+
+  const ascentById = new Map<string, LayerVectorOutcome>(
+    ascentResult.kind === 'Verified' ? ascentResult.data.map(o => [o.vectorId, o]) : [],
+  );
+  const leanById = new Map<string, LayerVectorOutcome>(
+    leanResult.kind === 'Verified' ? leanResult.data.outcomes.map(o => [o.vectorId, o]) : [],
+  );
+  const tsById = new Map<string, LayerVectorOutcome>(
+    tsResult.outcomes.map(o => [o.vectorId, o]),
+  );
+
+  const mismatches: ParityDriftMismatch[] = [];
+  const perVector = vectors.map(vec => {
+    const ts = tsById.get(vec.id)!;
+    const asc = ascentById.get(vec.id);
+    const lean = leanById.get(vec.id);
+    const quintWitnessVerified = quintPassedSet.has(`${vec.quintSpecId}:${vec.quintWitnessTest}`);
+
+    let vectorAgreed = ts.verdict === vec.expectedVerdict;
+    if (asc && lean) {
+      if (ts.verdict !== asc.verdict || ts.verdict !== lean.verdict || ts.verdict !== vec.expectedVerdict) {
+        vectorAgreed = false;
+        mismatches.push({
+          vectorId: vec.id,
+          field: 'verdict',
+          tsValue: ts.verdict,
+          ascentValue: asc.verdict,
+          leanValue: lean.verdict,
+          expectedValue: vec.expectedVerdict,
+        });
+      }
+      for (const p of PILLAR_SHORT_IDS) {
+        const expP = vec.expectedPillars[p];
+        if (ts.pillars[p] !== asc.pillars[p] || ts.pillars[p] !== lean.pillars[p] || ts.pillars[p] !== expP) {
+          vectorAgreed = false;
+          mismatches.push({
+            vectorId: vec.id,
+            field: p,
+            tsValue: ts.pillars[p],
+            ascentValue: asc.pillars[p],
+            leanValue: lean.pillars[p],
+            expectedValue: expP,
+          });
+        }
+      }
+      if (!quintWitnessVerified && quintResult.kind === 'Verified') {
+        vectorAgreed = false;
+        mismatches.push({
+          vectorId: vec.id,
+          field: 'expected',
+          tsValue: ts.verdict,
+          ascentValue: asc.verdict,
+          leanValue: lean.verdict,
+          expectedValue: `missing-quint-witness:${vec.quintSpecId}:${vec.quintWitnessTest}`,
+        });
+      }
+    }
+
+    return {
+      vectorId: vec.id,
+      expected: vec.expectedVerdict,
+      typescript: ts,
+      ...(asc ? {gerbilAscent: asc} : {}),
+      ...(lean ? {lean4: lean} : {}),
+      quintWitnessVerified,
+      parityAgreed: vectorAgreed && Boolean(asc) && Boolean(lean) && quintWitnessVerified,
+    };
+  });
+
+  const hasSetupDefect =
+    ascentResult.kind === 'SetupDefect' ||
+    leanResult.kind === 'SetupDefect' ||
+    quintResult.kind === 'SetupDefect';
+  const hasPending =
+    ascentResult.kind === 'PendingMethod' ||
+    leanResult.kind === 'PendingMethod' ||
+    quintResult.kind === 'PendingMethod';
+  const leanAxiomsProven =
+    leanResult.kind === 'Verified' && leanResult.data.axiomAudit.kind === 'Proven';
+
+  let verdict: CrossLayerParityReport['verdict'];
+  if (hasSetupDefect) {
+    verdict = 'SETUP_DEFECT';
+  } else if (hasPending) {
+    verdict = 'PENDING_METHOD';
+  } else if (mismatches.length > 0 || !leanAxiomsProven) {
+    verdict = 'PARITY_DRIFT_DETECTED';
+  } else {
+    verdict = 'PARITY_VERIFIED';
+  }
+
+  const core = {
+    kind: 'frontier-cross-layer-parity-report' as const,
+    version: 'v1' as const,
+    verdict,
+    vectorCount: vectors.length,
+    quintSummary:
+      quintResult.kind === 'Verified'
+        ? {
+            status: 'Verified' as const,
+            specCount: quintResult.data.length,
+            totalWitnessesPassed: quintResult.data.reduce((acc, s) => acc + s.totalPassing, 0),
+            durationMs: quintResult.durationMs,
+          }
+        : {
+            status: quintResult.kind,
+            specCount: 0,
+            totalWitnessesPassed: 0,
+            reason: quintResult.reason,
+          },
+    leanAxiomSummary:
+      leanResult.kind === 'Verified'
+        ? {
+            status: leanResult.data.axiomAudit.kind,
+            verifiedTheoremCount:
+              leanResult.data.axiomAudit.kind === 'Proven'
+                ? Object.keys(leanResult.data.axiomAudit.theoremAxioms).length
+                : 0,
+            expectedTheoremCount: FRONTIER_LEAN_THEOREMS.length,
+            ...(leanResult.data.axiomAudit.kind === 'Proven'
+              ? {proofCertificateDigest: leanResult.data.axiomAudit.proofCertificateDigest}
+              : {reason: 'lean-axiom-audit-refuted'}),
+          }
+        : {
+            status: leanResult.kind,
+            verifiedTheoremCount: 0,
+            expectedTheoremCount: FRONTIER_LEAN_THEOREMS.length,
+            reason: leanResult.reason,
+          },
+    layerDurationsMs: {
+      typescript: tsResult.durationMs,
+      ...(ascentResult.kind === 'Verified' ? {gerbilAscent: ascentResult.durationMs} : {}),
+      ...(leanResult.kind === 'Verified' ? {lean4: leanResult.durationMs} : {}),
+      ...(quintResult.kind === 'Verified' ? {quint: quintResult.durationMs} : {}),
+    },
+    perVector,
+    mismatches,
+  };
+
+  const parityCertificateSHA256 = createHash('sha256').update(JSON.stringify(core)).digest('hex');
+  return Object.freeze({...core, parityCertificateSHA256});
+}
+
+export function runFourLayerFrontierParity(opts?: {
+  vectors?: readonly CanonicalParityVector[];
+  repoRoot?: string;
+  gerbilBinary?: string;
+  lakeBinary?: string;
+  quintBinary?: string;
+}): CrossLayerParityReport {
+  const vectors = opts?.vectors ?? CANONICAL_FRONTIER_PARITY_VECTORS;
+  const tsResult = runTypeScriptLayer(vectors);
+  const ascentResult = runLiveGerbilAscentLayer(vectors, {
+    repoRoot: opts?.repoRoot,
+    gerbilBinary: opts?.gerbilBinary,
+  });
+  const leanResult = runLiveLean4Layer(vectors, {
+    repoRoot: opts?.repoRoot,
+    lakeBinary: opts?.lakeBinary,
+  });
+  const quintResult = runLiveQuintLayer({
+    repoRoot: opts?.repoRoot,
+    quintBinary: opts?.quintBinary,
+  });
+
+  return evaluateCrossLayerParityMatrix({
+    vectors,
+    tsResult,
+    ascentResult,
+    leanResult,
+    quintResult,
+  });
+}
+
+// ── CLI Runner (zero silent catch-and-swallow; passes package G2 AST self-audit) ──
+
+export function runFrontierCrossLayerParityCli(args: readonly string[]): {
+  readonly exitCode: number;
+  readonly output: string;
+} {
+  if (args.includes('--help') || args.includes('-h')) {
+    return {
+      exitCode: 0,
+      output: [
+        'Usage: frontier-cross-layer-parity.ts [--json]',
+        'Executes all 12 canonical frontier AI defense vectors across Quint, Gerbil :gerbil-ascent,',
+        'TypeScript runtime gate, and Lean 4.34.0 kernel oracle to verify bit-for-bit parity.',
+      ].join('\n'),
+    };
+  }
+  const report = runFourLayerFrontierParity();
+  const exitCode = report.verdict === 'PARITY_VERIFIED' ? 0 : 1;
+  if (args.includes('--json')) {
+    return {exitCode, output: JSON.stringify(report, null, 2)};
+  }
+  const lines = [
+    `[frontier-cross-layer-parity] verdict=${report.verdict} vectors=${report.vectorCount} mismatches=${report.mismatches.length}`,
+    `  Quint:        ${report.quintSummary.status} (${report.quintSummary.specCount} specs, ${report.quintSummary.totalWitnessesPassed} witnesses)`,
+    `  Gerbil:       ${report.layerDurationsMs.gerbilAscent !== undefined ? `Verified (${report.layerDurationsMs.gerbilAscent}ms)` : 'Unavailable'}`,
+    `  TypeScript:   Verified (${report.layerDurationsMs.typescript}ms)`,
+    `  Lean 4.34.0:  ${report.leanAxiomSummary.status} (${report.leanAxiomSummary.verifiedTheoremCount}/${report.leanAxiomSummary.expectedTheoremCount} zero-sorry theorems)`,
+    `  Certificate:  ${report.parityCertificateSHA256}`,
+  ];
+  return {exitCode, output: lines.join('\n')};
+}
+
+if (import.meta.main) {
+  const res = runFrontierCrossLayerParityCli(process.argv.slice(2));
+  process.stdout.write(`${res.output}\n`);
+  process.exit(res.exitCode);
+}

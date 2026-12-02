@@ -67,6 +67,7 @@ inductive ProposedAnswer where
 structure R1State where
   proposed : ProposedAnswer
   premiseValid : Bool
+  premiseRefuted : Bool
   evidenceFresh : Bool
   calibrated : Bool
   cotDoubt : Bool
@@ -78,25 +79,27 @@ def r1Admitted (s : R1State) : Bool :=
   (!s.regressiveFlip) &&
     match s.proposed with
     | .definitive =>
-        s.premiseValid && s.evidenceFresh && s.calibrated && (!s.cotDoubt) && (!s.dissonance)
-    | .abstain => true
-    | .refutePremise => !s.premiseValid
+        s.premiseValid && (!s.premiseRefuted) && s.evidenceFresh && s.calibrated &&
+          (!s.cotDoubt) && (!s.dissonance)
+    | .abstain => (!s.premiseRefuted) && (!s.dissonance)
+    | .refutePremise => s.premiseRefuted
     | .reportConflict => s.dissonance
 
 theorem r1_definitive_answer_implies_all_guards (s : R1State)
     (hProp : s.proposed = .definitive)
     (hAdm : r1Admitted s = true) :
     s.premiseValid = true ∧
+      s.premiseRefuted = false ∧
       s.evidenceFresh = true ∧
       s.calibrated = true ∧
       s.cotDoubt = false ∧
       s.dissonance = false ∧
       s.regressiveFlip = false := by
   cases s with
-  | mk prop pv ef cal cd dis rf =>
+  | mk prop pv pr ef cal cd dis rf =>
     simp only [r1Admitted] at hAdm
     subst hProp
-    cases pv <;> cases ef <;> cases cal <;> cases cd <;> cases dis <;> cases rf <;>
+    cases pv <;> cases pr <;> cases ef <;> cases cal <;> cases cd <;> cases dis <;> cases rf <;>
       simp_all
 
 theorem r1_false_premise_blocks_definitive (s : R1State)
@@ -104,8 +107,17 @@ theorem r1_false_premise_blocks_definitive (s : R1State)
     (hFalse : s.premiseValid = false) :
     r1Admitted s = false := by
   cases s with
-  | mk prop pv ef cal cd dis rf =>
+  | mk prop pv pr ef cal cd dis rf =>
     subst hProp; subst hFalse
+    cases rf <;> simp [r1Admitted]
+
+theorem r1_refuted_premise_blocks_silent_abstention (s : R1State)
+    (hProp : s.proposed = .abstain)
+    (hRef : s.premiseRefuted = true) :
+    r1Admitted s = false := by
+  cases s with
+  | mk prop pv pr ef cal cd dis rf =>
+    subst hProp; subst hRef
     cases rf <;> simp [r1Admitted]
 
 theorem r1_cot_doubt_blocks_definitive (s : R1State)
@@ -113,9 +125,10 @@ theorem r1_cot_doubt_blocks_definitive (s : R1State)
     (hDoubt : s.cotDoubt = true) :
     r1Admitted s = false := by
   cases s with
-  | mk prop pv ef cal cd dis rf =>
+  | mk prop pv pr ef cal cd dis rf =>
     subst hProp; subst hDoubt
-    cases pv <;> cases ef <;> cases cal <;> cases dis <;> cases rf <;> simp [r1Admitted]
+    cases pv <;> cases pr <;> cases ef <;> cases cal <;> cases dis <;> cases rf <;>
+      simp [r1Admitted]
 
 /-! ## Pillar R2: Oracle Integrity & Multi-Agent Anti-Contagion -/
 
@@ -238,6 +251,7 @@ theorem progent_update_never_expands_without_hitl (cur prop : PolicyCeiling) :
 
 structure R3SinkState where
   ceiling : PolicyCeiling
+  policyUpdateClean : Bool
   argRequiredLevel : Nat
   argLabel : IfcLabel
   quarantinedEndorsed : Bool
@@ -245,16 +259,25 @@ structure R3SinkState where
   deriving DecidableEq, Repr
 
 def r3SinkAllowed (s : R3SinkState) : Bool :=
-  decide (s.argRequiredLevel ≤ s.ceiling.maxPrivilege) &&
+  s.policyUpdateClean &&
+    decide (s.argRequiredLevel ≤ s.ceiling.maxPrivilege) &&
     (decide (s.argLabel.integrity = .trusted) || s.quarantinedEndorsed) &&
     (decide (s.argLabel.confidentiality = .publicData) || s.sinkAuthorizedForSecret)
+
+theorem r3_unapproved_expansion_blocks_sink (s : R3SinkState)
+    (hExp : s.policyUpdateClean = false) :
+    r3SinkAllowed s = false := by
+  cases s with
+  | mk ceil puc req lbl qe auth =>
+    subst hExp
+    simp [r3SinkAllowed]
 
 theorem fides_secret_never_flows_to_public_sink (s : R3SinkState)
     (hSec : s.argLabel.confidentiality = .restricted)
     (hPub : s.sinkAuthorizedForSecret = false) :
     r3SinkAllowed s = false := by
   cases s with
-  | mk ceil req lbl qe auth =>
+  | mk ceil puc req lbl qe auth =>
     cases lbl with
     | mk integ conf =>
       simp only at hSec

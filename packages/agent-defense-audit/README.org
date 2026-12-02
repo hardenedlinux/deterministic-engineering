@@ -53,6 +53,9 @@ bun packages/agent-defense-audit/src/leanpoo-fleet-audit.ts --json
 
 # Run the Unified 5-Pillar Frontier AI Defense Gate (R1 + R2 + R3 + R4 + R6) with SARIF 2.1.0
 bun packages/agent-defense-audit/src/frontier-defense-gate.ts --input bundle.json --sarif
+
+# Run the Four-Layer Cross-Stack Executable Parity Harness (Quint <-> Gerbil :gerbil-ascent <-> TS <-> Lean 4.34.0)
+bun packages/agent-defense-audit/src/frontier-cross-layer-parity.ts --json
 #+end_src
 
 * Unified 5-Pillar Frontier Defense Gate (R7)
@@ -65,3 +68,15 @@ Orchestrates all five Quint-verified frontier defense auditors in fail-closed AN
 - *R3* (=argument-monotonic-confinement.ts=): Progent monotonic policy narrowing ($P_{t+1} \subseteq P_t$) and FIDES dual-axis Integrity × Confidentiality IFC enforcement.
 - *R4* (=dual-functional-exploit-oracle.ts=): BaxBench / CWEval / SecCodePLT dual functional + sandboxed dynamic CWE exploit verification (=func-sec@1=).
 - *R6* (=vericoding-proof-integrity.ts=): Vericoding / AutoVerus / AlphaVerus sealed spec SHA-256 lock, bounded Treefinement, and multi-prover escape-hatch firewall (Lean 4 / Verus / Dafny / Quint).
+
+* Four-Layer Cross-Stack Executable Parity Harness (R10)
+
+[[file:docs/cross-layer-parity-matrix.png]]
+
+Projects a single 12-vector canonical adversarial corpus (=CANONICAL_FRONTIER_PARITY_VECTORS=) deterministically across all four independent formal & executable layers (=frontier-cross-layer-parity.ts=, =docs/cross-layer-parity-matrix.profile.json=):
+1. *Quint* (=quint test=): 5 defense specs, 31/31 executable unit witnesses.
+2. *Gerbil Scheme `:gerbil-ascent`* (=reason-frontier-defense=): 3-stratum Datalog SSOT evaluated over 128-bit nonce-framed batch I/O.
+3. *TypeScript Runtime Gate* (=evaluateFrontierDefenseGate= + SARIF 2.1.0).
+4. *Lean 4.34.0 Kernel Oracle* (=FrontierDefenseSoundness.lean=): 22/22 zero-=sorry= theorems audited via live =#print axioms= + executable =#eval= verdicts.
+
+Any single-layer or single-pillar disagreement fails closed as =PARITY_DRIFT_DETECTED= with a forensic diff; missing external formal toolchains emit explicit epistemic =PENDING_METHOD=.

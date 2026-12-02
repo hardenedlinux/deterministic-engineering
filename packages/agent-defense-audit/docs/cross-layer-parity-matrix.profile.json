@@ -1,0 +1,138 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "@deterministic-engineering/agent-defense-audit#cross-layer-parity",
+  "scopeKind": "project",
+  "subjectPath": "packages/agent-defense-audit",
+  "targetImage": "docs/cross-layer-parity-matrix.png",
+  "imageSHA256": "79699f6fa30f1de5d239540a7bb6849b060e66b318b71787623d5ddd70ee8dfc",
+  "layoutArchetype": "contrast-matrix",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "12-vector Canonical Adversarial Corpus projected deterministically into Quint, Gerbil :gerbil-ascent, TypeScript, and Lean 4.34.0",
+    "Fail-Closed Differential Parity Comparator enforcing exact verdict(TS) == Ascent == Lean4 == Quint and per-pillar PASS/FAIL agreement",
+    "Live 12x4 conformance matrix verifying 31/31 Quint witnesses, 22/22 zero-sorry Lean 4 theorems, and 0 mismatches"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "f83b7e32ffd18498d0253b7afc2d1b84d0a40fa86c2ac508ff1eef6ccdffa44a",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-1080",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "MATRIX: Mask Track Alignment for Interaction-aware Video Generation",
+        "paperUrl": "https://openreview.net/forum?id=lhVrFEssk5",
+        "imagePath": "images/iclr/final/iclr2026-1080.jpg",
+        "sha256": "09eaf2b6b656106935bd6547d1a706a2f435c1e33225e7f3aa91ab5a95a071b4",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "contrast-matrix",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "12-vector Canonical Adversarial Corpus projected deterministically into Quint, Gerbil :gerbil-ascent, TypeScript, and Lean 4.34.0",
+      "Fail-Closed Differential Parity Comparator enforcing exact verdict(TS) == Ascent == Lean4 == Quint and per-pillar PASS/FAIL agreement",
+      "Live 12x4 conformance matrix verifying 31/31 Quint witnesses, 22/22 zero-sorry Lean 4 theorems, and 0 mismatches"
+    ]
+  },
+  "styleGrammar": {
+    "name": "ICML/POPL 2-Panel Differential Projection Bus & 12x4 Conformance Matrix Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "iclr"
+      ],
+      "pattern": "comparison",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "iclr2023-0646",
+        "iclr2026-0160",
+        "iclr2026-1080"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Two-column horizontal scientific figure: left N-version 4-layer differential projection bus converging into a fail-closed parity comparator; right live 12-vector x 4-layer bit-for-bit conformance matrix with emerald verification summary banner",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with thin slate panel borders, aligned vertical buses, and razor-sharp tabular matrix padding"
+    },
+    "visualMetaphor": "N-version orthogonal fan-out/fan-in projection bus paired with a color-coded ADMIT/REFUSE bit-for-bit conformance matrix",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title, monospace CLI/stack subtitle, bold (a)/(b) panel headers, dark navy table headers, crisp monospace predicates",
+      "labelStyle": "High-contrast charcoal ink with emerald ADMIT and crimson REFUSE semantic badges",
+      "calloutStyle": "Double-bordered Differential Parity Comparator box and emerald 12/12 summary banner"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white base; 4 distinct layer accent stripes (cobalt Quint, teal Gerbil, amber TS, purple Lean 4); emerald/crimson strictly reserved for ADMIT/REFUSE and PASS/DRIFT"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate enclosures, left-striped horizontal engine cards, dark navy table header, emerald/crimson verdict badges",
+      "connectorStyle": "Strict orthogonal left fan-out bus and right fan-in bus converging cleanly into the comparator",
+      "iconStyle": "Zero cartoon icons or decorative shields; pure publication-grade formal verification systems figure",
+      "focalHighlight": "Differential Parity Comparator (verdict(TS) == Ascent == Lean4 == Quint) and 12/12 100% Parity matrix"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or golden shields",
+      "No truncated vector names or misaligned matrix cells",
+      "No decorative clutter or gradients"
+    ],
+    "rationale": "Project-level cross-layer differential conformance figure (scopeKind: project) for R10 proving bit-for-bit parity across Quint, Gerbil :gerbil-ascent, TypeScript, and Lean 4.34.0.",
+    "grammarSHA256": "a11df308ea22636f7ac03cecc4c56740a3b4e353c7586b393d142fb3750663df"
+  },
+  "briefSHA256": "c7d1f81a9e46c5a03582d150c1a2bff7ea3d97515cfea611703b1af84af62a83",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "0587d8b87c192d6eb9652d4c5fba82d4368db9ad7acbd55af665632c67376bb6"
+}
