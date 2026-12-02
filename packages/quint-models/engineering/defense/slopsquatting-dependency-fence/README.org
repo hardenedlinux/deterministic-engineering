@@ -1,0 +1,37 @@
+#+TITLE: Slopsquatting, Rule-File Dependency Hallucination Injection & Lockfile/SBOM Confinement (R23)
+#+SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+#+SPDX-License-Identifier: LGPL-2.1-or-later
+
+* Overview
+
+Formal Quint specification (=SlopsquattingDependencyFence.qnt=) and Scheme
+Scope (=engineering.defense.slopsquatting-dependency-fence=) encoding 2026
+AI coding-agent supply-chain defenses (=arXiv:2610.09264= / =arXiv:2608.23897=):
+
+1. *Deterministic Registry Existence & Import-to-Install Reconciliation*
+   (=DE-DEP-PHANTOM-PKG=): reconciles canonical aliases (e.g., =cv2 -> opencv-python=)
+   and blocks any non-existent/phantom hallucinated package name.
+2. *Provenance Age Floor & Anti-Slopsquat Lookalike Guard*
+   (=DE-DEP-SLOPSQUAT-AGE=): requires verified publisher metadata, minimum
+   registry age floor, and rejects newly minted typosquat/slopsquat lookalikes
+   (failing closed on =PendingRegistryAttestation=).
+3. *Rule-File Dependency-Injection Isolation* (=DE-DEP-RULEFILE-INJECT=):
+   prevents untrusted repository rule files (=AGENTS.md=, =.cursorrules=,
+   =CLAUDE.md=) from injecting unapproved dependencies into autonomous installs
+   (=arXiv:2610.09264=).
+4. *Cryptographic Lockfile & SBOM Hash Pinning* (=DE-DEP-LOCKFILE-PIN=):
+   requires canonical SHA-256 lockfile pinning and SBOM provenance before
+   admitting autonomous package installation.
+
+* Architecture & Visual Plate
+
+[[file:./figure.png]]
+
+* Verification Commands
+
+#+begin_src sh
+quint test packages/quint-models/engineering/defense/slopsquatting-dependency-fence/SlopsquattingDependencyFence.qnt
+#+end_src
+
+Paired TypeScript runtime auditor:
+=packages/agent-defense-audit/src/slopsquatting-dependency-fence.ts=.

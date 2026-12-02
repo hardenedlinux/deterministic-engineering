@@ -31,4 +31,33 @@
     (GC-NO-BARRIER profile)
     (GC-NO-BARRIER method))
   invariant: "Strong tri-color invariant holds during marking (no Black->White edge) and sweep never reclaims a reachable live object."
-  limits: "Finite 3-object tri-color marking abstraction; does not model hardware weak memory ordering, compaction, or allocator fragmentation.")
+  limits: "Finite 3-object tri-color marking abstraction; does not model hardware weak memory ordering, compaction, or allocator fragmentation."
+  gallery-profile:
+  (.o scope-kind: 'case
+      subject-path: "packages/quint-models/engineering/gc/tricolor-write-barrier"
+      preset-id: "swiss-bauhaus-triptych-poster"
+      venues: '(iclr icml neurips)
+      patterns: '(conceptual framework pipeline)
+      tiers: '(oral spotlight)
+      license-filter: 'cc-by-only
+      runtime-mode: 'ts-ecosystem
+      target-image: "figure.png"
+      artifacts:
+      (list
+        (.o id: "gc-tricolor-bauhaus-triptych"
+            render-kind: "open-canvas-svg-scene"
+            title: "Concurrent Tri-Color GC & Dijkstra Write Barrier"
+            purpose: "Dramatize the forbidden Black->White premature sweep trap against Dijkstra's Cobalt insertion write barrier and safe sweep convergence across three equal Swiss Bauhaus vertical poster columns on pure gallery white."
+            target-image: "figure.png"))
+      visual:
+      (.o style: 'story-storyboard
+          text-density: 'minimal
+          metaphor-mode: 'symbolic-icons
+          color-mood: 'high-contrast-vivid
+          layout-archetype: 'state-transition-lattice
+          explanation-depth: 'mechanism-principle
+          max-words-per-label: 5
+          mechanism-primitives:
+          '("1960s Swiss International / Josef Müller-Brockmann Bauhaus paper-cut geometric relief triptych on stark gallery white (#FFFFFF) dramatizing Black (A), Grey (B), and White (C) tri-color object states across 3 equal vertical storyboard columns"
+            "Zero-sidebar bold Swiss constructivist typography contrasting the unguarded Black->White premature sweep trap against Dijkstra's Cobalt write-barrier grey shading"))
+      prompt-hint: "1960s Swiss International / Bauhaus matte paper-cut relief triptych poster on pure stark gallery white (#FFFFFF) — zero parchment, zero dark obsidian, zero right sidebar."))

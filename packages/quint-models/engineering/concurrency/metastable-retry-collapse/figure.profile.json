@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.concurrency.metastable-retry-collapse",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/concurrency/metastable-retry-collapse",
+  "targetImage": "figure.png",
+  "imageSHA256": "fefe977a395fa3034ff54568efbac95c8da2f8872def361551785c69362663b9",
+  "layoutArchetype": "contrast-matrix",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Full-width dark-room macro studio photograph of side-by-side machined black-anodized microfluidic RPC chambers: incandescent coral turbulent feedback vortex on the left vs. electric-cyan DAGOR/Breakwater relief spillway valve and single-slot retry damper on the right",
+    "Full-width dark-mode Apache ECharts 6 SSR metastable hysteresis bifurcation curve paired with a frameless oscilloscope verification readout (zero sidebar, zero parchment)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "6c8f63cf2966faa897e90b02183661710ad910997d5d3b68eb48bae28f947a02",
+    "references": [
+      {
+        "id": "neurips2024-0549",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "DiffPhyCon: A Generative Approach to Control Complex Physical Systems",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/07a363fd2263091c2063998e0034999c-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-0549.jpg",
+        "sha256": "dc86be75fa76822a9911b3946047c864e5ca577ab0c81793c4386202a571a580",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-1734",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "U-MARVEL: Unveiling Key Factors for Universal Multimodal Retrieval via Embedding Learning with MLLMs",
+        "paperUrl": "https://openreview.net/forum?id=CUFJluq5O8",
+        "imagePath": "images/iclr/final/iclr2026-1734.jpg",
+        "sha256": "11d95ba9435e1096beae468e32e541ee791748f19c5f0ebfe8a101334e7fd073",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0528",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "WestWorld: A Knowledge-Encoded Scalable Trajectory World Model for Diverse Robotic Systems",
+        "paperUrl": "https://openreview.net/forum?id=ncRRCG4BfP",
+        "imagePath": "images/icml/final/icml2026-0528.jpg",
+        "sha256": "f554210ecb5fb58e0cb55566981f8687bddeff2b32a6a68d6b3f052375626579",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0901",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "framework",
+        "title": "Does Deep Learning Learn to Abstract? A Systematic Probing Framework",
+        "paperUrl": "https://openreview.net/forum?id=QB1dMPEXau5",
+        "imagePath": "images/iclr/final/iclr2023-0901.jpg",
+        "sha256": "68670e69fcf43ee2c60fdf2ef5a90ef066f18b804d89fbae04d7b5f7e39d970e",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "narrative-scene",
+    "colorMood": "high-contrast-vivid",
+    "layoutArchetype": "contrast-matrix",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Full-width dark-room macro studio photograph of side-by-side machined black-anodized microfluidic RPC chambers: incandescent coral turbulent feedback vortex on the left vs. electric-cyan DAGOR/Breakwater relief spillway valve and single-slot retry damper on the right",
+      "Full-width dark-mode Apache ECharts 6 SSR metastable hysteresis bifurcation curve paired with a frameless oscilloscope verification readout (zero sidebar, zero parchment)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Dark-Room Microfluidic Telemetry Diptych Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "comparison",
+      "representativeRefIds": [
+        "neurips2024-0549",
+        "iclr2026-1734",
+        "icml2026-0528",
+        "iclr2023-0901"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Full-bleed 16:9 dark-room scientific diptych on deep matte obsidian pairing side-by-side 50/50 physical microfluidic RPC chambers across the upper stage with a full-width live dark-mode Apache ECharts 6 hysteresis bifurcation curve and borderless oscilloscope verification readout below (zero sidebar, zero card chrome)",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Seamless deep matte obsidian dark-room studio void framing machined black-anodized hardware and luminous cyan/coral fluid telemetry without borders or boxes"
+    },
+    "visualMetaphor": "Side-by-side machined black-anodized aluminum & borosilicate glass microfluidic RPC chambers: unguarded incandescent coral feedback vortex trapping overload on the left vs. electric-cyan Breakwater relief spillway and single-slot retry damper restoring laminar flow on the right",
+    "typography": {
+      "hierarchy": "Swiss modernist bold white Helvetica Neue masthead, tracked electric-cyan monospace telemetry headers, borderless oscilloscope readout",
+      "labelStyle": "Floating HUD micro-callouts anchored directly inside dark obsidian studio negative space",
+      "calloutStyle": "Luminous coral catastrophe trace vs. electric-cyan recovery plateau"
+    },
+    "colorPalette": {
+      "background": "#0B0F15",
+      "primaryAccent": "#22D3EE",
+      "secondaryAccent": "#F59E0B",
+      "neutralSurface": "#141A24",
+      "warningOrGapAccent": "#F43F5E",
+      "restraintRule": "Deep matte obsidian charcoal dark-room studio void; electric cyan for healthy laminar flow, warm amber for transient spike, incandescent coral-crimson exclusively for metastable retry collapse"
+    },
+    "elements": {
+      "containerStyle": "Frameless dark-room studio photography paired with hairline oscilloscope dividers (zero white cards)",
+      "connectorStyle": "Ultra-thin slate hairlines and coral hysteresis leader ticks",
+      "iconStyle": "Physical machined aluminum & borosilicate microfluidic valves and luminous status dots",
+      "focalHighlight": "Violent glowing coral recirculation vortex contrasted directly against silky electric-cyan laminar throughput and live hysteresis bifurcation curve"
+    },
+    "negativeConstraints": [
+      "No warm cream parchment, no vintage 18th/19th-century sepia engraving, no right-hand 3-card sidebar, no 3-card bottom row",
+      "No glass prisms, no wooden benches, no nautical maps, no stone arches"
+    ],
+    "rationale": "Cross-subdomain divergence proof on engineering.concurrency.metastable-retry-collapse demonstrating complete freedom across background ground, era/medium, color palette, and page layout architecture.",
+    "grammarSHA256": "7842f6e332455a7e161db716538fa2fc3c9eba47cdeb866cf79e4b7f756111f4"
+  },
+  "briefSHA256": "f0118ad88f147fdbb64d82d2a2bdb179d2af4101b22966ca2c17224a93d38928",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "@deterministic-engineering/render/open-canvas:multimodal-hybrid+resvg-2x+echarts6+sharp",
+    "model": "divergent-dark-room-microfluidics-diptych"
+  },
+  "profileSHA256": "2658192cdb5a9bc425a832824b60dc5921010eb29215aed5579eabbf671d0de6"
+}

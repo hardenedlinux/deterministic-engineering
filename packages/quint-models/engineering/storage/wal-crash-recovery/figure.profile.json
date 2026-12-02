@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.storage.wal-crash-recovery",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/storage/wal-crash-recovery",
+  "targetImage": "figure.png",
+  "imageSHA256": "c59270d0373aefa6214881cc27e0fe4e43cf4790f115ccca7f8b4a70ebcf363c",
+  "layoutArchetype": "protocol-swimlane",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Deep Prussian-indigo cyanotype sun-print engineering blueprint (#0E3A63) with chalk-white isometric drafting & 45-degree architectural cross-hatching splitting Volatile RAM above a jagged drafting-yellow POWER LOSS fracture from Durable Disk WAL & Redo bedrock below",
+    "Full-width cyanotype Apache ECharts 6 SSR crash-recovery version step-ladder tracing walBufVer, walDiskVer, dataDiskVer, and ackedCommitVer across powerLossAndRecover"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "33d008973cbf4b0bb8f67b229cae61689981c79ae9b28429baf2005dea760623",
+    "references": [
+      {
+        "id": "iclr2026-1583",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "Splat and Distill: Augmenting Teachers with Feed-Forward 3D Reconstruction For 3D-Aware Distillation",
+        "paperUrl": "https://openreview.net/forum?id=9fqGBSLBX8",
+        "imagePath": "images/iclr/final/iclr2026-1583.jpg",
+        "sha256": "f0974287f3ce2396eca58ecbff3fbef32c98c0a47d9663e38b46724d99423fca",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2023-0064",
+        "venue": "icml",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "BPipe: Memory-Balanced Pipeline Parallelism for Training Large Language Models",
+        "paperUrl": "https://proceedings.mlr.press/v202/kim23l.html",
+        "imagePath": "images/icml/final/icml2023-0064.jpg",
+        "sha256": "ed5c815264ebf41596d4a73ae980b02b6d68faf178d3b82dde36d342c5516d5c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2023-1016",
+        "venue": "neurips",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Response Length Perception and  Sequence Scheduling: An LLM-Empowered LLM Inference Pipeline",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/ce7ff3405c782f761fac7f849b41ae9a-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2023-1016.jpg",
+        "sha256": "1a7d53ee475a133b08b7aa3f133271265962a66017fdcda77358de09252893ae",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-1114",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "architecture",
+        "title": "Incorporating Test-Time Optimization into Training with Dual Networks for Human Mesh Recovery",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/158f036baa5b80a4fe2af094de8f7539-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-1114.jpg",
+        "sha256": "9ce6e1b641ae32c4f123deb536ce139b1882ca4f806a4277fa3e315fcd1e47f2",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "isometric-3d",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "blueprint-technical",
+    "layoutArchetype": "protocol-swimlane",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Deep Prussian-indigo cyanotype sun-print engineering blueprint (#0E3A63) with chalk-white isometric drafting & 45-degree architectural cross-hatching splitting Volatile RAM above a jagged drafting-yellow POWER LOSS fracture from Durable Disk WAL & Redo bedrock below",
+      "Full-width cyanotype Apache ECharts 6 SSR crash-recovery version step-ladder tracing walBufVer, walDiskVer, dataDiskVer, and ackedCommitVer across powerLossAndRecover"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Prussian-Indigo Cyanotype Sun-Print WAL Cross-Section Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "architecture",
+      "representativeRefIds": [
+        "iclr2026-1583",
+        "icml2023-0064",
+        "neurips2023-1016",
+        "neurips2024-1114"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Full-width Prussian-indigo cyanotype engineering blueprint arranged as a top-to-bottom vertical geological storage cross-section (Volatile RAM wireframe above jagged yellow Power-Loss Fault & orange fsync Interlock above Solid Disk WAL Drum & ARIES Redo bedrock) paired with a cyanotype ECharts 6 crash-recovery step-ladder below",
+      "panelCount": 3,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Deep uniform Prussian cyanotype blue (#0E3A63) with blueprint coordinate dots and chalk-white architectural cross-hatching separating volatile and durable strata"
+    },
+    "visualMetaphor": "Architectural Cyanotype Sun-Print Storage Strata: volatile dashed RAM cubes above a jagged drafting-yellow power-loss lightning fracture bridged by a safety-orange fsync(WAL) interlock clamp into solid cross-hatched disk WAL drum and ARIES Redo replay arc",
+    "typography": {
+      "hierarchy": "Chalk-white Helvetica Neue blueprint title block, tracked yellow sheet header, monospace CAD verification ledger",
+      "labelStyle": "Rotated vertical stratum index strips and direct isometric blueprint callouts",
+      "calloutStyle": "Safety-orange fsync interlock clamp and drafting-yellow ARIES Redo replay tag"
+    },
+    "colorPalette": {
+      "background": "#0E3A63",
+      "primaryAccent": "#F0F7FF",
+      "secondaryAccent": "#FB923C",
+      "neutralSurface": "#144A7A",
+      "warningOrGapAccent": "#FACC15",
+      "restraintRule": "Deep Prussian cyanotype blue ground with chalk-white technical linework, safety orange for fsync durability clamps, and drafting yellow for power-loss fault and ARIES redo"
+    },
+    "elements": {
+      "containerStyle": "Double-ruled engineering blueprint sheet with rotated vertical stratum bars and CAD title stamp",
+      "connectorStyle": "Orthogonal conduits, horizontal mechanical interlock rod, and curved dashed ARIES redo replay arc",
+      "iconStyle": "Isometric dashed volatile wireframes and solid 45-degree cross-hatched durable disk blocks",
+      "focalHighlight": "Jagged drafting-yellow power-loss fracture bridged strictly in order by the safety-orange fsync(WAL) clamp"
+    },
+    "negativeConstraints": [
+      "No warm cream parchment, no obsidian dark-room photography, no white Bauhaus poster, no right-hand 3-card sidebar",
+      "No glass prisms, no vintage watercolor, no microfluidic pipes"
+    ],
+    "rationale": "Cross-subdomain divergence proof on engineering.storage.wal-crash-recovery rendered via Open Canvas svg-scene mode in an authentic Prussian-indigo cyanotype sun-print blueprint idiom.",
+    "grammarSHA256": "a1d328f852f878c7c59501f221ecb4496bf83e9967189fcbae02068570513193"
+  },
+  "briefSHA256": "ae6e7e49deae1d1de4273905b6c0438945af66808f408666d1f3313cba81c743",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+echarts6+resvg-2x",
+    "model": "divergent-prussian-cyanotype-blueprint"
+  },
+  "profileSHA256": "7e34729d49aea583fac6ba4cb5861954ab87903a206c6b56d98f6b42d5e88ab9"
+}

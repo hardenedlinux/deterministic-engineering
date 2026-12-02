@@ -4,6 +4,8 @@
 import {describe, expect, test} from 'bun:test';
 import sharp from 'sharp';
 import {
+  auditHumanVisualComprehension,
+  buildAdversarialHumanReviewRubric,
   buildDivergentVisualBrief,
   createOpenCanvasGenerator,
   defineVisualOptions,
@@ -205,21 +207,86 @@ describe('Open Multimodal Canvas & Narrow-Waist Deterministic Verifier', () => {
     expect(typeof gen).toBe('function');
   });
 
-  test('buildDivergentVisualBrief synthesizes subdomain knowledge, Gallery refs, and anti-cliche divergence deterministically', () => {
+  test('buildDivergentVisualBrief synthesizes subdomain knowledge, Gallery refs, and anti-cliche/anti-meta-template divergence deterministically', () => {
     const brief = buildDivergentVisualBrief({
-      scopeIdentity: 'engineering.defense.cot-monitorability-control-protocol',
-      subdomain: 'ai-control-protocols',
-      title: 'CoT Monitorability & Blind Critical-Action Deferral',
-      invariant: 'Admitted execution requires one-way blindness, anti-collusion, and trusted deferral.',
-      mechanismPrimitives: ['One-way observation booth', 'Dual independent monitors + honeypot'],
-      countermodels: ['forbid-self-recognition-blindness-leak', 'forbid-untrusted-monitor-collusion'],
+      scopeIdentity: 'engineering.concurrency.metastable-retry-collapse',
+      subdomain: 'engineering.concurrency',
+      title: 'Metastable Retry Collapse & Congestion-Aware Load Shedding',
+      invariant: 'queueDepth <= 2 && retriesPending <= 1 && retriesPending <= queueDepth',
+      mechanismPrimitives: ['Feedback retry vortex', 'Breakwater credit spillway valve'],
+      countermodels: ['overload-admission-shed', 'retry-budget-cap'],
       galleryReferencePaths: ['gallery/images/iclr/final/iclr2026-0160.jpg'],
-      avoidOverusedMotifs: ['translucent glass prisms', 'octahedron crystals'],
+      avoidOverusedMotifs: ['translucent glass prisms', 'vintage brass apothecary'],
+      avoidRepeatedLayouts: ['left-65%-art + right-35%-3-card-sidebar'],
+      avoidRepeatedPalettes: ['warm cream parchment + sepia ink'],
+      compositionFreedom: 'bespoke-hybrid',
     });
     expect(brief.kind).toBe('divergent-visual-brief');
     expect(brief.briefSHA256.length).toBe(64);
-    expect(brief.prompt).toContain('ai-control-protocols');
+    expect(brief.prompt).toContain('engineering.concurrency');
     expect(brief.prompt).toContain('translucent glass prisms');
+    expect(brief.prompt).toContain('left-65%-art + right-35%-3-card-sidebar');
+    expect(brief.prompt).toContain('warm cream parchment + sepia ink');
+    expect(brief.prompt).toContain('Composition Freedom: bespoke-hybrid');
     expect(brief.prompt).toContain('iclr2026-0160.jpg');
+    expect(brief.prompt).toContain('Human-First Visual Storytelling & Adversarial Empathy');
+  });
+
+  test('auditHumanVisualComprehension & buildAdversarialHumanReviewRubric catch code-jargon walls and dev leaks while admitting vivid human-first visuals', async () => {
+    const jargonOverloadedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450">
+      <rect width="800" height="450" fill="#FAF7EE"/>
+      <text x="20" y="40">advanceEpochRegular: pastKeyRetained := false</text>
+      <text x="20" y="70">stepRetainOldKey: pastKeyRetained == true =&gt; pastMsgDecrypted</text>
+      <text x="20" y="100">stepNoFreshEntropyPcs: attackerKeyGen == postHealMsgKeyGen</text>
+      <text x="20" y="130">stepRemoveWithoutRotate: bobKeyGen == postRemoveMsgKeyGen</text>
+      <text x="20" y="160">auditSlopsquattingDependencySync &amp;&amp; computeSbomEntryDigest</text>
+      <text x="20" y="190">exists(reconcile(import)) &amp;&amp; !PendingRegistryAttestation</text>
+      <text x="20" y="220">Divergent Brief: 5th distinct visual world · Brief SHA-256: abcdef123456</text>
+    </svg>`;
+
+    const overloadedAudit = auditHumanVisualComprehension(jargonOverloadedSvg);
+    expect(overloadedAudit.verdict).toBe('COGNITIVE_OVERLOAD');
+    expect(overloadedAudit.codeDenseTextNodeCount).toBeGreaterThanOrEqual(6);
+    expect(overloadedAudit.internalDevLeaks.length).toBeGreaterThanOrEqual(2);
+    expect(overloadedAudit.adversarialCritiques.length).toBeGreaterThan(0);
+
+    const rubric = buildAdversarialHumanReviewRubric({
+      title: 'MLS Ratchet Security',
+      humanComprehension: overloadedAudit,
+    });
+    expect(rubric.checks).toHaveLength(5);
+    expect(rubric.prompt).toContain('3-Second First-Glance Empathy');
+    expect(rubric.prompt).toContain('COGNITIVE_OVERLOAD');
+
+    // Enforcing human comprehension inside renderOpenMultimodalCanvas rejects overload
+    const rejected = await renderOpenMultimodalCanvas({
+      width: 800,
+      height: 450,
+      scale: 1,
+      enforceHumanComprehension: true,
+      source: {kind: 'svg-scene', svg: jargonOverloadedSvg},
+    });
+    expect(rejected.verification.verdict).toBe('NEEDS_REVISION');
+    expect(rejected.verification.issues.some(i => i.code === 'HUMAN_COGNITIVE_OVERLOAD')).toBe(true);
+
+    // Human-first visual storytelling passes cleanly as HUMAN_CLEAR
+    const humanClearSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450">
+      <rect width="800" height="450" fill="#EBF0E8"/>
+      <circle cx="400" cy="225" r="140" fill="#154734"/>
+      <text x="40" y="54" font-size="28" fill="#154734">How Group Chats Heal After a Leak</text>
+      <text x="40" y="120" font-size="14" fill="#154734">Burn old keys so thieves cannot read yesterday.</text>
+      <text x="40" y="150" font-size="14" fill="#C58B17">Mix fresh randomness to lock intruders out.</text>
+      <text x="40" y="420" font-size="11" fill="#476656">Verified: Apalache 6/6 · Quint 4/4 · RFC 9420</text>
+    </svg>`;
+    const admitted = await renderOpenMultimodalCanvas({
+      width: 800,
+      height: 450,
+      scale: 1,
+      enforceHumanComprehension: true,
+      source: {kind: 'svg-scene', svg: humanClearSvg},
+    });
+    expect(admitted.verification.verdict).toBe('ADMIT_ARTIFACT');
+    expect(admitted.verification.humanComprehension?.verdict).toBe('HUMAN_CLEAR');
+    expect(admitted.verification.humanComprehension?.internalDevLeaks).toEqual([]);
   });
 });

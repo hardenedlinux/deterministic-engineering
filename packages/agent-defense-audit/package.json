@@ -42,6 +42,7 @@
     "./skill-supply-chain-sandbox-fence": "./src/skill-supply-chain-sandbox-fence.ts",
     "./cot-monitorability-control-protocol": "./src/cot-monitorability-control-protocol.ts",
     "./a2a-verifiable-authorization-fence": "./src/a2a-verifiable-authorization-fence.ts",
+    "./slopsquatting-dependency-fence": "./src/slopsquatting-dependency-fence.ts",
     "./package.json": "./package.json"
   },
   "files": [

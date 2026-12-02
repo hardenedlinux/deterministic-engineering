@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.slopsquatting-dependency-fence",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/slopsquatting-dependency-fence",
+  "targetImage": "figure.png",
+  "imageSHA256": "495393225dac1bd5b272d0c22889c487f1cf00bd10e4abb13f7872472949fe75",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Full-width 19th-century botanical apothecary lithograph on warm archival paper (#F6F1E4) showcasing three physical assay instruments left-to-right: quarantine bell-jar & iron weight, brass provenance balance & open herbarium folio, and emerald wax-sealed lockfile cabinet",
+    "Three direct human-first storytelling folios anchored straight beneath each bench object (zero cramped right sidebar, zero redundant bar chart, zero raw code jargon)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "475b97b409aec93c2db887fba17c18a0a2ce219a36fe55c0746529c72bcc17b1",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-2151",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "architecture",
+        "title": "Watch Your Step: Information Injection in Diffusion Models via Shadow Timestep Embedding",
+        "paperUrl": "https://openreview.net/forum?id=agDGdEJ983",
+        "imagePath": "images/icml/final/icml2026-2151.jpg",
+        "sha256": "e48e61efe10325242aebcabd3de45e0f37f929c6b187d6bb92f5c26fb055f119",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0026",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "daVinci-Dev: Agent-native Mid-training for Software Engineering",
+        "paperUrl": "https://openreview.net/forum?id=a86luANykT",
+        "imagePath": "images/icml/final/icml2026-0026.jpg",
+        "sha256": "468dae230b2d38e4974f29552fb1341e3b454e2e1baa70e5db9aaa998d836a62",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-27",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/5a7c947568c1b1328ccc5230172e1e7c-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-27.jpg",
+        "sha256": "2556582c41c911e7c9b93af093d17664b131f42300610ab58f3fbde86157fc13",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Full-width 19th-century botanical apothecary lithograph on warm archival paper (#F6F1E4) showcasing three physical assay instruments left-to-right: quarantine bell-jar & iron weight, brass provenance balance & open herbarium folio, and emerald wax-sealed lockfile cabinet",
+      "Three direct human-first storytelling folios anchored straight beneath each bench object (zero cramped right sidebar, zero redundant bar chart, zero raw code jargon)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Human-First 19th-Century Botanical Apothecary Full-Width Assay Plate Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "icml2026-2151",
+        "icml2026-0026",
+        "neurips2024-27"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Full-width centered 19th-century botanical apothecary lithograph seamlessly feathered into warm archival parchment (#F6F1E4), paired with three direct icon-led human storytelling folios pinned beneath each physical bench object (zero cramped sidebar, zero redundant bar chart, zero raw code walls)",
+      "panelCount": 4,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Generous warm archival paper margins framing the full-width apothecary bench and three airy bottom folios with delicate dotted vertical stems"
+    },
+    "visualMetaphor": "19th-century apothecary bench pairing a glass quarantine bell-jar, brass provenance balance with herbarium folio, and emerald wax-sealed walnut cabinet with crisp human-first explanations of Slopsquatting defense",
+    "typography": {
+      "hierarchy": "Warm charcoal Helvetica Neue display title, quiet archival emerald proof seal, icon-medallion stage folios, single-line muted formal colophon",
+      "labelStyle": "Human-first plain-language takeaways paired with colored 'Blocks:' contrast pills",
+      "calloutStyle": "Delicate antique dotted stems pinning each bench artifact straight to its human explanation"
+    },
+    "colorPalette": {
+      "background": "#F6F1E4",
+      "primaryAccent": "#1B5E42",
+      "secondaryAccent": "#9A5B13",
+      "neutralSurface": "#EFE8D8",
+      "warningOrGapAccent": "#8B2635",
+      "restraintRule": "Warm archival paper with botanical crimson, brass ochre, and herbarium emerald accents — zero internal dev metadata on human artwork"
+    },
+    "elements": {
+      "containerStyle": "Full-width feathered museum plate above three open top-ruled folios",
+      "connectorStyle": "Antique dotted stems with framed anchor dots",
+      "iconStyle": "Lucide botanical-ink medallions (shield-ban, scale, lock)",
+      "focalHighlight": "Unobstructed full-width apothecary bench telling the 3-stage supply-chain assay story visually at first glance"
+    },
+    "negativeConstraints": [
+      "No cramped right-hand 3-card sidebar, no redundant 100%-bar chart, no raw Quint/TS code dumps, no internal pipeline metadata",
+      "No optical glass prisms, no dark obsidian background, no cyanotype blueprint"
+    ],
+    "rationale": "Re-architected through @deterministic-engineering/render Adversarial Human-Comprehension Review so any first-time human reader grasps Slopsquatting and its 3-stage defense in under 10 seconds.",
+    "grammarSHA256": "ce4c9c13248bc2c04f06d482c47d24884a4a0c2695172577325b077d8c467253"
+  },
+  "briefSHA256": "2ed1d0fa65b3a22a70f73fde1eec39cbc1be36e18f24b3c1c585759c84163d2f",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "@deterministic-engineering/render/open-canvas:multimodal-hybrid+sharp+resvg-2x",
+    "model": "divergent-apothecary-human-first-plate"
+  },
+  "profileSHA256": "a9e66141fbbf4c2abca1cf821d422851e1c5d77406a00f8d467653ee6830fcc0"
+}

@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "threat.protocol.mls-ratchet-pcs",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/threat/protocol/mls-ratchet-pcs",
+  "targetImage": "figure.png",
+  "imageSHA256": "4cc84508399b27644f2d50402eed586ab587e76027bb995da31a1e8c934e034c",
+  "layoutArchetype": "state-transition-lattice",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Japanese 3-ink Risograph print on soft sage-celadon washi paper (#EBF0E8) with a dead-center concentric polar epoch-ratchet mandala (E1 Locked -> E2 Breached -> E3 Healed -> E4 Bob Evicted)",
+    "Four human-first visual storytelling corner hubs pairing Lucide icon medallions (Burn Old Keys, Single-Epoch Quarantine, Fresh Entropy Heal, Eviction Key Rotation) with plain cause-and-effect takeaways and zero code-jargon walls"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "d828a79425baaaeadf8b8a7a1755a31d7edb2bc1cf49558d9a0936dc9fbe9501",
+    "references": [
+      {
+        "id": "neurips2024-3537",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "architecture",
+        "title": "MambaTree: Tree Topology is All You Need in State Space Model",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/89b89c04f55ea7c7ca989992bb6a98c0-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-3537.jpg",
+        "sha256": "3c2bd17c18df212976305052113ad9d863df59aa9e53c7ba8cad120d04e48337",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0025",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "CVE-Factory: Scaling Expert-Level Agentic Tasks for Code Security Vulnerability",
+        "paperUrl": "https://openreview.net/forum?id=BkMSFFtm5M",
+        "imagePath": "images/icml/final/icml2026-0025.jpg",
+        "sha256": "9d0bfa367bd96991ccf02d3c5f740881c8d8569047423e290111312e8e0a6b31",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2023-1261",
+        "venue": "neurips",
+        "year": 2023,
+        "pattern": "architecture",
+        "title": "Tree Variational Autoencoders",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/ac58b418745b3e5f10c80110c963969f-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2023-1261.jpg",
+        "sha256": "7167b613512b5e56b548583a4d10e867a189e2b1f97ab50d250d86c79922559d",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0008",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Agent Data Protocol: Unifying Datasets for Diverse, Effective Fine-tuning of LLM Agents",
+        "paperUrl": "https://openreview.net/forum?id=tG6301ORHd",
+        "imagePath": "images/iclr/final/iclr2026-0008.jpg",
+        "sha256": "588a13577a68f4aad564505923434099b3e31fc47f6074080145bc77424ffaf1",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "state-transition-lattice",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Japanese 3-ink Risograph print on soft sage-celadon washi paper (#EBF0E8) with a dead-center concentric polar epoch-ratchet mandala (E1 Locked -> E2 Breached -> E3 Healed -> E4 Bob Evicted)",
+      "Four human-first visual storytelling corner hubs pairing Lucide icon medallions (Burn Old Keys, Single-Epoch Quarantine, Fresh Entropy Heal, Eviction Key Rotation) with plain cause-and-effect takeaways and zero code-jargon walls"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Japanese 3-Ink Risograph Human-First Radial Epoch Mandala Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "conceptual",
+      "representativeRefIds": [
+        "neurips2024-3537",
+        "icml2026-0025",
+        "neurips2023-1261",
+        "iclr2026-0008"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Japanese 3-ink Risograph editorial poster on soft sage-celadon washi paper (#EBF0E8) with a dead-center concentric polar Epoch-Ratchet Mandala radiating to four icon-led human storytelling corner hubs (Burn Old Keys, Single-Epoch Quarantine, Fresh Entropy Heal, Eviction Rotation) and one quiet verification colophon",
+      "panelCount": 5,
+      "flowDirection": "radial",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Generous sage-celadon washi breathing room around icon-paired 2-line human takeaways with zero code-jargon walls or redundant repetition"
+    },
+    "visualMetaphor": "Dead-center concentric one-way epoch ratchet rings paired with Lucide medallions (flame, shield-alert, sparkles, user-x, lock) explaining Forward Secrecy, Post-Compromise Healing, and Member Eviction in 10 seconds",
+    "typography": {
+      "hierarchy": "Deep forest-pine Georgia editorial headline, Hanko RFC 9420 seal, icon-medallion corner titles, crisp plain-English cause-and-effect contrast pills",
+      "labelStyle": "Human-first plain-language ring pills and concise red 'If skipped' failure contrasts",
+      "calloutStyle": "3-ink Risograph solid badges paired with Lucide medallions"
+    },
+    "colorPalette": {
+      "background": "#EBF0E8",
+      "primaryAccent": "#154734",
+      "secondaryAccent": "#C58B17",
+      "neutralSurface": "#DCE5D8",
+      "warningOrGapAccent": "#C84B31",
+      "restraintRule": "Strict 3-ink Japanese Risograph palette overprinted on sage-celadon washi paper with zero internal dev-pipeline leakage"
+    },
+    "elements": {
+      "containerStyle": "Dead-center concentric polar epoch rings and 4 open-grid icon-medallion story hubs",
+      "connectorStyle": "One-way radial ratchet pawl arrows and haloed dashed radial spokes",
+      "iconStyle": "Lucide Risograph medallions (lock, flame, shield-alert, sparkles, user-x) + Hanko RFC 9420 seal",
+      "focalHighlight": "Terracotta Epoch 2 breach ring visually quarantined between locked Pine E1 core and healed Ochre E3 ring"
+    },
+    "negativeConstraints": [
+      "No raw camelCase Quint variable dumps, no redundant multi-box restatements, no internal pipeline metadata on human artwork",
+      "No warm cream parchment, no dark obsidian studio, no stark white Bauhaus poster, no Prussian cyanotype blueprint"
+    ],
+    "rationale": "Re-architected through @deterministic-engineering/render Adversarial Human-Comprehension Review so any first-time human reader learns MLS FS, PCS, and removal rotation effortlessly.",
+    "grammarSHA256": "66834782fb3d27dca5707c3b2831d39876167b35b616f3a41f9fbdcc3cdf13a1"
+  },
+  "briefSHA256": "e14d891c565b48d56a5200c4822876d5c165ecbbd03eec9d31a6f903d704341a",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-japanese-risograph-human-first-mandala"
+  },
+  "profileSHA256": "bba8719bede09b11117e784abf198d6d42e0020177cdb4223bc9b73c73505bea"
+}

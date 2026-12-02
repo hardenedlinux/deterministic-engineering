@@ -39,4 +39,33 @@
     (MLS-REMOVE-ROTATE profile)
     (MLS-REMOVE-ROTATE method))
   invariant: "A later state compromise never decrypts past epoch messages (Forward Secrecy), an honest fresh-entropy ratchet heals confidentiality after compromise (PCS), and a removed member never decrypts post-removal epoch messages."
-  limits: "Symbolic Dolev-Yao abstraction of MLS (RFC 9420) / Double Ratchet epoch key evolution, zeroization, fresh-entropy healing, and removal rotation; does not model TreeKEM blank-node path compression, active delivery-service fork attacks, or IND-CCA KEM assumptions.")
+  limits: "Symbolic Dolev-Yao abstraction of MLS (RFC 9420) / Double Ratchet epoch key evolution, zeroization, fresh-entropy healing, and removal rotation; does not model TreeKEM blank-node path compression, active delivery-service fork attacks, or IND-CCA KEM assumptions."
+  gallery-profile:
+  (.o scope-kind: 'case
+      subject-path: "packages/quint-models/threat/protocol/mls-ratchet-pcs"
+      preset-id: "japanese-risograph-radial-mandala"
+      venues: '(iclr icml neurips)
+      patterns: '(conceptual architecture framework)
+      tiers: '(oral spotlight)
+      license-filter: 'cc-by-only
+      runtime-mode: 'ts-ecosystem
+      target-image: "figure.png"
+      artifacts:
+      (list
+        (.o id: "mls-ratchet-risograph-mandala"
+            render-kind: "open-canvas-svg-scene"
+            title: "MLS (RFC 9420) / Double Ratchet Forward Secrecy & Post-Compromise Security"
+            purpose: "Dramatize unidirectional MLS epoch-key evolution (E1 zeroized -> E2 compromise quarantine -> E3 fresh-entropy PCS heal -> E4 Bob removal exclusion) via a dead-center Japanese 3-ink Risograph concentric radial mandala and 4 corner proof hubs."
+            target-image: "figure.png"))
+      visual:
+      (.o style: 'editorial-illustrated
+          text-density: 'minimal
+          metaphor-mode: 'symbolic-icons
+          color-mood: 'vibrant-editorial
+          layout-archetype: 'state-transition-lattice
+          explanation-depth: 'mechanism-principle
+          max-words-per-label: 5
+          mechanism-primitives:
+          '("Japanese 3-ink Risograph print on soft sage-celadon washi paper (#EBF0E8) with a dead-center concentric polar epoch-ratchet mandala (E1 Locked -> E2 Breached -> E3 Healed -> E4 Bob Evicted)"
+            "Four human-first visual storytelling corner hubs pairing Lucide icon medallions (Burn Old Keys, Single-Epoch Quarantine, Fresh Entropy Heal, Eviction Key Rotation) with plain cause-and-effect takeaways and zero code-jargon walls"))
+      prompt-hint: "Japanese 3-ink Risograph print on soft sage-celadon washi paper (#EBF0E8) with a dead-center concentric epoch-ratchet mandala radiating to 4 corner hubs (zero parchment, zero obsidian, zero stark white, zero cyanotype blue, zero sidebar)."))

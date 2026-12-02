@@ -321,6 +321,11 @@ export interface OpenCanvasRequest {
   readonly visual?: VisualOptions;
   /** Optional live grounded facts to verify against the rendered deliverable. */
   readonly groundedFacts?: readonly GroundedFactAssertion[];
+  /**
+   * When true, `verifyCanvasDeliverable` rejects `COGNITIVE_OVERLOAD` vector scenes
+   * (excessive raw code jargon, internal pipeline leaks, or dense prose walls) as `NEEDS_REVISION`.
+   */
+  readonly enforceHumanComprehension?: boolean;
 }
 
 export interface CanvasVerificationIssue {
@@ -329,8 +334,32 @@ export interface CanvasVerificationIssue {
     | 'RESOLUTION_TOO_SMALL'
     | 'BLANK_CANVAS'
     | 'MALFORMED_SVG'
-    | 'MISSING_GROUNDED_FACT';
+    | 'MISSING_GROUNDED_FACT'
+    | 'HUMAN_COGNITIVE_OVERLOAD';
   readonly detail: string;
+}
+
+export type HumanComprehensionVerdict =
+  | 'HUMAN_CLEAR'
+  | 'TEXT_PRESSURE_WARNING'
+  | 'COGNITIVE_OVERLOAD';
+
+/**
+ * Deterministic cognitive-ergonomics telemetry extracted from a rendered vector scene.
+ * Designed around perspective-taking (empathy for a first-time human reader) rather than
+ * blind word-count caps: distinguishes helpful intuition from code-jargon dumps, redundant
+ * multi-box repetition, prose walls, and internal dev-pipeline leakage.
+ */
+export interface HumanVisualComprehensionReport {
+  readonly verdict: HumanComprehensionVerdict;
+  readonly textNodeCount: number;
+  readonly totalWords: number;
+  readonly codeDenseTextNodeCount: number;
+  readonly rawCodeIdentifiers: readonly string[];
+  readonly redundantConcepts: readonly string[];
+  readonly longProseNodes: readonly string[];
+  readonly internalDevLeaks: readonly string[];
+  readonly adversarialCritiques: readonly string[];
 }
 
 export interface CanvasVerificationReport {
@@ -344,6 +373,8 @@ export interface CanvasVerificationReport {
   readonly pendingVisionFacts: readonly string[];
   readonly issues: readonly CanvasVerificationIssue[];
   readonly pngSHA256: string;
+  /** Always populated for SVG / hybrid scenes to surface human cognitive-load diagnostics. */
+  readonly humanComprehension?: HumanVisualComprehensionReport;
 }
 
 export interface OpenCanvasResult {
@@ -385,9 +416,178 @@ function loadImageBytes(src: Uint8Array | string): Uint8Array {
   return src;
 }
 
+const INTERNAL_DEV_LEAK_PATTERNS: readonly {readonly label: string; readonly re: RegExp}[] = [
+  {label: 'distinct visual world', re: /\b\d+(?:st|nd|rd|th)\s+distinct\s+visual\s+world\b/i},
+  {label: 'Divergent Brief', re: /\bDivergent\s+Brief\b/i},
+  {label: 'Brief SHA-256', re: /\bBrief\s+(?:SHA-256)?[:\s]+[0-9a-f]{8,}\b/i},
+  {label: 'Scheme SSOT runtime-mode', re: /\bScheme\s+SSOT\s+runtime-mode\b/i},
+  {label: 'Open Multimodal Canvas', re: /\bOpen\s+Multimodal\s+Canvas\b/i},
+  {label: 'SVG-SCENE / hybrid mode', re: /\b(?:SVG-SCENE|multimodal-hybrid|ts-ecosystem)\b/i},
+  {label: 'Retina pixel spec', re: /\b3200\s*x\s*1800\b/i},
+  {label: 'SHA-256 Profile Verified', re: /\bSHA-256\s+Profile\s+Verified\b/i},
+];
+
+const RAW_CODE_OPERATOR_RE = /(?:==|!=|:=|&&|\|\||=>)/;
+const CAMEL_CASE_IDENT_RE = /\b[a-z]{2,}[A-Z][a-zA-Z0-9]{4,}\b/g;
+
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'");
+}
+
+/**
+ * Extract visible text nodes from an SVG document and evaluate them through an
+ * adversarial human-comprehension lens (perspective-taking for a first-time reader):
+ *   - Flags raw code identifiers (`camelCase`, `:=`, `&&`, `==`) leaking into human prose
+ *   - Flags redundant multi-box restatements of the same concept
+ *   - Flags long prose walls that belong in a visual metaphor/icon instead of sentences
+ *   - Flags internal render-pipeline metadata leaked onto human-facing artwork
+ */
+export function auditHumanVisualComprehension(
+  svg: string,
+  opts?: {readonly groundedFacts?: readonly GroundedFactAssertion[]},
+): HumanVisualComprehensionReport {
+  const stripped = svg
+    .replace(/<defs\b[\s\S]*?<\/defs>/gi, '')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+
+  const textNodes: string[] = [];
+  const textTagRe = /<text\b[^>]*>([\s\S]*?)<\/text>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = textTagRe.exec(stripped)) !== null) {
+    const inner = decodeXmlEntities(match[1]!.replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (inner.length > 0) {
+      textNodes.push(inner);
+    }
+  }
+
+  const groundedTokens = new Set((opts?.groundedFacts ?? []).map(f => f.exactToken));
+  const rawCodeIdSet = new Set<string>();
+  let codeDenseTextNodeCount = 0;
+  let totalWords = 0;
+  const longProseNodes: string[] = [];
+  const internalDevLeaksSet = new Set<string>();
+  const phraseCounts = new Map<string, number>();
+
+  for (const node of textNodes) {
+    const words = node.split(/\s+/).filter(Boolean);
+    totalWords += words.length;
+
+    if (words.length > 16) {
+      longProseNodes.push(node.length > 90 ? `${node.slice(0, 87)}...` : node);
+    }
+
+    for (const pat of INTERNAL_DEV_LEAK_PATTERNS) {
+      if (pat.re.test(node)) {
+        internalDevLeaksSet.add(pat.label);
+      }
+    }
+
+    const camelMatches = node.match(CAMEL_CASE_IDENT_RE) ?? [];
+    const nonGroundedCamel = camelMatches.filter(id => !groundedTokens.has(id));
+    for (const id of nonGroundedCamel) {
+      rawCodeIdSet.add(id);
+    }
+    const hasCodeOp = RAW_CODE_OPERATOR_RE.test(node);
+    if (nonGroundedCamel.length > 0 || hasCodeOp) {
+      codeDenseTextNodeCount += 1;
+    }
+
+    // Track repeated 3-word normalized phrases across distinct text nodes (redundancy detector)
+    const cleanWords = node
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3);
+    const seenInNode = new Set<string>();
+    for (let i = 0; i + 2 < cleanWords.length; i++) {
+      const trigram = `${cleanWords[i]} ${cleanWords[i + 1]} ${cleanWords[i + 2]}`;
+      if (!seenInNode.has(trigram)) {
+        seenInNode.add(trigram);
+        phraseCounts.set(trigram, (phraseCounts.get(trigram) ?? 0) + 1);
+      }
+    }
+  }
+
+  const redundantConcepts = [...phraseCounts.entries()]
+    .filter(([, count]) => count >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([phrase, count]) => `"${phrase}" (x${count})`);
+
+  const rawCodeIdentifiers = [...rawCodeIdSet].slice(0, 12);
+  const internalDevLeaks = [...internalDevLeaksSet];
+  const adversarialCritiques: string[] = [];
+
+  if (codeDenseTextNodeCount >= 3) {
+    adversarialCritiques.push(
+      `Code-jargon pressure: ${codeDenseTextNodeCount} text nodes contain raw camelCase identifiers or boolean operators (${rawCodeIdentifiers.slice(0, 5).join(', ') || ':= / && / =='}). A first-time human reader is not a Quint parser — translate mechanisms into plain human cause-and-effect paired with visual cues.`,
+    );
+  }
+  if (redundantConcepts.length > 0) {
+    adversarialCritiques.push(
+      `Redundant restatement detected across multiple boxes: ${redundantConcepts.join(', ')}. Show each security mechanism visually once and state its takeaway once — cut repetition, not intuition.`,
+    );
+  }
+  if (longProseNodes.length > 0) {
+    adversarialCritiques.push(
+      `Prose-wall pressure: ${longProseNodes.length} text lines exceed 16 words. Break dense sentences into a visual state contrast + crisp headline + short human takeaway.`,
+    );
+  }
+  if (internalDevLeaks.length > 0) {
+    adversarialCritiques.push(
+      `Internal pipeline leakage on human-facing figure: ${internalDevLeaks.join(', ')}. Move build/provenance metadata into figure.profile.json so the artwork speaks purely to human learners.`,
+    );
+  }
+  if (totalWords > 200) {
+    adversarialCritiques.push(
+      `High total reading load (${totalWords} words across ${textNodes.length} text nodes). Ask: which text boxes are doing work that an icon, physical contrast, or directional visual metaphor could communicate in 3 seconds?`,
+    );
+  }
+
+  let verdict: HumanComprehensionVerdict = 'HUMAN_CLEAR';
+  if (
+    codeDenseTextNodeCount >= 6 ||
+    internalDevLeaks.length >= 2 ||
+    longProseNodes.length >= 4 ||
+    (totalWords > 240 && codeDenseTextNodeCount >= 4)
+  ) {
+    verdict = 'COGNITIVE_OVERLOAD';
+  } else if (
+    codeDenseTextNodeCount >= 3 ||
+    internalDevLeaks.length >= 1 ||
+    longProseNodes.length >= 2 ||
+    redundantConcepts.length >= 2 ||
+    totalWords > 175
+  ) {
+    verdict = 'TEXT_PRESSURE_WARNING';
+  }
+
+  return Object.freeze({
+    verdict,
+    textNodeCount: textNodes.length,
+    totalWords,
+    codeDenseTextNodeCount,
+    rawCodeIdentifiers,
+    redundantConcepts,
+    longProseNodes,
+    internalDevLeaks,
+    adversarialCritiques,
+  });
+}
+
 /**
  * Narrow-waist deterministic verifier for ANY open multimodal canvas deliverable.
- * Never restricts visual creativity or layout; verifies only objective integrity & grounded facts.
+ * Never restricts visual creativity or layout; verifies objective integrity, grounded facts,
+ * and surfaces human cognitive-ergonomics diagnostics (optionally gating overload).
  */
 export async function verifyCanvasDeliverable(params: {
   readonly png: Uint8Array;
@@ -395,6 +595,7 @@ export async function verifyCanvasDeliverable(params: {
   readonly groundedFacts?: readonly GroundedFactAssertion[];
   readonly minWidth?: number;
   readonly minHeight?: number;
+  readonly enforceHumanComprehension?: boolean;
 }): Promise<CanvasVerificationReport> {
   const minWidth = params.minWidth ?? 640;
   const minHeight = params.minHeight ?? 360;
@@ -466,6 +667,22 @@ export async function verifyCanvasDeliverable(params: {
     }
   }
 
+  const humanComprehension =
+    params.svg !== undefined
+      ? auditHumanVisualComprehension(params.svg, {groundedFacts: params.groundedFacts})
+      : undefined;
+
+  if (
+    params.enforceHumanComprehension === true &&
+    humanComprehension !== undefined &&
+    humanComprehension.verdict === 'COGNITIVE_OVERLOAD'
+  ) {
+    issues.push({
+      code: 'HUMAN_COGNITIVE_OVERLOAD',
+      detail: `Adversarial human-comprehension audit flagged COGNITIVE_OVERLOAD (words=${humanComprehension.totalWords}, codeNodes=${humanComprehension.codeDenseTextNodeCount}, devLeaks=${humanComprehension.internalDevLeaks.length}): ${humanComprehension.adversarialCritiques.join(' | ')}`,
+    });
+  }
+
   return Object.freeze({
     verdict: issues.length === 0 ? 'ADMIT_ARTIFACT' : 'NEEDS_REVISION',
     width,
@@ -476,6 +693,7 @@ export async function verifyCanvasDeliverable(params: {
     pendingVisionFacts,
     issues,
     pngSHA256,
+    ...(humanComprehension !== undefined ? {humanComprehension} : {}),
   });
 }
 
@@ -531,6 +749,7 @@ export async function renderOpenMultimodalCanvas(
     png,
     svg,
     groundedFacts: req.groundedFacts,
+    enforceHumanComprehension: req.enforceHumanComprehension,
   });
 
   return Object.freeze({
@@ -606,6 +825,12 @@ export interface DomainVisualKnowledgeContext {
   readonly galleryReferencePaths?: readonly string[];
   /** Previously overused visual clichés/motifs to explicitly diverge away from across sibling cases. */
   readonly avoidOverusedMotifs?: readonly string[];
+  /** Previously repeated page skeletons/layouts to explicitly break away from (e.g. 'left-65%-art + right-35%-3-card-sidebar'). */
+  readonly avoidRepeatedLayouts?: readonly string[];
+  /** Previously repeated background grounds & color palettes to break away from (e.g. 'warm cream parchment + sepia ink'). */
+  readonly avoidRepeatedPalettes?: readonly string[];
+  /** Authoring freedom hint ensuring the multimodal model is never caged in a fixed sidebar/card shell. */
+  readonly compositionFreedom?: 'full-bleed-native' | 'bespoke-hybrid' | 'unconstrained';
 }
 
 export interface DivergentVisualBrief {
@@ -621,18 +846,21 @@ export interface DivergentVisualBrief {
  * Synthesize full subdomain knowledge, formal countermodels, papers, and materialized
  * Gallery reference exemplars into an open divergent multimodal creative brief.
  *
- * Explicitly prevents template lock-in (e.g. reusing the same glass/prism visual cliché
- * across every case) by challenging the multimodal model to invent a domain-native
- * visual metaphor, medium, and spatial composition grounded in the specific mechanism.
+ * Explicitly prevents BOTH motif lock-in (e.g. glass prisms) AND meta-template lock-in
+ * (e.g. recycling the same warm-cream parchment background, vintage sepia aesthetic, or
+ * left-illustration + right-3-card-sidebar skeleton across unrelated subdomains).
  */
 export function buildDivergentVisualBrief(
   ctx: DomainVisualKnowledgeContext,
 ): DivergentVisualBrief {
   const refs = ctx.galleryReferencePaths ?? [];
-  const avoid = ctx.avoidOverusedMotifs ?? [];
+  const avoidMotifs = ctx.avoidOverusedMotifs ?? [];
+  const avoidLayouts = ctx.avoidRepeatedLayouts ?? [];
+  const avoidPalettes = ctx.avoidRepeatedPalettes ?? [];
+  const freedom = ctx.compositionFreedom ?? 'unconstrained';
   const lines: string[] = [
     `# Open Multimodal Divergent Visual Brief — ${ctx.title}`,
-    `Scope: ${ctx.scopeIdentity} | Subdomain: ${ctx.subdomain}`,
+    `Scope: ${ctx.scopeIdentity} | Subdomain: ${ctx.subdomain} | Composition Freedom: ${freedom}`,
     '',
     '## Core Formal Invariant & Domain Knowledge',
     `Invariant: ${ctx.invariant}`,
@@ -665,19 +893,35 @@ export function buildDivergentVisualBrief(
 
   lines.push(
     '',
-    '## Creative Divergence Mandate (Anti-Template Rule)',
-    '- Invent a VIVID, DOMAIN-NATIVE visual metaphor and artistic medium tailored specifically to this subdomain (e.g., architectural cutaway diorama, editorial ink-and-gouache technical illustration, clockwork mechanical observatory, courtroom/game-theory board, biological immune cross-section, risograph poster, or storyboard).',
-    '- Let the mechanism itself dictate the spatial geometry, focal narrative, and emotional contrast — DO NOT reuse a generic dashboard template or a one-size-fits-all prism/crystal visual trope.',
+    '## Creative Divergence Mandate (Anti-Template & Anti-Meta-Shell Rules)',
+    '- Invent a VIVID, DOMAIN-NATIVE visual world across ALL FOUR axes simultaneously: (1) Artistic Era & Medium, (2) Canvas Ground & Lighting Temperature, (3) Chromatic Palette, and (4) Spatial Page Architecture.',
+    '- Freely draw from the full spectrum of visual media appropriate to the subdomain: dark-room scientific oscilloscope / schlieren fluidics photography, Swiss International modernist poster, Dieter Rams physical industrial-design studio render, Bauhaus Risograph duotone, cyanotype blueprint, electron-microscopy cross-section, graphic storyboard sequence, or editorial illustration.',
+    '- Let the subdomain mechanism dictate the spatial geometry (e.g., 50/50 before-vs-after catastrophe/recovery diptych, top-to-bottom phase-space cascade, full-bleed centered hero with integrated math curves, or radial telemetry dial) — DO NOT fall back to a copy-pasted left-art + right-3-card-sidebar + bottom-3-cards shell or warm-cream vintage paper.',
   );
 
-  if (avoid.length > 0) {
-    lines.push(`- Explicitly AVOID repeating these overused motifs from other cases: ${avoid.join(', ')}.`);
+  if (avoidMotifs.length > 0) {
+    lines.push(`- Explicitly AVOID repeating these overused motifs: ${avoidMotifs.join(', ')}.`);
+  }
+  if (avoidLayouts.length > 0) {
+    lines.push(`- Explicitly AVOID repeating these page layouts/skeletons: ${avoidLayouts.join(', ')}.`);
+  }
+  if (avoidPalettes.length > 0) {
+    lines.push(`- Explicitly AVOID repeating these background grounds & color palettes: ${avoidPalettes.join(', ')}.`);
   }
   if (ctx.visual) {
     lines.push(
       `- Advisory Scheme Visual Direction: style=${ctx.visual.style ?? 'editorial-illustrated'}, colorMood=${ctx.visual.colorMood ?? 'vibrant-editorial'}, metaphorMode=${ctx.visual.metaphorMode ?? 'symbolic-icons'}, explanationDepth=${ctx.visual.explanationDepth ?? 'mechanism-principle'}.`,
     );
   }
+
+  lines.push(
+    '',
+    '## Human-First Visual Storytelling & Adversarial Empathy Mandate (换位思考 · 图文声情并茂)',
+    '- Audience is a HUMAN learner seeing this mechanism for the first time — NOT an LLM parsing a Quint AST.',
+    '- Do NOT blindly delete explanation; instead eliminate REDUNDANCY and JARGON PRESSURE: never explain the same invariant 3 times across title pills, cards, sidebars, and fake 100%-bars.',
+    '- Translate internal camelCase identifiers (`pastKeyRetained`, `stepNoFreshEntropyPcs`, etc.) into vivid plain-human cause-and-effect paired with visual cues (burned key, broken lock, brass scale, pressure valve, red slash). Keep formal verification badges in one quiet, crisp archival seal — never scatter internal dev-pipeline metadata (`Brief SHA-256`, `5th distinct visual world`, `runtime-mode`) onto human artwork.',
+    '- Every word must earn its place alongside the visual: let the picture carry the spatial/physical intuition and let crisp human phrasing deliver the "Aha!" takeaway.',
+  );
 
   const prompt = lines.join('\n');
   return Object.freeze({
@@ -690,6 +934,102 @@ export function buildDivergentVisualBrief(
   });
 }
 
+export interface AdversarialHumanReviewCheck {
+  readonly id:
+    | 'first-glance-empathy'
+    | 'redundancy-interrogation'
+    | 'jargon-to-intuition'
+    | 'visual-text-synergy'
+    | 'teachability-aha-test';
+  readonly title: string;
+  readonly challengeQuestion: string;
+}
+
+export interface AdversarialHumanReviewRubric {
+  readonly kind: 'adversarial-human-review-rubric';
+  readonly rubricSHA256: string;
+  readonly persona: string;
+  readonly checks: readonly AdversarialHumanReviewCheck[];
+  readonly prompt: string;
+}
+
+/**
+ * Build a structured Adversarial Empathy Review Rubric (对抗性思维 + 换位思考) that every
+ * multimodal LLM / VLM critic applies when inspecting a rendered image from a human
+ * learner's visual perspective.
+ */
+export function buildAdversarialHumanReviewRubric(ctx?: {
+  readonly title?: string;
+  readonly audience?: string;
+  readonly humanComprehension?: HumanVisualComprehensionReport;
+}): AdversarialHumanReviewRubric {
+  const persona =
+    ctx?.audience ??
+    'A curious, intelligent human engineer seeing this formal mechanism for the VERY FIRST TIME, with zero access to the Quint source file or paper and 15 seconds to grasp the core idea.';
+
+  const checks: readonly AdversarialHumanReviewCheck[] = [
+    {
+      id: 'first-glance-empathy',
+      title: '3-Second First-Glance Empathy',
+      challengeQuestion:
+        'Without reading any small print, can a human immediately see what goes wrong vs. what protects the system purely from the visual scene and spatial hierarchy?',
+    },
+    {
+      id: 'redundancy-interrogation',
+      title: 'Redundancy Interrogation (Anti-Echo)',
+      challengeQuestion:
+        'Which boxes, badges, or charts repeat the exact same point already stated elsewhere? Eliminate echo and decorative 100%-bars — never cut helpful intuition, only cut repetition.',
+    },
+    {
+      id: 'jargon-to-intuition',
+      title: 'Jargon-to-Intuition Translation',
+      challengeQuestion:
+        'Are raw code variable names (camelCase, :=, &&, internal TS function names, or pipeline metadata like Brief SHA-256) forcing a human to read like a compiler? Translate into vivid human cause-and-effect and isolate formal proof tokens into one quiet seal.',
+    },
+    {
+      id: 'visual-text-synergy',
+      title: 'Show-With-Visuals Synergy (图文声情并茂)',
+      challengeQuestion:
+        'Where are 2+ lines of prose doing work that a micro-illustration, state icon, broken/locked glyph, or visual contrast could communicate faster and more memorably?',
+    },
+    {
+      id: 'teachability-aha-test',
+      title: '20-Second Teachability & Aha-Moment Test',
+      challengeQuestion:
+        'After studying this image for 20 seconds and closing it, could a human explain WHY the invariant works and what breaks without it to a colleague in 2 plain sentences? If it feels like a crammed spec sheet, REJECT (humanComprehensionPassed: false).',
+    },
+  ];
+
+  const lines: string[] = [
+    `# Adversarial Human-Perspective Visual Review${ctx?.title ? ` — ${ctx.title}` : ''}`,
+    `Persona (换位思考): ${persona}`,
+    '',
+    '## Five Adversarial Challenges (Actively Try to Break Your Own Figure)',
+    ...checks.map((c, idx) => `${idx + 1}. **${c.title}** [${c.id}]: ${c.challengeQuestion}`),
+  ];
+
+  if (ctx?.humanComprehension) {
+    const hc = ctx.humanComprehension;
+    lines.push(
+      '',
+      '## Deterministic Cognitive-Load Telemetry',
+      `- Verdict: ${hc.verdict} | Words: ${hc.totalWords} across ${hc.textNodeCount} text nodes | Code-dense nodes: ${hc.codeDenseTextNodeCount} | Internal dev leaks: ${hc.internalDevLeaks.length}`,
+    );
+    for (const critique of hc.adversarialCritiques) {
+      lines.push(`- [ADVERSARIAL SIGNAL] ${critique}`);
+    }
+  }
+
+  const prompt = lines.join('\n');
+  return Object.freeze({
+    kind: 'adversarial-human-review-rubric' as const,
+    rubricSHA256: sha256Hex(prompt),
+    persona,
+    checks,
+    prompt,
+  });
+}
+
 export interface VisionCriticFeedback {
   readonly accepted: boolean;
   readonly score: number;
@@ -697,6 +1037,10 @@ export interface VisionCriticFeedback {
   readonly revisionInstructions: readonly string[];
   /** For pure-raster deliverables, fact IDs visually attested by the multimodal critic. */
   readonly visuallyVerifiedFactIds?: readonly string[];
+  /** Explicit adversarial human-empathy gate verdict (when false, convergence is blocked). */
+  readonly humanComprehensionPassed?: boolean;
+  /** Specific adversarial human-perspective findings (redundancy, jargon pressure, visual-text balance). */
+  readonly adversarialHumanFindings?: readonly string[];
 }
 
 export interface RefinementIterationRecord {
@@ -732,6 +1076,7 @@ export async function runMultimodalRefinementLoop(params: {
     readonly iteration: number;
     readonly rendered: OpenCanvasResult;
     readonly groundedFacts: readonly GroundedFactAssertion[];
+    readonly adversarialReviewRubric: AdversarialHumanReviewRubric;
   }) => VisionCriticFeedback | Promise<VisionCriticFeedback>;
 }): Promise<MultimodalRefinementLoopResult> {
   const maxIter = Math.max(1, params.maxIterations ?? 3);
@@ -756,8 +1101,17 @@ export async function runMultimodalRefinementLoop(params: {
     lastResult = rendered;
     prevVerification = rendered.verification;
 
+    const adversarialReviewRubric = buildAdversarialHumanReviewRubric({
+      humanComprehension: rendered.verification.humanComprehension,
+    });
+
     const visionFeedback = params.critiqueVision
-      ? await params.critiqueVision({iteration: i, rendered, groundedFacts})
+      ? await params.critiqueVision({
+          iteration: i,
+          rendered,
+          groundedFacts,
+          adversarialReviewRubric,
+        })
       : undefined;
     prevVision = visionFeedback;
 
@@ -775,7 +1129,10 @@ export async function runMultimodalRefinementLoop(params: {
       rendered.verification.pendingVisionFacts.every(id =>
         visionFeedback?.visuallyVerifiedFactIds?.includes(id),
       );
-    const visionOk = visionFeedback ? visionFeedback.accepted && pendingFactsAttested : true;
+    const humanEmpathyOk = visionFeedback?.humanComprehensionPassed !== false;
+    const visionOk = visionFeedback
+      ? visionFeedback.accepted && pendingFactsAttested && humanEmpathyOk
+      : true;
 
     if (deterministicOk && visionOk) {
       return Object.freeze({

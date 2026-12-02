@@ -31,3 +31,4 @@ export * from './multi-agent-delegation-fence.ts';
 export * from './skill-supply-chain-sandbox-fence.ts';
 export * from './cot-monitorability-control-protocol.ts';
 export * from './a2a-verifiable-authorization-fence.ts';
+export * from './slopsquatting-dependency-fence.ts';

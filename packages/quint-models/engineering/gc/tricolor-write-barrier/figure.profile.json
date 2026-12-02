@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.gc.tricolor-write-barrier",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/gc/tricolor-write-barrier",
+  "targetImage": "figure.png",
+  "imageSHA256": "fe02bfed71342fb4fb22e349b7dcb779750f2c09da9047d2949602a05adc9e11",
+  "layoutArchetype": "state-transition-lattice",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "1960s Swiss International / Josef Müller-Brockmann Bauhaus paper-cut geometric relief triptych on stark gallery white (#FFFFFF) dramatizing Black (A), Grey (B), and White (C) tri-color object states across 3 equal vertical storyboard columns",
+    "Zero-sidebar bold Swiss constructivist typography contrasting the unguarded Black->White premature sweep trap against Dijkstra's Cobalt write-barrier grey shading"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "32a3e17e2ca9228c9d4f91dc6389aaf2b949723803d7351ac1e0b6be306f556e",
+    "references": [
+      {
+        "id": "iclr2026-0008",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Agent Data Protocol: Unifying Datasets for Diverse, Effective Fine-tuning of LLM Agents",
+        "paperUrl": "https://openreview.net/forum?id=tG6301ORHd",
+        "imagePath": "images/iclr/final/iclr2026-0008.jpg",
+        "sha256": "588a13577a68f4aad564505923434099b3e31fc47f6074080145bc77424ffaf1",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1923",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "conceptual",
+        "title": "Causal Invariance-aware Augmentation for Brain Graph Contrastive Learning",
+        "paperUrl": "https://proceedings.mlr.press/v267/yu25o.html",
+        "imagePath": "images/icml/final/icml2025-1923.jpg",
+        "sha256": "98e6e7fec09b5286335e99b356e47490ede99a270931e4cd9344569104a96d75",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2025-3185",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "SAGE: A Unified Framework for Generalizable Object State Recognition with State-Action Graph Embedding",
+        "paperUrl": "https://openreview.net/forum?id=jRXgRC6fu7",
+        "imagePath": "images/neurips/final/neurips2025-3185.jpg",
+        "sha256": "08e014ccd154e903741e34b8ea09c58b70a35e4201351920333a2cd172249d67",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2023-1652",
+        "venue": "neurips",
+        "year": 2023,
+        "pattern": "conceptual",
+        "title": "Causal de Finetti: On the Identification of Invariant Causal Structure in Exchangeable Data",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/7279908471a7dd4898d2715f7c6a7413-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2023-1652.jpg",
+        "sha256": "a5b51bfda73aa686296ab54ee6eb21bfa0d55f211e03168fa42e00f20d61a5ef",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "story-storyboard",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "high-contrast-vivid",
+    "layoutArchetype": "state-transition-lattice",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "1960s Swiss International / Josef Müller-Brockmann Bauhaus paper-cut geometric relief triptych on stark gallery white (#FFFFFF) dramatizing Black (A), Grey (B), and White (C) tri-color object states across 3 equal vertical storyboard columns",
+      "Zero-sidebar bold Swiss constructivist typography contrasting the unguarded Black->White premature sweep trap against Dijkstra's Cobalt write-barrier grey shading"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal 1960s Swiss Bauhaus Gallery-White Tri-Color Relief Triptych Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "conceptual",
+      "representativeRefIds": [
+        "iclr2026-0008",
+        "icml2025-1923",
+        "neurips2025-3185",
+        "neurips2023-1652"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Pure 3-column equal Swiss International storyboard poster on stark #FFFFFF gallery white with bold asymmetric Bauhaus masthead, tactile matte paper-cut tri-color discs (Black A, Grey B, White C), and crisp Swiss typographic footer (zero sidebar, zero parchment, zero dark obsidian)",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Stark pure gallery white (#FFFFFF) framing three cool-grey paper-cut relief mats with crisp daylight shadows and generous Swiss grid gutters"
+    },
+    "visualMetaphor": "Tactile matte Bauhaus geometric paper-cut discs (Jet-Black, Warm Grey, Pure White) dramatizing the forbidden Vermilion Black->White mutation trap vs. the International Cobalt Dijkstra write-barrier shading C grey before sweep",
+    "typography": {
+      "hierarchy": "Heavy Helvetica Neue Swiss display headline, bold numbered 01/02/03 column indices, crisp Menlo formal Quint invariant strip",
+      "labelStyle": "Direct geometric node labels and Swiss Bauhaus solid-block callout tags",
+      "calloutStyle": "Bauhaus Vermilion forbidden-edge block vs. International Cobalt barrier-shade block"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#1D4ED8",
+      "secondaryAccent": "#111111",
+      "neutralSurface": "#F4F5F7",
+      "warningOrGapAccent": "#E63946",
+      "restraintRule": "Pure gallery white ground with matte jet-black, warm mid-grey, pure white discs, Bauhaus vermilion for the forbidden edge, and International cobalt for Dijkstra's barrier"
+    },
+    "elements": {
+      "containerStyle": "Flat-lay Bauhaus paper-cut relief mats separated by stark white Swiss grid gutters",
+      "connectorStyle": "Heavy flat constructivist directional arrows with crisp triangular arrowheads",
+      "iconStyle": "Pure geometric Bauhaus discs, half-ring barrier gate, and ochre-corner geometric checkmark",
+      "focalHighlight": "Cobalt half-ring insertion barrier transforming the pure white C disc into warm grey before sweep"
+    },
+    "negativeConstraints": [
+      "No warm cream parchment, no vintage sepia watercolor, no dark obsidian background, no right-hand 3-card sidebar",
+      "No glass prisms, no wooden benches, no microfluidic pipes, no nautical maps"
+    ],
+    "rationale": "Cross-subdomain divergence proof on engineering.gc.tricolor-write-barrier rendered via Open Canvas svg-scene mode in a pure 1960s Swiss Bauhaus white gallery poster idiom.",
+    "grammarSHA256": "6c388f20cf9151d4fb22d3215259430c9cdf15df364992379b26c7a731144b45"
+  },
+  "briefSHA256": "ac8b0633b58d714b16e54a99e74d05525fe1f8bf11b3715589b4385946e352b3",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-swiss-bauhaus-triptych-poster"
+  },
+  "profileSHA256": "a2d8f80692e04376827cf243e47d297727485852aa00efa54ba2c02b648b8894"
+}
