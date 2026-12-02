@@ -51,17 +51,17 @@
 
 (def +max-de-config-bytes+ 65536)
 
-(def (opt-slot obj key default)
+(def (opt-slot obj (key :- :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (sym->str x)
+(def (sym->str x) => :string
   (cond
-   ((string? x) x)
+   ((string? x) (using (x :- :string) x))
    ((symbol? x) (symbol->string x))
    (else "")))
 
@@ -86,12 +86,13 @@
      ((non-empty-str? s) (string->symbol s))
      (else #f))))
 
-(def (normalize-string-list xs)
+(def (normalize-string-list xs) => :list
   (cond
    ((list? xs)
-    (delete-duplicates/hash
-     (filter non-empty-str?
-             (map (lambda (x) (string-trim (sym->str x))) xs))))
+    (let ((res (delete-duplicates/hash
+                (filter non-empty-str?
+                        (map (lambda (x) (string-trim (sym->str x))) xs)))))
+      (using (res :- :list) res)))
    ((vector? xs)
     (normalize-string-list (vector->list xs)))
    ((non-empty-str? xs)
@@ -100,9 +101,9 @@
     (list (symbol->string xs)))
    (else '())))
 
-(def (bool-like v default)
+(def (bool-like v (default :- :boolean)) => :boolean
   (cond
-   ((boolean? v) v)
+   ((boolean? v) (using (v :- :boolean) v))
    ((string? v)
     (let ((d (string-downcase (string-trim v))))
       (cond
@@ -277,7 +278,7 @@
       (map json-value->poo value)))
    (else value)))
 
-(def (sexp-kv-list->poo forms)
+(def (sexp-kv-list->poo (forms :- :list))
   (let ((pairs
          (filter-map
           (lambda (item)
@@ -321,7 +322,7 @@
         (map sexp-datum->value d))))
    (else d)))
 
-(def (sexp-section->poo section-key entries)
+(def (sexp-section->poo (section-key :- :symbol) (entries :- :list))
   (let ((pairs
          (filter-map
           (lambda (entry)
@@ -482,14 +483,14 @@
    (else (values (.o) (list "json-parse-error: unsupported deConfig value")))))
 
 ;;; Direct `.json` file loader backed by Yuanxu's official `config-json-file`.
-(def (load-de-config-json-file path)
+(def (load-de-config-json-file (path : :string))
   (let* ((doc (config-json-file path))
          (val (.ref doc 'value)))
     (normalize-de-overlay-poo val)))
 
 ;;; Surface 1: Pure `.org` config extractor via native Orgize AST (`src-block`).
 ;;; Supports BOTH `#+begin_src scheme :de-config` AND `#+begin_src json :de-config`.
-(def (src-block-is-de-config? fof rec)
+(def (src-block-is-de-config? (fof :- :procedure) (rec :~ object?))
   (let ((hkeys (fof rec "header-key"))
         (hparams (fof rec "header-parameters")))
     (or (and (list? hkeys) (member "de-config" hkeys))
