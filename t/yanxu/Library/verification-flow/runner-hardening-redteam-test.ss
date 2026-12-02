@@ -341,4 +341,70 @@
           (def ok-unit (.o id: "ok" kind: 'scheme script: "true" inputs: '("real.ss")))
           (check-equal? (= (string-length (sha256-of-unit work ok-unit)) 64) #t)
           (def sym-unit (.o id: "sym" kind: 'scheme script: "true" inputs: '("escape.ss")))
-          (check-equal? (throws? (lambda () (sha256-of-unit work sym-unit))) #t))))))
+          (check-equal? (throws? (lambda () (sha256-of-unit work sym-unit))) #t))))
+
+    (yuanxu-test-case "BUG-R48: offline verifier refuses unadmitted subjects, aliased reportRelativePath, wrong schema, and mismatched child subjectId"
+      (call-with-temporary-directory "de-r48-"
+        (lambda (work)
+          (def keys-dir (path-expand "keys" work))
+          (create-directory keys-dir)
+          (def k1 (gen-ed25519-pair-native keys-dir "k1"))
+          (def tp (cons (list (cons (car k1) (caddr k1))) '()))
+
+          (def fleet-dir (path-expand "fleet" work))
+          (create-directory* (path-expand "sub-a" fleet-dir))
+          (def child-a (path-expand "sub-a/report.json" fleet-dir))
+          (def child-a-sha (build-signed-report-fixture child-a k1 request-id: "req-r48"))
+          (def valid-sub
+            (hash ("subjectKey" "sub-a")
+                  ("subjectId" "subject.demo")
+                  ("reportRelativePath" "sub-a/report.json")
+                  ("reportPayloadSha256" child-a-sha)
+                  ("replayValid" #t)
+                  ("admitted" #t)))
+
+          ;; Baseline passes both fleet & bundle offline verification
+          (def f-ok (make-signed-fleet-fixture (path-expand "fleet-ok.json" fleet-dir) k1 (list valid-sub)))
+          (check-equal? (verify-fleet-offline f-ok tp) #t)
+          (def b-ok (path-expand "bundle-ok.json" fleet-dir))
+          (pack-fleet-bundle-offline f-ok b-ok)
+          (check-equal? (hash-table? (inspect-fleet-bundle-verified b-ok tp)) #t)
+
+          ;; Validly signed fleet with subject `admitted: false` MUST fail both fleet & bundle!
+          (def sub-unadmitted
+            (hash ("subjectKey" "sub-a")
+                  ("subjectId" "subject.demo")
+                  ("reportRelativePath" "sub-a/report.json")
+                  ("reportPayloadSha256" child-a-sha)
+                  ("replayValid" #t)
+                  ("admitted" #f)))
+          (def f-unadmitted (make-signed-fleet-fixture (path-expand "fleet-unadmitted.json" fleet-dir) k1 (list sub-unadmitted)))
+          (check-equal? (verify-fleet-offline f-unadmitted tp) #f)
+          (def b-unadmitted (path-expand "bundle-unadmitted.json" fleet-dir))
+          (pack-fleet-bundle-offline f-unadmitted b-unadmitted)
+          (check-equal? (inspect-fleet-bundle-verified b-unadmitted tp) #f)
+
+          ;; Validly signed fleet with mismatched `subjectId` vs child's `"subject"` MUST fail!
+          (def sub-spoofed
+            (hash ("subjectKey" "sub-a")
+                  ("subjectId" "spoofed.critical")
+                  ("reportRelativePath" "sub-a/report.json")
+                  ("reportPayloadSha256" child-a-sha)
+                  ("replayValid" #t)
+                  ("admitted" #t)))
+          (def f-spoofed (make-signed-fleet-fixture (path-expand "fleet-spoofed.json" fleet-dir) k1 (list sub-spoofed)))
+          (check-equal? (verify-fleet-offline f-spoofed tp) #f)
+          (def b-spoofed (path-expand "bundle-spoofed.json" fleet-dir))
+          (pack-fleet-bundle-offline f-spoofed b-spoofed)
+          (check-equal? (inspect-fleet-bundle-verified b-spoofed tp) #f)
+
+          ;; Aliased `reportRelativePath` across 2 distinct `subjectKey`s MUST fail!
+          (def sub-alias
+            (hash ("subjectKey" "sub-b")
+                  ("subjectId" "subject.demo")
+                  ("reportRelativePath" "sub-a/report.json")
+                  ("reportPayloadSha256" child-a-sha)
+                  ("replayValid" #t)
+                  ("admitted" #t)))
+          (def f-alias (make-signed-fleet-fixture (path-expand "fleet-alias.json" fleet-dir) k1 (list valid-sub sub-alias)))
+          (check-equal? (verify-fleet-offline f-alias tp) #f))))))

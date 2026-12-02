@@ -8,8 +8,7 @@
  */
 
 import {sign as cryptoSign} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {dirname, resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
 import {
   canAssignDistinctKeysToRoles,
   codePointCompare,
@@ -27,6 +26,7 @@ import {
   resolveTrustedPemPath,
   sha256Str,
   STRICT_BASE64_RE,
+  writeJsonFileAtomicOffline,
   type TrustPair,
 } from './crypto.ts';
 
@@ -333,11 +333,7 @@ export function signAuditPolicyOffline(
     payload: payloadBuf.toString('base64'),
     signatures: [{keyid: signerKid, sig: sigB64}],
   };
-  const parentDir = dirname(resolve(outPath));
-  if (!existsSync(parentDir)) {
-    mkdirSync(parentDir, {recursive: true});
-  }
-  writeFileSync(outPath, `${JSON.stringify(env)}\n`, 'utf8');
+  writeJsonFileAtomicOffline(outPath, env);
   const verified = loadSignedAuditPolicyJson(outPath, trustPair);
   return {
     signerKeyId: signerKid,

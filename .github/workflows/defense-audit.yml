@@ -46,13 +46,17 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .data/ci-cache/defense
-          key: de-defense-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts') }}-${{ github.sha }}
+          key: de-defense-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-${{ github.sha }}
           restore-keys: |
-            de-defense-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts') }}-
+            de-defense-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-
       - name: Auto-discovered defense verification gate (TS + C + C++20 + Rust)
         run: just check-defense --skip=cbmc,scheme --jobs=4 --cache=.data/ci-cache/defense
       - name: PR diff AI Agent defensive-hallucination gate (TS/C/C++/Rust/Go/Scheme)
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git diff -U0 "origin/${{ github.base_ref }}...HEAD" > /tmp/pr-defense.patch
-          just audit-agent-patch --exclude-negative-fixtures --diff-file /tmp/pr-defense.patch
+          set -euo pipefail
+          patch_file="${RUNNER_TEMP}/pr-defense.patch"
+          git diff -U0 "origin/${BASE_REF}...HEAD" > "$patch_file"
+          just audit-agent-patch --exclude-negative-fixtures --diff-file "$patch_file"

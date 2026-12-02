@@ -85,4 +85,10 @@ jobs:
           restore-keys: |
             de-quint-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('bun.lock', 'packages/quint-modules-resolver/src/**') }}-
       - name: Run shard run-plan + 100% MBT coverage audit with cryptographic SHA-256 CAS
-        run: just check-quint-shard "${{ matrix.domain }}" "${{ matrix.subdomains }}" ".data/ci-cache/quint-${{ matrix.shard }}"
+        env:
+          MATRIX_DOMAIN: ${{ matrix.domain }}
+          MATRIX_SUBDOMAINS: ${{ matrix.subdomains }}
+          MATRIX_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          just check-quint-shard "${MATRIX_DOMAIN}" "${MATRIX_SUBDOMAINS}" ".data/ci-cache/quint-${MATRIX_SHARD}"

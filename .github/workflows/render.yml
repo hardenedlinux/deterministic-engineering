@@ -52,20 +52,28 @@ jobs:
           path: ${{ matrix.pw_cache }}
           key: de-playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 'packages/render/package.json') }}
       - name: Install Chromium binary only on cache miss (and OS deps on Linux)
+        env:
+          PW_CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+          CURRENT_RUNNER_OS: ${{ runner.os }}
         run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+          set -euo pipefail
+          if [ "${PW_CACHE_HIT}" != "true" ]; then
             ./packages/render/node_modules/.bin/playwright install --with-deps chromium
-          elif [ "${{ runner.os }}" = "Linux" ]; then
+          elif [ "${CURRENT_RUNNER_OS}" = "Linux" ]; then
             ./packages/render/node_modules/.bin/playwright install-deps chromium
           fi
       - name: Restore Layer-2 Render CAS cache (SM18)
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .data/ci-cache/render-${{ matrix.os }}
-          key: de-render-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts') }}-${{ github.sha }}
+          key: de-render-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-${{ github.sha }}
           restore-keys: |
-            de-render-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts') }}-
+            de-render-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-
       - name: Unified render package gate (typecheck + tests + Playwright export + examples)
-        run: just check-render --cache=.data/ci-cache/render-${{ matrix.os }}
+        env:
+          MATRIX_OS: ${{ matrix.os }}
+        run: |
+          set -euo pipefail
+          just check-render --cache=".data/ci-cache/render-${MATRIX_OS}"
       - name: Consume the reviewed Git package through Bun (local subtree split)
         run: just check-render-consumer

@@ -6,8 +6,8 @@
  * Zero external dependencies: uses only Node/Bun built-ins (`node:crypto`, `node:fs`, `node:path`).
  */
 
-import {createHash, createPublicKey, verify as cryptoVerify} from 'node:crypto';
-import {existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {createHash, createPublicKey, randomBytes, verify as cryptoVerify} from 'node:crypto';
+import {existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {codePointCompare, safeRelativeChildPath} from './canonical.ts';
 
@@ -131,6 +131,26 @@ export function assertSafeStatementOutputPath(outPath: string): void {
         throw err;
       }
     }
+  }
+}
+
+export function writeJsonFileAtomicOffline(outPath: string, payload: unknown): void {
+  assertSafeStatementOutputPath(outPath);
+  const parentDir = dirname(resolve(outPath));
+  if (!existsSync(parentDir)) {
+    mkdirSync(parentDir, {recursive: true});
+  }
+  const tmpPath = `${outPath}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
+  try {
+    writeFileSync(tmpPath, `${JSON.stringify(payload)}\n`, 'utf8');
+    renameSync(tmpPath, outPath);
+  } catch (err) {
+    try {
+      unlinkSync(tmpPath);
+    } catch {
+      // Best-effort cleanup of temp file
+    }
+    throw err;
   }
 }
 
@@ -278,10 +298,6 @@ export function exportTrustBundleOffline(
       keyRoles[kid] = [...cur, role].sort(codePointCompare);
     }
   }
-  const parentDir = dirname(resolve(outPath));
-  if (!existsSync(parentDir)) {
-    mkdirSync(parentDir, {recursive: true});
-  }
   const doc: Record<string, unknown> = {
     schema: TRUST_STORE_SCHEMA,
     trustedKeys: keysMap,
@@ -290,6 +306,6 @@ export function exportTrustBundleOffline(
   if (Object.keys(keyRoles).length > 0) {
     doc.keyRoles = keyRoles;
   }
-  writeFileSync(outPath, `${JSON.stringify(doc)}\n`, 'utf8');
+  writeJsonFileAtomicOffline(outPath, doc);
   return {active, revoked};
 }

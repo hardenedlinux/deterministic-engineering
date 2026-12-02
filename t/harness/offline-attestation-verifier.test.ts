@@ -2254,5 +2254,128 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
       const lineCount = readFileSync(join(REPO_ROOT, relFile), 'utf8').split('\n').length;
       expect(lineCount, `${relFile} exceeded 1000 lines (${lineCount})`).toBeLessThan(1000);
     }
+
+    // Controls 77-80 (Direction #75: BUG-R45..R48 — Fleet/Bundle Admission & SubjectId Binding,
+    //   Atomic Trust-Bundle Export Symlink Rejection, CLI Typo Guard & CI Workflow Hardening):
+    //   77: Validly signed fleet/bundle with `admitted: false`, `allAdmitted: false`, wrong schema,
+    //       aliased `reportRelativePath`, or mismatched `subjectId != child.subject` MUST fail closed.
+    const r48Dir = join(WORK_DIR, 'bug-r48');
+    const kR48 = genKeyPair(join(r48Dir, 'keys'), 'r48');
+    const tpR48 = {trusted: [[kR48.kid, kR48.pubPem] as [string, string]], revoked: []};
+    const r48Child = join(r48Dir, 'sub-a/report.json');
+    const r48ChildSha = buildSignedReport(r48Child, kR48, {requestId: 'req-r48'});
+
+    const makeR48Fleet = (
+      name: string,
+      subs: Array<{
+        subjectKey: string;
+        subjectId: string;
+        reportRelativePath: string;
+        reportPayloadSha256: string;
+        replayValid: boolean;
+        admitted: boolean;
+      }>,
+      extra: Record<string, unknown> = {},
+    ): string => {
+      const entries: Array<[string, string, string, boolean, boolean]> = subs.map((s) => [
+        s.subjectKey,
+        s.subjectId,
+        s.reportPayloadSha256,
+        s.replayValid,
+        s.admitted,
+      ]);
+      const can = canonicalFleetSigningPayload('f-r48', 'sysml-r48', entries);
+      return writeJson(join(r48Dir, name), {
+        schema: 'deterministic-engineering.multi-method-fleet-report.v1',
+        fleetId: 'f-r48',
+        sysmlSha256: 'sysml-r48',
+        allAdmitted: true,
+        subjects: subs,
+        attestation: {
+          algorithm: 'Ed25519',
+          keyId: kR48.kid,
+          payloadSha256: sha256Str(can),
+          signature: signEd25519(kR48.privPem, can),
+        },
+        ...extra,
+      });
+    };
+
+    const validR48Sub = {
+      subjectKey: 'sub-a',
+      subjectId: 'subject.demo',
+      reportRelativePath: 'sub-a/report.json',
+      reportPayloadSha256: r48ChildSha,
+      replayValid: true,
+      admitted: true,
+    };
+
+    // Baseline passes
+    const fR48Ok = makeR48Fleet('fleet-ok.json', [validR48Sub]);
+    expect(verifyFleetOffline(fR48Ok, tpR48)).toBe(true);
+
+    // Validly signed subject with admitted=false MUST fail both fleet & bundle verification!
+    const fR48Unadmitted = makeR48Fleet('fleet-unadmitted.json', [{...validR48Sub, admitted: false}]);
+    expect(verifyFleetOffline(fR48Unadmitted, tpR48)).toBe(false);
+    const bR48Unadmitted = join(r48Dir, 'bundle-unadmitted.json');
+    packFleetBundleOffline(fR48Unadmitted, bR48Unadmitted);
+    expect(inspectFleetBundleVerified(bR48Unadmitted, tpR48)).toBeNull();
+
+    // Validly signed fleet with allAdmitted=false MUST fail!
+    const fR48AllFalse = makeR48Fleet('fleet-all-false.json', [validR48Sub], {allAdmitted: false});
+    expect(verifyFleetOffline(fR48AllFalse, tpR48)).toBe(false);
+
+    // Validly signed fleet with mismatched subjectId vs child report's signed `subject` MUST fail!
+    const fR48SpoofSub = makeR48Fleet('fleet-spoof-sub.json', [{...validR48Sub, subjectId: 'spoofed.critical'}]);
+    expect(verifyFleetOffline(fR48SpoofSub, tpR48)).toBe(false);
+    const bR48SpoofSub = join(r48Dir, 'bundle-spoof-sub.json');
+    packFleetBundleOffline(fR48SpoofSub, bR48SpoofSub);
+    expect(inspectFleetBundleVerified(bR48SpoofSub, tpR48)).toBeNull();
+
+    // Aliased reportRelativePath across 2 distinct subjectKeys MUST fail!
+    const fR48Aliased = makeR48Fleet('fleet-aliased.json', [
+      validR48Sub,
+      {...validR48Sub, subjectKey: 'sub-b'},
+    ]);
+    expect(verifyFleetOffline(fR48Aliased, tpR48)).toBe(false);
+
+    // Wrong fleet schema MUST fail!
+    const fR48BadSchema = makeR48Fleet('fleet-bad-schema.json', [validR48Sub], {schema: 'evil.v9'});
+    expect(verifyFleetOffline(fR48BadSchema, tpR48)).toBe(false);
+
+    // Control 78: `exportTrustBundleOffline` MUST refuse symlinked targets and write atomically (zero .tmp)
+    const symTrustOut = join(r48Dir, 'sym-trust-out.json');
+    symlinkSync(join(r48Dir, 'nonexistent-victim.json'), symTrustOut);
+    expect(() => exportTrustBundleOffline(symTrustOut, [kR48.pubPath])).toThrow(/Refusing to write to symlink/);
+
+    // Control 79: `--check-governance-core-diff` MUST fail closed on unknown leading-dash typo flags
+    const badTypoCli = runTsCli(['--check-governance-core-diff', '--fail-on-stepup-requried', 'docs/README.org']);
+    expect(badTypoCli.exitCode).toBe(1);
+    expect(badTypoCli.stderr).toContain('fail-closed typo guard');
+
+    // Control 80 (BUG-R45/R46): GitHub Actions workflows MUST NOT contain `${{ ... }}` expression injection
+    // inside `run:` shell commands or embedded `x-access-token:${` credentials in CLI git remote URLs!
+    const wfDir = join(REPO_ROOT, '.github/workflows');
+    for (const wfName of readdirSync(wfDir).filter((f) => f.endsWith('.yml'))) {
+      const wfText = readFileSync(join(wfDir, wfName), 'utf8');
+      expect(wfText, `${wfName} embeds credentials directly in git remote URL`).not.toContain('x-access-token:${');
+      const lines = wfText.split('\n');
+      for (let i = 0; i < lines.length; i += 1) {
+        const ln = lines[i]!;
+        const singleRun = /^\s*run:\s*(.+)$/.exec(ln);
+        if (singleRun && singleRun[1]!.trim() !== '|') {
+          expect(singleRun[1], `${wfName}:${i + 1} interpolates \${{ }} directly in run:`).not.toContain('${{');
+        } else if (/^\s*run:\s*\|/.test(ln)) {
+          const baseIndent = ln.match(/^(\s*)/)![1]!.length;
+          for (let j = i + 1; j < lines.length; j += 1) {
+            const body = lines[j]!;
+            if (body.trim() === '') continue;
+            const indent = body.match(/^(\s*)/)![1]!.length;
+            if (indent <= baseIndent) break;
+            expect(body, `${wfName}:${j + 1} interpolates \${{ }} inside run: block`).not.toContain('${{');
+          }
+        }
+      }
+    }
   });
 });

@@ -85,11 +85,16 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .data/ci-cache/stability-${{ matrix.shard }}
-          key: de-stability-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 'packages/quint-modules-resolver/src/**') }}-${{ github.sha }}
+          key: de-stability-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**', 'packages/quint-modules-resolver/src/**') }}-${{ github.sha }}
           restore-keys: |
-            de-stability-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 'packages/quint-modules-resolver/src/**') }}-
+            de-stability-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**', 'packages/quint-modules-resolver/src/**') }}-
       - name: Run shard stability & fuzzing gate with SHA-256 CAS
-        run: just check-stability --lang=${{ matrix.langs }} --skip=cbmc,lean,scheme --jobs=4 --cache=.data/ci-cache/stability-${{ matrix.shard }}
+        env:
+          MATRIX_LANGS: ${{ matrix.langs }}
+          MATRIX_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          just check-stability --lang="${MATRIX_LANGS}" --skip=cbmc,lean,scheme --jobs=4 --cache=".data/ci-cache/stability-${MATRIX_SHARD}"
 
   pr-stability-diff-audit:
     name: PR Diff AI Agent Software-Aging Audit (Live)
@@ -105,6 +110,10 @@ jobs:
         with:
           install: 'false'
       - name: PR diff AI Agent software-aging gate (Go/Rust/TS/C/C++)
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git diff -U0 "origin/${{ github.base_ref }}...HEAD" > /tmp/pr-stability.patch
-          just audit-agent-stability --diff-file /tmp/pr-stability.patch
+          set -euo pipefail
+          patch_file="${RUNNER_TEMP}/pr-stability.patch"
+          git diff -U0 "origin/${BASE_REF}...HEAD" > "$patch_file"
+          just audit-agent-stability --diff-file "$patch_file"

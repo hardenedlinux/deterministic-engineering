@@ -265,7 +265,15 @@ export function runCli(argv: string[]): number {
   const mode = cleanArgs[0];
 
   if (mode === '--check-governance-core-diff') {
-    const allPaths = [...diffFiles, ...cleanArgs.slice(1)];
+    const extraArgs = cleanArgs.slice(1);
+    const badFlag = extraArgs.find((a) => a.startsWith('-'));
+    if (badFlag !== undefined) {
+      const msg = `Unknown --check-governance-core-diff option (fail-closed typo guard): ${badFlag}`;
+      if (jsonMode) emitJsonResult(false, 'governance-core-diff', badFlag, '', msg);
+      else process.stderr.write(`ERROR: ${msg}\n`);
+      return 1;
+    }
+    const allPaths = [...diffFiles, ...extraArgs];
     const audit = evaluateGovernanceCoreDiff(allPaths);
     const blocked = failOnStepupRequired && audit.requiresHumanStepUp;
     const ok = !blocked;

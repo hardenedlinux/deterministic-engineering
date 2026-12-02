@@ -6,7 +6,7 @@
  */
 
 import {sign as cryptoSign} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {
   canAssignDistinctKeysToRoles,
@@ -33,10 +33,12 @@ import {
   resolveTrustedPemPath,
   sha256Str,
   STRICT_BASE64_RE,
+  writeJsonFileAtomicOffline,
   type TrustPair,
 } from './crypto.ts';
 import type {FleetVerifyOptions} from './policy.ts';
 
+const FLEET_REPORT_SCHEMA = 'deterministic-engineering.multi-method-fleet-report.v1';
 const FLEET_BUNDLE_SCHEMA = 'de.attestation.fleet-evidence-bundle.v1';
 const INTOTO_DSSE_PAYLOAD_TYPE = 'application/vnd.in-toto+json';
 const INTOTO_STATEMENT_TYPE = 'https://in-toto.io/Statement/v1';
@@ -180,6 +182,8 @@ export function verifyFleetOffline(
   if (lstatKind(fleetReportPath) !== 'regular') return false;
   const doc = readJsonObject(fleetReportPath);
   if (!doc) return false;
+  if (doc.schema !== FLEET_REPORT_SCHEMA) return false;
+  if (doc.allAdmitted !== undefined && doc.allAdmitted !== true) return false;
   if (opts.expectedSysmlSha256 !== undefined && doc.sysmlSha256 !== opts.expectedSysmlSha256) {
     return false;
   }
@@ -192,16 +196,19 @@ export function verifyFleetOffline(
   if (att.algorithm !== 'Ed25519') return false;
 
   const fleetDir = dirname(resolve(fleetReportPath));
-  const entries: Array<[string, string, string, boolean, boolean]> = subjects.map((s) => {
-    const rec = isPlainObject(s) ? s : {};
-    return [
-      typeof rec.subjectKey === 'string' ? rec.subjectKey : '',
-      typeof rec.subjectId === 'string' ? rec.subjectId : '',
-      typeof rec.reportPayloadSha256 === 'string' ? rec.reportPayloadSha256 : '',
-      rec.replayValid === true,
-      rec.admitted === true,
-    ];
-  });
+  const entries: Array<[string, string, string, boolean, boolean]> = [];
+  for (const s of subjects) {
+    if (!isPlainObject(s)) return false;
+    if (s.replayValid !== true || s.admitted !== true) return false;
+    if (typeof s.subjectId !== 'string' || s.subjectId.length === 0) return false;
+    entries.push([
+      typeof s.subjectKey === 'string' ? s.subjectKey : '',
+      s.subjectId,
+      typeof s.reportPayloadSha256 === 'string' ? s.reportPayloadSha256 : '',
+      true,
+      true,
+    ]);
+  }
   const canonical = canonicalFleetSigningPayload(
     typeof doc.fleetId === 'string' ? doc.fleetId : '',
     typeof doc.sysmlSha256 === 'string' ? doc.sysmlSha256 : '',
@@ -210,14 +217,19 @@ export function verifyFleetOffline(
   if (sha256Str(canonical) !== att.payloadSha256) return false;
   if (!ed25519VerifyRaw(fleetPub, canonical, att.signature)) return false;
 
+  const seenRels = new Set<string>();
   for (const s of subjects) {
     if (!isPlainObject(s)) return false;
-    const childPath = resolveContainedChildReportPath(fleetDir, s.reportRelativePath);
+    const rel = s.reportRelativePath;
+    if (typeof rel !== 'string' || seenRels.has(rel)) return false;
+    seenRels.add(rel);
+    const childPath = resolveContainedChildReportPath(fleetDir, rel);
     if (!childPath) return false;
     if (!verifyReportOffline(childPath, trustPair)) return false;
     const cdoc = readJsonObject(childPath);
     const catt = cdoc && isPlainObject(cdoc.attestation) ? cdoc.attestation : null;
     if (!catt || catt.payloadSha256 !== s.reportPayloadSha256) return false;
+    if (cdoc?.subject !== s.subjectId) return false;
   }
   return true;
 }
@@ -298,16 +310,12 @@ export function packFleetBundleOffline(fleetReportPath: string, outPath: string)
     }
     childReports[rel] = childDoc;
   }
-  const parentDir = dirname(resolve(outPath));
-  if (!existsSync(parentDir)) {
-    mkdirSync(parentDir, {recursive: true});
-  }
   const bundle = {
     schema: FLEET_BUNDLE_SCHEMA,
     fleetReport: fleetDoc,
     childReports,
   };
-  writeFileSync(outPath, `${JSON.stringify(bundle)}\n`, 'utf8');
+  writeJsonFileAtomicOffline(outPath, bundle);
   return fleetDoc.subjects.length;
 }
 
@@ -323,6 +331,8 @@ export function inspectFleetBundleVerified(
   const fleetDoc = bundle.fleetReport;
   const childReports = bundle.childReports;
   if (!isPlainObject(fleetDoc) || !isPlainObject(childReports)) return null;
+  if (fleetDoc.schema !== FLEET_REPORT_SCHEMA) return null;
+  if (fleetDoc.allAdmitted !== undefined && fleetDoc.allAdmitted !== true) return null;
   if (opts.expectedSysmlSha256 !== undefined && fleetDoc.sysmlSha256 !== opts.expectedSysmlSha256) {
     return null;
   }
@@ -333,16 +343,19 @@ export function inspectFleetBundleVerified(
   const fleetPub = trustStoreKeyAdmitted(trustPair.trusted, trustPair.revoked, att.keyId);
   if (!fleetPub || att.algorithm !== 'Ed25519' || typeof att.keyId !== 'string') return null;
 
-  const entries: Array<[string, string, string, boolean, boolean]> = subjects.map((s) => {
-    const rec = isPlainObject(s) ? s : {};
-    return [
-      typeof rec.subjectKey === 'string' ? rec.subjectKey : '',
-      typeof rec.subjectId === 'string' ? rec.subjectId : '',
-      typeof rec.reportPayloadSha256 === 'string' ? rec.reportPayloadSha256 : '',
-      rec.replayValid === true,
-      rec.admitted === true,
-    ];
-  });
+  const entries: Array<[string, string, string, boolean, boolean]> = [];
+  for (const s of subjects) {
+    if (!isPlainObject(s)) return null;
+    if (s.replayValid !== true || s.admitted !== true) return null;
+    if (typeof s.subjectId !== 'string' || s.subjectId.length === 0) return null;
+    entries.push([
+      typeof s.subjectKey === 'string' ? s.subjectKey : '',
+      s.subjectId,
+      typeof s.reportPayloadSha256 === 'string' ? s.reportPayloadSha256 : '',
+      true,
+      true,
+    ]);
+  }
   const fleetId = typeof fleetDoc.fleetId === 'string' ? fleetDoc.fleetId : '';
   const sysmlSha256 = typeof fleetDoc.sysmlSha256 === 'string' ? fleetDoc.sysmlSha256 : '';
   const canonical = canonicalFleetSigningPayload(fleetId, sysmlSha256, entries);
@@ -367,6 +380,7 @@ export function inspectFleetBundleVerified(
     if (!catt || catt.payloadSha256 !== s.reportPayloadSha256 || typeof catt.keyId !== 'string') {
       return null;
     }
+    if (childDoc.subject !== s.subjectId) return null;
     const ev = Array.isArray(childDoc.evidence) ? childDoc.evidence : [];
     verifiedSubjects.push({
       subjectKey: typeof s.subjectKey === 'string' ? s.subjectKey : '',
@@ -413,13 +427,8 @@ export function emitIntotoVerificationStatement(
   outPath: string,
   summary: VerifiedFleetBundleSummary,
 ): IntotoVerificationStatement {
-  assertSafeStatementOutputPath(outPath);
-  const parentDir = dirname(resolve(outPath));
-  if (!existsSync(parentDir)) {
-    mkdirSync(parentDir, {recursive: true});
-  }
   const stmt = buildIntotoVerificationStatement(summary);
-  writeFileSync(outPath, `${JSON.stringify(stmt)}\n`, 'utf8');
+  writeJsonFileAtomicOffline(outPath, stmt);
   return stmt;
 }
 
@@ -639,11 +648,7 @@ export function cosignDsseStatementOffline(
     payload: env.payload,
     signatures: nextSigs,
   };
-  const parentDir = dirname(resolve(outPath));
-  if (!existsSync(parentDir)) {
-    mkdirSync(parentDir, {recursive: true});
-  }
-  writeFileSync(outPath, `${JSON.stringify(nextEnv)}\n`, 'utf8');
+  writeJsonFileAtomicOffline(outPath, nextEnv);
   const postSummary = inspectDsseStatementVerified(outPath, trustPair, optsOrSha);
   if (postSummary === null) {
     throw new Error(`Post-cosign DSSE self-verification failed: ${outPath}`);

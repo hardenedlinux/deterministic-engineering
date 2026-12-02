@@ -83,6 +83,7 @@ jobs:
           python3 - <<'PY'
           import json
           import os
+          import re
           import subprocess
           import sys
 
@@ -93,6 +94,44 @@ jobs:
               "lean-models": "lakefile.toml",
               "agent-defense-audit": "package.json",
           }
+
+          BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+          TAG_SUFFIX_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z-]+)*$")
+
+          def validate_branch(branch: str) -> str:
+              if (
+                  not branch
+                  or not BRANCH_RE.fullmatch(branch)
+                  or ".." in branch
+                  or "//" in branch
+                  or "@{" in branch
+                  or branch.endswith("/")
+                  or branch.endswith(".lock")
+              ):
+                  raise SystemExit(f"Unsafe target_branch rejected: {branch!r}")
+              chk = subprocess.run(
+                  ["git", "check-ref-format", "--branch", branch],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              if chk.returncode != 0:
+                  raise SystemExit(f"Invalid git branch ref format rejected: {branch!r}")
+              return branch
+
+          def validate_tag(pkg: str, tag: str) -> str:
+              if not tag:
+                  return ""
+              prefix = f"{pkg}-v"
+              if not tag.startswith(prefix) or not TAG_SUFFIX_RE.fullmatch(tag[len(prefix):]):
+                  raise SystemExit(f"Unsafe or mismatched release tag for {pkg}: {tag!r}")
+              chk = subprocess.run(
+                  ["git", "check-ref-format", f"refs/tags/{tag}"],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              if chk.returncode != 0:
+                  raise SystemExit(f"Invalid git tag ref format rejected: {tag!r}")
+              return tag
 
           event_name = os.environ["EVENT_NAME"]
           ref_type = os.environ["REF_TYPE"]
@@ -111,13 +150,15 @@ jobs:
               prefix = f"packages/{pkg}"
               if not os.path.isfile(os.path.join(prefix, manifest)):
                   raise SystemExit(f"Missing required manifest: {prefix}/{manifest}")
+              safe_branch = validate_branch(target_branch)
+              safe_tag = validate_tag(pkg, tag)
               return {
                   "pkg": pkg,
                   "prefix": prefix,
                   "manifest": manifest,
                   "mirror": f"hardenedlinux/deterministic-engineering-{pkg}",
-                  "target_branch": target_branch,
-                  "tag": tag,
+                  "target_branch": safe_branch,
+                  "tag": safe_tag,
                   "dry_run": "true" if dry_run else "false",
               }
 
@@ -145,10 +186,16 @@ jobs:
               # (never mutating mirror main from non-main branches).
               zero_sha = "0" * 40
               if before_sha and before_sha != zero_sha:
-                  diff_cmd = ["git", "diff", "--name-only", f"{before_sha}..{head_sha}", "--", "packages/"]
+                  diff_cmd = [
+                      "git", "-c", "core.quotepath=false",
+                      "diff", "--name-only", "-z", f"{before_sha}..{head_sha}", "--", "packages/",
+                  ]
               else:
-                  diff_cmd = ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", head_sha, "--", "packages/"]
-              changed = subprocess.check_output(diff_cmd, text=True).splitlines()
+                  diff_cmd = [
+                      "git", "-c", "core.quotepath=false",
+                      "diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", head_sha, "--", "packages/",
+                  ]
+              changed = [p for p in subprocess.check_output(diff_cmd, text=True).split("\0") if p]
               changed_pkgs = sorted({
                   line.split("/")[1]
                   for line in changed
@@ -194,7 +241,7 @@ jobs:
             git cat-file -e "${split_sha}:lean-toolchain"
           fi
           if [ "$PKG" = "quint-models" ]; then
-            if git ls-tree -r --name-only "${split_sha}" | grep -Eq '(^|/)types\.ss$'; then
+            if git -c core.quotepath=false ls-tree -r --name-only "${split_sha}" | grep -Eq '(^|/)types\.ss$'; then
               echo "10.205 violation: split quint-models mirror contains forbidden per-model types.ss" >&2
               exit 1
             fi
@@ -212,6 +259,14 @@ jobs:
           PUSH_TOKEN: ${{ secrets.PACKAGE_MIRROR_PUSH_TOKEN }}
         run: |
           set -euo pipefail
+          if ! [[ "$SPLIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid SPLIT_SHA rejected: ${SPLIT_SHA}" >&2
+            exit 1
+          fi
+          if ! [[ "$MIRROR" =~ ^hardenedlinux/deterministic-engineering-[a-z0-9-]+$ ]]; then
+            echo "Invalid MIRROR rejected: ${MIRROR}" >&2
+            exit 1
+          fi
           if [ "$DRY_RUN" = "true" ]; then
             echo "[dry-run] Would push ${SPLIT_SHA} -> ${MIRROR} refs/heads/${TARGET_BRANCH}"
             if [ -n "$TAG" ]; then
@@ -223,9 +278,22 @@ jobs:
             echo "PACKAGE_MIRROR_PUSH_TOKEN is not configured; refusing to push to ${MIRROR}" >&2
             exit 1
           fi
-          remote="https://x-access-token:${PUSH_TOKEN}@github.com/${MIRROR}.git"
-          # Always fast-forward push (never --force) to preserve deterministic consumer SHA pinning.
-          git push "$remote" "${SPLIT_SHA}:refs/heads/${TARGET_BRANCH}"
+          askpass_script="$(mktemp)"
+          trap 'rm -f "$askpass_script"' EXIT
+          chmod 700 "$askpass_script"
+          cat <<'EOF' > "$askpass_script"
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "x-access-token" ;;
+            *Password*) printf '%s\n' "$PUSH_TOKEN" ;;
+            *) printf '\n' ;;
+          esac
+          EOF
+          remote="https://github.com/${MIRROR}.git"
+          # Always fast-forward push (never --force) using GIT_ASKPASS so credentials never enter argv/URLs.
+          GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$askpass_script" \
+            git -c protocol.ext.allow=never push -- "$remote" "${SPLIT_SHA}:refs/heads/${TARGET_BRANCH}"
           if [ -n "$TAG" ]; then
-            git push "$remote" "${SPLIT_SHA}:refs/tags/${TAG}"
+            GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$askpass_script" \
+              git -c protocol.ext.allow=never push -- "$remote" "${SPLIT_SHA}:refs/tags/${TAG}"
           fi
