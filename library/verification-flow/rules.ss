@@ -8,6 +8,7 @@
   :clan/poo/object
   :std/list/list
   (only-in :std/string/misc string-trim)
+  "attestation.ss"
   "func.ss"
   "ascent-rules.ss"
   "sysml-projection.ss")
@@ -134,48 +135,22 @@
       reusable-steps: (if admitted? unaffected-steps '())
       requires-human-stepup?: requires-human-stepup?))
 
-(def +fallback-governance-core-exact-paths+
-  '("docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml"
-    "packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean"
-    "packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean"
-    "packages/lean-models/lakefile.lean"
-    ".github/workflows/multi-method-verification.yml"
-    "Justfile"
-    "t/harness/offline-attestation-verifier.ts"
-    "t/support/offline-attestation-verifier.ss"
-    "t/support/verification-flow-runner.ss"))
-
-(def +fallback-governance-core-path-prefixes+
-  '("library/verification-flow/"
-    "t/harness/offline-verifier/"
-    "t/support/offline-verifier/"
-    "t/support/verification-flow/"))
-
 ;; Pure AI Self-Modification Guard predicate:
-;; Uses native Gerbil stdlib path canonicalization (`canonicalize-repo-relative-path` via
-;; `:std/string/path` `path-simplify`) to defeat `..`, `././`, `//`, and `\` bypasses,
-;; and reads protected surfaces directly from SysML v2 `governance-core-guard` when supplied
-;; (zero hardcoded duplication).
+;; Delegates canonicalization & matching directly to shared leaf `attestation.ss`
+;; (`governance-core-path-match?`), reading protected surfaces from SysML v2
+;; `governance-core-guard` when supplied (zero hardcoded duplication).
 (def (governance-core-path? raw-path (guard #f))
-  (def p (canonicalize-repo-relative-path raw-path))
-  (if (not p)
-    #f
-    (let ((exact-paths
-            (if (and (object? guard) (.slot? guard 'exact-paths)
-                     (pair? (.get guard exact-paths)))
-              (.get guard exact-paths)
-              +fallback-governance-core-exact-paths+))
-          (path-prefixes
-            (if (and (object? guard) (.slot? guard 'path-prefixes)
-                     (pair? (.get guard path-prefixes)))
-              (.get guard path-prefixes)
-              +fallback-governance-core-path-prefixes+)))
-      (and (or (ormap (lambda (ep)
-                        (or (equal? p ep)
-                            (string-prefix? (string-append ep "/") p)))
-                      exact-paths)
-               (ormap (lambda (pref) (string-prefix? pref p)) path-prefixes))
-           #t))))
+  (let ((exact-paths
+          (if (and (object? guard) (.slot? guard 'exact-paths)
+                   (pair? (.get guard exact-paths)))
+            (.get guard exact-paths)
+            +fallback-governance-core-exact-paths+))
+        (path-prefixes
+          (if (and (object? guard) (.slot? guard 'path-prefixes)
+                   (pair? (.get guard path-prefixes)))
+            (.get guard path-prefixes)
+            +fallback-governance-core-path-prefixes+)))
+    (governance-core-path-match? raw-path exact-paths path-prefixes)))
 
 ;; Pure Multi-Subject AI-SE Change-Set Admission Gate (10.154):
 ;; Automatically slices a changed-file set across ALL SysML v2 subjects, fails closed on

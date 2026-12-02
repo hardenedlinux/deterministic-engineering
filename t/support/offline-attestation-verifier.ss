@@ -283,6 +283,48 @@
                       (cons "verifiedRoles" (hash-get res "verifiedRoles"))))
               (displayln "MULTI-METHOD-SIGN-POLICY-OK " out-dsse
                          " signer=" (hash-get res "signerKeyId"))))))))
+   ((equal? mode "--check-governance-core-diff")
+    (let loop ((xs (cdr clean-args)) (files '()))
+      (cond
+       ((null? xs)
+        (let* ((ordered (reverse files))
+               (hostile (filter (lambda (p) (not (canonicalize-repo-relative-path p))) ordered))
+               (touched (filter (lambda (p) (governance-core-path-match? p)) ordered))
+               (touched? (pair? touched))
+               (has-hostile? (pair? hostile))
+               (req-stepup? (or touched? has-hostile?))
+               (next-action (cond
+                             (has-hostile? "reject-hostile-path")
+                             (touched? "require-human-stepup-cosign")
+                             (else "ready-for-policy-gate"))))
+          (if json-mode?
+            (begin
+              (emit-json-result! (not has-hostile?) "check-governance-core-diff"
+                (if (pair? ordered) (car ordered) "") ""
+                (if has-hostile?
+                  "hostile-repo-escaping-or-invalid-path-detected"
+                  (if touched?
+                    "governance-core-modified-human-stepup-required"
+                    "no-governance-core-files-modified"))
+                (list (cons "checkedFiles" ordered)
+                      (cons "touchedGovernanceCore" touched?)
+                      (cons "touchedGovernanceCoreFiles" touched)
+                      (cons "hostilePaths" hostile)
+                      (cons "requiresHumanStepUp" req-stepup?)
+                      (cons "nextAction" next-action)))
+              (when has-hostile? (exit 1)))
+            (begin
+              (displayln "MULTI-METHOD-GOVERNANCE-CORE-DIFF"
+                         " touched=" touched?
+                         " hostile=" (length hostile)
+                         " nextAction=" next-action)
+              (when has-hostile? (exit 1))))))
+       ((equal? (car xs) "--file")
+        (unless (pair? (cdr xs))
+          (error "--file requires a file path argument"))
+        (loop (cddr xs) (cons (cadr xs) files)))
+       (else
+        (loop (cdr xs) (cons (car xs) files))))))
    ((equal? mode "--verify-trust-store")
     (unless (= (length clean-args) 2)
       (error "usage: [--json] --verify-trust-store <trust-store.json>" args))

@@ -23,7 +23,7 @@
  */
 
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
+import {existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
@@ -1002,10 +1002,19 @@ function computeUnitDigest(unit: VerificationUnit, checkAxioms = true): string {
   return h.digest('hex');
 }
 
+function assertNotSymlinkPath(targetPath: string, label: string): void {
+  if (existsSync(targetPath) && lstatSync(targetPath).isSymbolicLink()) {
+    throw new Error(`Refusing symlink for ${label}: ${targetPath}`);
+  }
+}
+
 function loadCache(cacheDir: string | null): CacheFile {
   if (!cacheDir) return {schema: 'de.verify-framework-cache.v2', entries: {}};
-  const cachePath = resolve(REPO_ROOT, cacheDir, 'verify-framework-cache.v2.json');
+  const absDir = resolve(REPO_ROOT, cacheDir);
+  assertNotSymlinkPath(absDir, '--cache directory');
+  const cachePath = join(absDir, 'verify-framework-cache.v2.json');
   if (!existsSync(cachePath)) return {schema: 'de.verify-framework-cache.v2', entries: {}};
+  assertNotSymlinkPath(cachePath, '--cache file');
   try {
     const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as CacheFile;
     if (parsed.schema !== 'de.verify-framework-cache.v2' || !parsed.entries) {
@@ -1020,6 +1029,7 @@ function loadCache(cacheDir: string | null): CacheFile {
 function saveCache(cacheDir: string | null, cache: CacheFile, activeUnitIds?: Set<string>): void {
   if (!cacheDir) return;
   const absDir = resolve(REPO_ROOT, cacheDir);
+  assertNotSymlinkPath(absDir, '--cache directory');
   mkdirSync(absDir, {recursive: true});
 
   // Active-set GC (SM18): prune obsolete entries no longer in the live unit graph
@@ -1032,6 +1042,7 @@ function saveCache(cacheDir: string | null, cache: CacheFile, activeUnitIds?: Se
   }
 
   const targetPath = join(absDir, 'verify-framework-cache.v2.json');
+  assertNotSymlinkPath(targetPath, '--cache file');
   const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync(tmpPath, JSON.stringify({schema: 'de.verify-framework-cache.v2', entries: bounded}, null, 2) + '\n');
   renameSync(tmpPath, targetPath);
@@ -1123,8 +1134,61 @@ async function execAsync(
   return {exitCode, output};
 }
 
+function stripLeanComments(src: string): string {
+  let out = '';
+  let i = 0;
+  let blockDepth = 0;
+  let inString = false;
+  while (i < src.length) {
+    const ch = src[i]!;
+    const next = src[i + 1];
+    if (blockDepth > 0) {
+      if (ch === '/' && next === '-') {
+        blockDepth++;
+        i += 2;
+      } else if (ch === '-' && next === '/') {
+        blockDepth--;
+        i += 2;
+      } else {
+        if (ch === '\n') out += '\n';
+        i++;
+      }
+      continue;
+    }
+    if (inString) {
+      out += ch;
+      if (ch === '\\' && next !== undefined) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      i++;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === '/' && next === '-') {
+      blockDepth = 1;
+      i += 2;
+      continue;
+    }
+    if (ch === '-' && next === '-') {
+      while (i < src.length && src[i] !== '\n') i++;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
 function extractLeanTheorems(filePath: string): {fullName: string}[] {
-  const src = readFileSync(filePath, 'utf8');
+  const src = stripLeanComments(readFileSync(filePath, 'utf8'));
   const results: {fullName: string}[] = [];
   const nsStack: string[] = [];
   for (const line of src.split('\n')) {
@@ -1138,10 +1202,10 @@ function extractLeanTheorems(filePath: string): {fullName: string}[] {
       nsStack.pop();
       continue;
     }
-    const thm = /^\s*(?:private\s+)?(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_']*)\b/.exec(line);
-    if (thm && !line.trimStart().startsWith('private ')) {
+    const thm = /^\s*(?:@\[[^\]]*\]\s*)*(?:(private|protected)\s+)?(?:noncomputable\s+)?(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_']*)\b/.exec(line);
+    if (thm && thm[1] !== 'private') {
       const prefix = nsStack.join('.');
-      results.push({fullName: prefix ? `${prefix}.${thm[1]!}` : thm[1]!});
+      results.push({fullName: prefix ? `${prefix}.${thm[2]!}` : thm[2]!});
     }
   }
   return results;
@@ -1149,9 +1213,17 @@ function extractLeanTheorems(filePath: string): {fullName: string}[] {
 
 const ALLOWED_LEAN_AXIOMS = new Set(['propext', 'Classical.choice', 'Quot.sound']);
 
-function checkLeanAxiomOutput(modName: string, stdout: string): void {
+function checkLeanAxiomOutput(modName: string, stdout: string, expectedTheoremCount: number): void {
   if (stdout.includes('sorryAx')) {
     throw new Error(`CRITICAL: sorryAx detected in ${modName}:\n${stdout}`);
+  }
+  const reportedCount =
+    (stdout.match(/does not depend on any axioms/g)?.length ?? 0) +
+    (stdout.match(/depends on axioms:\s*\[[^\]]+\]/g)?.length ?? 0);
+  if (reportedCount < expectedTheoremCount) {
+    throw new Error(
+      `CRITICAL: Lean axiom output truncated in ${modName}: expected >= ${expectedTheoremCount} reports, got ${reportedCount}:\n${stdout}`,
+    );
   }
   const axiomBlockRe = /depends on axioms:\s*\[([^\]]+)\]/g;
   let m: RegExpExecArray | null;
@@ -1200,7 +1272,7 @@ async function runLeanBatch(
       if (proc.exitCode !== 0) {
         throw new Error(`Lean axiom audit failed on ${mod}:\n${err}\n${out}`);
       }
-      checkLeanAxiomOutput(mod, out);
+      checkLeanAxiomOutput(mod, out, theorems.length);
     }
     console.log(
       `  ✓ [lean-axioms] Audited ${totalTheorems} theorems across ${auditedMods} Lean modules (0 sorryAx, standard kernel axioms only)`,
@@ -1726,6 +1798,8 @@ async function main(): Promise<void> {
 
   if (opts.reportPath) {
     const absReport = resolve(REPO_ROOT, opts.reportPath);
+    assertNotSymlinkPath(absReport, '--report file');
+    assertNotSymlinkPath(dirname(absReport), '--report parent directory');
     mkdirSync(dirname(absReport), {recursive: true});
     writeFileSync(
       absReport,

@@ -303,6 +303,34 @@ release-multi-method-bundle output cache_dir="" subjects="":
       "{{output}}/verification-summary.intoto.dsse.json" \
       "{{output}}/trust-bundle.v1.json"
 
+# Compile native standalone Mach-O/ELF executable `.gerbil/bin/de-offline-verifier`
+# (pure Gerbil Scheme + `:std/crypto/pkey`, ZERO `gxi` interpreter, ZERO Bun/TS, ZERO `openssl` CLI).
+build-offline-verifier:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p "$PWD/.gerbil/lib" "$PWD/.gerbil/bin"
+    env -u SDKROOT -u DEVELOPER_DIR -u CPATH -u LIBRARY_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u MACOSX_DEPLOYMENT_TARGET -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
+      COMPILER_PATH=/usr/bin \
+      CPATH='/opt/homebrew/opt/openssl@3/include' \
+      LIBRARY_PATH='/opt/homebrew/opt/openssl@3/lib' \
+      PKG_CONFIG_PATH="/opt/homebrew/opt/openssl@3/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+      GERBIL_PATH="$PWD/.gerbil" \
+      GERBIL_LOADPATH="$PWD/.gerbil/lib" \
+      gerbil env gxi -e '
+    (import :std/make)
+    (make
+      (list "library/verification-flow/attestation.ss"
+            "t/support/offline-verifier/crypto.ss"
+            "t/support/offline-verifier/policy.ss"
+            "t/support/offline-verifier/verify.ss"
+            (list exe: "t/support/offline-attestation-verifier.ss" bin: "de-offline-verifier"))
+      srcdir: (current-directory)
+      libdir: (path-expand ".gerbil/lib" (current-directory))
+      bindir: (path-expand ".gerbil/bin" (current-directory))
+      static: #t)
+    '
+    ls -lh "$PWD/.gerbil/bin/de-offline-verifier"
+
 # Native Gerbil Scheme offline attestation adversarial qualification gates (modularized <1,000 lines).
 check-offline-verifier-scheme:
     t/harness/run-gxtest.sh file t/yanxu/Library/verification-flow/offline-verifier-adversarial-test.ss ".*" 180s

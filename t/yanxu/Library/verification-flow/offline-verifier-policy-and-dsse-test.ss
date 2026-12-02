@@ -552,6 +552,35 @@
             #t)
           (check-equal? (file-exists? out-cosign-never) #f)))
 
+      ;; D65: Native Scheme `--check-governance-core-diff` (zero hardcoded duplication, delegates to `rules.ss`)!
+      (let-values (((st-ok out-ok)
+                    (run-scheme-offline-cli repo-root
+                      "--json --check-governance-core-diff --file README.org")))
+        (check-equal? st-ok 0)
+        (let ((doc (parse-json-output-line out-ok)))
+          (check-equal? (hash-get doc "ok") #t)
+          (check-equal? (hash-get doc "touchedGovernanceCore") #f)
+          (check-equal? (hash-get doc "requiresHumanStepUp") #f)
+          (check-equal? (hash-get doc "nextAction") "ready-for-policy-gate")))
+      (let-values (((st-gov out-gov)
+                    (run-scheme-offline-cli repo-root
+                      "--json --check-governance-core-diff --file docs/../Justfile --file t/support/offline-verifier/crypto.ss")))
+        (check-equal? st-gov 0)
+        (let ((doc (parse-json-output-line out-gov)))
+          (check-equal? (hash-get doc "ok") #t)
+          (check-equal? (hash-get doc "touchedGovernanceCore") #t)
+          (check-equal? (hash-get doc "requiresHumanStepUp") #t)
+          (check-equal? (hash-get doc "nextAction") "require-human-stepup-cosign")
+          (check-equal? (length (hash-get doc "touchedGovernanceCoreFiles")) 2)))
+      (let-values (((st-hostile out-hostile)
+                    (run-scheme-offline-cli repo-root
+                      "--json --check-governance-core-diff --file ../outside-repo/evil.ss")))
+        (check (not (= st-hostile 0)) => #t)
+        (let ((doc (parse-json-output-line out-hostile)))
+          (check-equal? (hash-get doc "ok") #f)
+          (check-equal? (hash-get doc "requiresHumanStepUp") #t)
+          (check-equal? (hash-get doc "nextAction") "reject-hostile-path")))
+
       ;; Control 76: Strict <1,000-line modularity invariant across ALL Scheme verification-flow library, support & test files!
       (let ((scheme-files
               (append

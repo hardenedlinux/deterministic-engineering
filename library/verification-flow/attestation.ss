@@ -6,6 +6,9 @@
 ;;; `library/verification-flow/func.ss` and ultra-lightweight air-gapped offline
 ;;; verifiers (`t/support/offline-attestation-verifier.ss`) share the exact same
 ;;; single source of truth with sub-second cold startup.
+(import
+  (only-in :std/string/misc string-trim string-subst string-any)
+  (only-in :std/string/path path-simplify))
 (export
   sym->str
   sort-by
@@ -20,6 +23,10 @@
   forbidden-sod-role-collision?
   can-assign-distinct-keys-to-roles?
   safe-relative-child-path?
+  canonicalize-repo-relative-path
+  +fallback-governance-core-exact-paths+
+  +fallback-governance-core-path-prefixes+
+  governance-core-path-match?
   safe-identifier-token?
   posix-shell-quote
   witness-epoch-fresh?)
@@ -173,6 +180,57 @@
                        (not (equal? seg "."))
                        (not (equal? seg ".."))))
                 segs)))))
+
+;; Pure canonical repo-relative POSIX path normalizer using native Gerbil 0.19 stdlib
+;; (`:std/string/misc` + `:std/string/path`).
+;; Resolves `.`, `..`, redundant `//`, and `\` separators; rejects (returns #f) any
+;; non-string, empty, NUL-byte, absolute `/...`, or parent-escaping `..` / `../...` path.
+(def (canonicalize-repo-relative-path raw-path)
+  (and (string? raw-path)
+       (let ((trimmed (string-trim raw-path)))
+         (and (> (string-length trimmed) 0)
+              (not (string-any (lambda (ch) (char=? ch #\nul)) trimmed))
+              (let ((slash-norm (string-subst trimmed "\\" "/")))
+                (and (not (string-prefix? "/" slash-norm))
+                     (let ((simp (path-simplify slash-norm)))
+                       (and (> (string-length simp) 0)
+                            (not (equal? simp "."))
+                            (not (equal? simp ".."))
+                            (not (string-prefix? "../" simp))
+                            (not (string-prefix? "/" simp))
+                            simp))))))))
+
+(def +fallback-governance-core-exact-paths+
+  '("docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml"
+    "packages/lean-models/DeterministicEngineering/Core/AiGovernance.lean"
+    "packages/lean-models/DeterministicEngineering/Core/MetaGovernance.lean"
+    "packages/lean-models/lakefile.lean"
+    ".github/workflows/multi-method-verification.yml"
+    "Justfile"
+    "t/harness/offline-attestation-verifier.ts"
+    "t/support/offline-attestation-verifier.ss"
+    "t/support/verification-flow-runner.ss"))
+
+(def +fallback-governance-core-path-prefixes+
+  '("library/verification-flow/"
+    "t/harness/offline-verifier/"
+    "t/support/offline-verifier/"
+    "t/support/verification-flow/"))
+
+;; Zero-POO pure AI Self-Modification Guard predicate shared by both `rules.ss` and
+;; standalone compiled `de-offline-verifier` (keeps offline binary free of ASCENT/FunFlow/POO).
+(def (governance-core-path-match? raw-path
+       (exact-paths +fallback-governance-core-exact-paths+)
+       (path-prefixes +fallback-governance-core-path-prefixes+))
+  (def p (canonicalize-repo-relative-path raw-path))
+  (if (not p)
+    #f
+    (and (or (ormap (lambda (ep)
+                      (or (equal? p ep)
+                          (string-prefix? (string-append ep "/") p)))
+                    exact-paths)
+             (ormap (lambda (pref) (string-prefix? pref p)) path-prefixes))
+         #t)))
 
 ;; Pure deterministic anti-replay freshness window predicate for cached witnesses:
 ;; When `max-age-seconds` is `#f`, freshness window enforcement is disabled (returns `#t`).
