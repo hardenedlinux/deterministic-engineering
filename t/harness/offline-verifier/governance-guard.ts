@@ -45,7 +45,7 @@ export const GOVERNANCE_CORE_PREFIXES: ReadonlyArray<string> = [
 export function canonicalizeRepoRelativePath(rawPath: unknown): string | null {
   if (typeof rawPath !== 'string') return null;
   const trimmed = rawPath.trim();
-  if (trimmed.length === 0 || trimmed.includes('\0')) return null;
+  if (trimmed.length === 0 || trimmed.includes('\0') || /^[A-Za-z]:/.test(trimmed)) return null;
   const slashNorm = trimmed.replace(/\\/g, '/');
   if (slashNorm.startsWith('/')) return null;
   const normalized = posix.normalize(slashNorm);
@@ -54,7 +54,8 @@ export function canonicalizeRepoRelativePath(rawPath: unknown): string | null {
     normalized === '.' ||
     normalized === '..' ||
     normalized.startsWith('../') ||
-    normalized.startsWith('/')
+    normalized.startsWith('/') ||
+    /^[A-Za-z]:/.test(normalized)
   ) {
     return null;
   }

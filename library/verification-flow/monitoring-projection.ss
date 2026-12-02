@@ -76,8 +76,40 @@
    (filter non-empty-string?
            (map datum-token->string (if (list? xs) xs '())))))
 
-(def +max-init-sexp-bytes+ 262144)
+(def +max-init-sexp-bytes+ 131072)
 (def +max-init-sexp-forms+ 4096)
+(def +max-init-sexp-nodes+ 65536)
+
+;; Reject R7RS datum-label cycles (`#1=(a . #1#)`) and exponential DAG sharing bombs
+;; (`#0=(a . a) #1=(#0# . #0#)`) before handing untrusted S-expressions to Yuanxu.
+(def (assert-acyclic-unshared-sexp! form)
+  (let ((seen (make-hash-table-eq))
+        (nodes 0))
+    (let walk ((x form))
+      (set! nodes (+ nodes 1))
+      (when (> nodes +max-init-sexp-nodes+)
+        (error "yuanxu init.ss exceeds maximum safe S-expression node budget" nodes +max-init-sexp-nodes+))
+      (cond
+       ((pair? x)
+        (when (hash-get seen x)
+          (error "yuanxu init.ss contains cyclic or shared datum structure"))
+        (hash-put! seen x #t)
+        (walk (car x))
+        (walk (cdr x)))
+       ((vector? x)
+        (when (hash-get seen x)
+          (error "yuanxu init.ss contains cyclic or shared vector structure"))
+        (hash-put! seen x #t)
+        (let ((n (vector-length x)))
+          (let loop ((i 0))
+            (when (< i n)
+              (walk (vector-ref x i))
+              (loop (+ i 1))))))
+       ((box? x)
+        (when (hash-get seen x)
+          (error "yuanxu init.ss contains cyclic or shared box structure"))
+        (hash-put! seen x #t)
+        (walk (unbox x)))))))
 
 (def (read-all-sexps-bounded raw)
   (when (> (string-length raw) +max-init-sexp-bytes+)
@@ -93,6 +125,7 @@
             (set! count (+ count 1))
             (when (> count +max-init-sexp-forms+)
               (error "yuanxu init.ss exceeds maximum safe S-expression form count" count +max-init-sexp-forms+))
+            (assert-acyclic-unshared-sexp! form)
             (set! out (cons form out))
             (loop)))))))
 
@@ -540,7 +573,7 @@
     adversarial-obligations:
     '("Verify signed A2A Agent Card attestation, tenant context isolation, multi-hop principal continuity, and R_CVA verifiable authorization receipts.")
     inferred-signals: '("a2a-protocol" "agent-card" "cva-receipt")
-    inferred-path-tokens: '("a2a" "agent-card" "cva" "agent2agent"))
+    inferred-path-tokens: '("a2a" "agent-card" "r_cva" "cva-receipt" "agent2agent"))
 
    (make-monitoring-spec
     module-id: "slopsquatting-dependency-fence"
@@ -626,8 +659,20 @@
 
 (def (project-yuanxu-init-intent yuanxu-init-sexp (source-path "init.ss"))
   (cond
-   ((not (non-empty-string? yuanxu-init-sexp)) #f)
-   ((> (string-length yuanxu-init-sexp) 131072)
+   ((or (not yuanxu-init-sexp)
+        (and (string? yuanxu-init-sexp) (= (string-length yuanxu-init-sexp) 0)))
+    #f)
+   ((not (string? yuanxu-init-sexp))
+    (.o (present? := #t)
+        (valid? := #f)
+        (source-path := (if (string? source-path) source-path "init.ss"))
+        (error := "Yuanxu init declaration must be a string or #f")
+        (windows := '())
+        (enabled-modules := '())
+        (disabled-modules := '())
+        (active-profiles := '())
+        (explicit-selection? := #f)))
+   ((> (string-length yuanxu-init-sexp) +max-init-sexp-bytes+)
     (.o (present? := #t)
         (valid? := #f)
         (source-path := source-path)
@@ -766,14 +811,20 @@
          (y-disabled (if (and yi y-valid?) (.get yi disabled-modules) '()))
          (y-profiles (if (and yi y-valid?) (.get yi active-profiles) '()))
          (y-explicit? (and yi y-valid? (.get yi explicit-selection?)))
+         (safe-signals (if (list? open-edb-signals) open-edb-signals '()))
+         (safe-paths (filter non-empty-string? (if (list? changed-paths) changed-paths '())))
+         (safe-repo (if (non-empty-string? target-repo) target-repo ""))
          (sig-set-lc (make-hash-table))
          (_ (for-each (lambda (s)
                         (when (non-empty-string? s)
                           (hash-put! sig-set-lc (string-downcase s) #t)))
-                      open-edb-signals))
+                      safe-signals))
          (joined-context-lc
           (string-downcase
-           (string-join (append (cons target-repo changed-paths) y-profiles) " ")))
+           (string-join (append (if (non-empty-string? safe-repo) (list safe-repo) '())
+                                safe-paths
+                                y-profiles)
+                        " ")))
          (selected-specs
           (cond
            ((not y-valid?) '())
@@ -800,9 +851,11 @@
                       (or (member mid y-enabled)
                           (spec-matches-profile-or-context? spec joined-context-lc sig-set-lc)))))
              DeModuleMonitoringCatalog))))
+         (effective-y-enabled
+          (filter (lambda (m) (not (member m y-disabled))) y-enabled))
          (active-mods
           (delete-duplicates/hash
-           (append y-enabled (map (lambda (s) (.get s module-id)) selected-specs))))
+           (append effective-y-enabled (map (lambda (s) (.get s module-id)) selected-specs))))
          (active-tags
           (delete-duplicates/hash
            (map datum-token->string
@@ -832,6 +885,7 @@
               ms))))
     (.o (:: @ DeMonitoringProjection.)
         (activation-mode := (cond
+                             ((and y-present? (not y-valid?)) "yuanxu-invalid")
                              ((and y-present? y-explicit?) "yuanxu-explicit")
                              (y-present? "yuanxu-auto")
                              (else "signal-inferred-fallback")))

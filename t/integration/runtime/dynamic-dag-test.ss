@@ -217,9 +217,12 @@
         (check-equal? (.get res unresolved-library-refs) '("engineering.defense.nonexistent-model-xyz"))
         (check (pair? (.get res schema-errors)) => #t))
 
-      ;; 4. Expanded DeFormalLibraryCatalog covers R1-R17 & B14-B21 frontier models
-      (check (>= (length DeFormalLibraryCatalog) 38) => #t)
+      ;; 4. Expanded DeFormalLibraryCatalog covers R1-R23 & B14-B21 frontier models (42+ entries)
+      (check (>= (length DeFormalLibraryCatalog) 42) => #t)
       (check (object? (lookup-de-formal-library-entry "engineering.defense.mcp-tool-supply-chain-integrity")) => #t)
       (check (object? (lookup-de-formal-library-entry "engineering.defense.skill-supply-chain-sandbox-fence")) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.cot-monitorability-control-protocol")) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.a2a-verifiable-authorization-fence")) => #t)
+      (check (object? (lookup-de-formal-library-entry "engineering.defense.slopsquatting-dependency-fence")) => #t)
       (check (object? (lookup-de-formal-library-entry "engineering.defense.zk-selective-disclosure")) => #t)
       (check (object? (lookup-de-formal-library-entry "engineering.defense.model-weight-inference-attestation")) => #t))))

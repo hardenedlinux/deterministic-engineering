@@ -57,12 +57,16 @@ export function trustStoreKeyAdmitted(
   revokedKeyIds: ReadonlyArray<string>,
   keyId: unknown,
 ): string | null {
-  if (typeof keyId !== 'string') return null;
+  if (typeof keyId !== 'string' || keyId.length === 0) return null;
   if (revokedKeyIds.includes(keyId)) return null;
+  let found: string | null = null;
   for (const [kid, pub] of trustedKeys) {
-    if (kid === keyId) return pub;
+    if (kid === keyId) {
+      if (found !== null) return null; // Fail closed on duplicate keyId shadowing
+      found = pub;
+    }
   }
-  return null;
+  return found;
 }
 
 export function safeRelativeChildPath(rel: unknown): rel is string {

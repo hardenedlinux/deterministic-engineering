@@ -112,4 +112,56 @@
       (check-equal? (if (member "memory-graft-provenance-fence" (.get proj-frontier enabled-modules)) #t #f) #t)
       (check-equal? (if (member "multi-agent-delegation-fence" (.get proj-frontier enabled-modules)) #t #f) #t)
       (check-equal? (if (member "skill-supply-chain-sandbox-fence" (.get proj-frontier enabled-modules)) #t #f) #t)
-      (check-equal? (object? (lookup-de-monitoring-spec "transparency-witness-quorum")) #t))))
+      (check-equal? (object? (lookup-de-monitoring-spec "transparency-witness-quorum")) #t))
+
+    (test-case "BUG-R51: R19/R21/R23 signals, cyclic/DAG S-exp bombs, non-string init, and disable precedence"
+      ;; 1. R19/R21/R23 ASP signals activate the new frontier specs without false-matching ordinary words like `excavate`.
+      (def proj-r19-23
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: "agent-mesh"
+         changed-paths: '("src/excavate.rs")
+         open-edb-signals: '("cot-monitorability" "a2a-protocol" "slopsquatting")))
+      (check-equal? (if (member "cot-monitorability-control-protocol" (.get proj-r19-23 enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "a2a-verifiable-authorization-fence" (.get proj-r19-23 enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "slopsquatting-dependency-fence" (.get proj-r19-23 enabled-modules)) #t #f) #t)
+      ;; Ordinary path containing "cva" substring must NOT false-trigger A2A spec.
+      (def proj-no-fp
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: "geo-tool"
+         changed-paths: '("src/excavate.rs")
+         open-edb-signals: '()))
+      (check-equal? (if (member "a2a-verifiable-authorization-fence" (.get proj-no-fp enabled-modules)) #t #f) #f)
+
+      ;; 2. R7RS cyclic datum-label `#1=(a . #1#)` & DAG sharing bomb fail closed with zero hang/OOM.
+      (def proj-cycle
+        (project-de-monitoring-from-yuanxu-intent
+         yuanxu-init-sexp: "(yuanxu! mode: explicit #1=(gateway-profiles . #1#))"
+         target-repo: "dos-cycle"))
+      (check-equal? (.get proj-cycle yuanxu-valid?) #f)
+      (check-equal? (.get proj-cycle activation-mode) "yuanxu-invalid")
+      (check-equal? (.get proj-cycle recommended-formal-models) '())
+      (check-equal? (.get proj-cycle formal-library-entries) '())
+
+      (def proj-dag-bomb
+        (project-de-monitoring-from-yuanxu-intent
+         yuanxu-init-sexp: "(yuanxu! mode: explicit #0=(a . a) #1=(#0# . #0#) #2=(#1# . #1#))"
+         target-repo: "dos-dag"))
+      (check-equal? (.get proj-dag-bomb yuanxu-valid?) #f)
+      (check-equal? (.get proj-dag-bomb activation-mode) "yuanxu-invalid")
+
+      ;; 3. Non-string yuanxu-init-sexp fails closed instead of silently falling back.
+      (def proj-bad-type
+        (project-de-monitoring-from-yuanxu-intent
+         yuanxu-init-sexp: 12345
+         target-repo: "bad-type"))
+      (check-equal? (.get proj-bad-type yuanxu-valid?) #f)
+      (check-equal? (.get proj-bad-type activation-mode) "yuanxu-invalid")
+
+      ;; 4. Hostile non-list changed-paths / open-edb-signals / non-string target-repo do not crash.
+      (def proj-malformed-ctx
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: #f
+         changed-paths: '("src/ok.rs" #f 42)
+         open-edb-signals: "not-a-list"))
+      (check-equal? (.get proj-malformed-ctx activation-mode) "signal-inferred-fallback")
+      (check-equal? (.get proj-malformed-ctx action-authorized?) #f))))

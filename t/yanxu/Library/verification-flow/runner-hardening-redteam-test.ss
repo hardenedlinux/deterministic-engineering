@@ -27,7 +27,9 @@
                  make-step-admitter)
         (only-in :deterministic-engineering/library/verification-flow/rules
                  reason-verification-evidence-admission
-                 reason-incremental-reuse)
+                 reason-incremental-reuse
+                 reason-ai-security-governance
+                 evaluate-ai-patch-admission)
         "../../../support/repo-paths.ss"
         "../../../support/offline-verifier/crypto.ss"
         "../../../support/offline-verifier/verify.ss"
@@ -446,26 +448,85 @@
       ;; 4. IR04/IR08 fail closed on unclassified (missing mutability) and M2 expired witnesses; M1 stays timeless
       (def ir-src
         '((flow_step . (("s-m1" "sub" "o1" "de-lean-poo" "unbounded-invariant")
+                        ("s-m1p" "sub" "o1p" "de-lean-poo" "unbounded-invariant")
                         ("s-m2" "sub" "o2" "de-quint" "bounded-interleaving")
                         ("s-untagged" "sub" "o3" "de-native-oracle" "os-sigkill-oracle")))
           (flow_dag_edge . ())
           (step_requires_premise . ())
           (step_supports_premise . ())
           (step_mutability . (("s-m1" "M1-immutable")
+                              ("s-m1p" "M1-immutable-proof")
                               ("s-m2" "M2-negative-domain")))
           (reuse_policy . (("require-fresh-m3")))
           (step_input_digest . ())
           (cached_witness . (("s-m1" "o1" "de-lean-poo" "unbounded-invariant" "pass" "ok")
+                             ("s-m1p" "o1p" "de-lean-poo" "unbounded-invariant" "pass" "ok")
                              ("s-m2" "o2" "de-quint" "bounded-interleaving" "pass" "ok")
                              ("s-untagged" "o3" "de-native-oracle" "os-sigkill-oracle" "pass" "ok")))
           (cached_witness_input . ())
           (step_toolchain_fingerprint . ())
           (cached_witness_toolchain . ())
           (cached_witness_attested . ())
-          (cached_witness_expired . (("s-m1") ("s-m2") ("s-untagged")))))
+          (cached_witness_expired . (("s-m1") ("s-m1p") ("s-m2") ("s-untagged")))))
       (def ir-res (reason-incremental-reuse ir-src))
       (def inv-rows ((.ref ir-res 'rows-of) 'step_invalidated))
-      (check-equal? ((.ref ir-res 'rows-of) 'step_reusable) '(("s-m1")))
+      (def reusable-rows ((.ref ir-res 'rows-of) 'step_reusable))
+      (check-equal? (and (member '("s-m1") reusable-rows) #t) #t)
+      (check-equal? (and (member '("s-m1p") reusable-rows) #t) #t)
+      (check-equal? (length reusable-rows) 2)
       (check-equal? (and (member '("s-m2" "IR08-witness-ttl-expired") inv-rows) #t) #t)
       (check-equal? (and (member '("s-untagged" "IR04-unclassified-mutability-refresh") inv-rows) #t) #t)
-      (check-equal? (and (member '("s-untagged" "IR08-witness-ttl-expired") inv-rows) #t) #t))))
+      (check-equal? (and (member '("s-untagged" "IR08-witness-ttl-expired") inv-rows) #t) #t)
+      ;; 5. BUG-R51: Trust store duplicate key-id shadowing, empty key-id, non-list Role-SoD,
+      ;;    Windows drive-letter paths, and AR02 countermodel from non-deterministic step all fail closed.
+      (check-equal? (trust-store-alist-key-admitted? '(("k1" . "pem1") ("k1" . "pem2")) '() "k1") #f)
+      (check-equal? (trust-store-alist-key-admitted? '(("" . "pem0")) '() "") #f)
+      (check-equal? (trust-store-alist-key-admitted? '(("k1" . "pem1")) '() "k1") "pem1")
+      (check-equal? (can-assign-distinct-keys-to-roles? #f (lambda (_) '()) '("ai-agent")) #f)
+      (check-equal? (canonicalize-repo-relative-path "C:/Windows/System32") #f)
+      (check-equal? (canonicalize-repo-relative-path "d:foo/bar") #f)
+      (def ar-fake-cm
+        (reason-ai-security-governance
+          '((subject_factor . (("sub-ai" "ai-executes-tools")))
+            (method_allows_claim . (("de-quint" "bounded-interleaving")))
+            (authorized_role_binding . ())
+            (flow_step . (("s-llm" "sub-ai" "o1" "llm-judge" "bounded-interleaving")))
+            (step_countermodel . (("s-llm" "fake-guard")))
+            (declared_ai_control . (("sub-ai" "tool-confinement")))
+            (declared_role_binding . ())
+            (ai_patch_touches_dep . ())
+            (step_security_dep . ())
+            (ai_claimed_proof_reuse . ()))))
+      (check-equal? ((.ref ar-fake-cm 'rows-of) 'has_countermodel) '())
+      (check-equal? (and (member '("AR02" "sub-ai" "sub-ai")
+                                 ((.ref ar-fake-cm 'rows-of) 'ar_finding))
+                         #t)
+                    #t)
+      ;; 6. evaluate-ai-patch-admission fails closed on hostile path & ignores cross-subject dep touches
+      (def min-proj
+        (.o subject-specs:
+            (list (.o subject-key: "sub-ai"
+                      identity: "sub-ai"
+                      targets: (list (.o name: "s-q" input-files: '("src/a.rs")))
+                      dag-edges: '()))
+            ai-governance-sources:
+            '((subject_factor . (("sub-ai" "ai-authored-change")))
+              (method_allows_claim . (("de-quint" "bounded-interleaving")))
+              (authorized_role_binding . ())
+              (flow_step . (("s-q" "sub-ai" "o1" "de-quint" "bounded-interleaving")))
+              (step_countermodel . (("s-q" "g1")))
+              (declared_ai_control . ())
+              (declared_role_binding . ())
+              (ai_patch_touches_dep . ())
+              (step_security_dep . ())
+              (ai_claimed_proof_reuse . ()))))
+      (def patch-hostile (evaluate-ai-patch-admission min-proj "sub-ai" '("../etc/passwd")))
+      (check-equal? (.get patch-hostile admitted?) #f)
+      (check-equal? (.get patch-hostile reusable-steps) '())
+      (check-equal? (.get patch-hostile requires-human-stepup?) #t)
+      (def patch-other-sub
+        (evaluate-ai-patch-admission min-proj "sub-ai" '("src/other.rs")
+          touched-dep-rows: '(("other-sub" "s-q" "sec-dep"))
+          step-security-dep-rows: '(("s-q" "sec-dep"))))
+      (check-equal? (.get patch-other-sub admitted?) #t)
+      (check-equal? (.get patch-other-sub requires-human-stepup?) #f))))

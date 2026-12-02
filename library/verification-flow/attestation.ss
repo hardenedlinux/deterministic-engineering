@@ -73,30 +73,33 @@
 ;; by a DISTINCT verified cryptographic keyId (defeats single-key dual-role collusion).
 ;; `key-roles-lookup` is a procedure `(kid -> list-of-role-strings)`.
 (def (can-assign-distinct-keys-to-roles? verified-kids key-roles-lookup required-roles)
-  (def unique-roles
-    (let loop ((xs required-roles) (acc '()))
-      (cond
-       ((null? xs) (reverse acc))
-       ((member (car xs) acc) (loop (cdr xs) acc))
-       (else (loop (cdr xs) (cons (car xs) acc))))))
-  (cond
-   ((null? unique-roles) #t)
-   ((< (length verified-kids) (length unique-roles)) #f)
-   (else
-    (let assign ((roles unique-roles) (used '()))
-      (if (null? roles)
-        #t
-        (let ((req (car roles)))
-          (let try-keys ((ks verified-kids))
-            (cond
-             ((null? ks) #f)
-             ((member (car ks) used) (try-keys (cdr ks)))
-             ((let ((kroles (key-roles-lookup (car ks))))
-                (and (list? kroles) (member req kroles)))
-              (if (assign (cdr roles) (cons (car ks) used))
-                #t
-                (try-keys (cdr ks))))
-             (else (try-keys (cdr ks)))))))))))
+  (and (list? verified-kids)
+       (list? required-roles)
+       (let ()
+         (def unique-roles
+           (let loop ((xs required-roles) (acc '()))
+             (cond
+              ((null? xs) (reverse acc))
+              ((member (car xs) acc) (loop (cdr xs) acc))
+              (else (loop (cdr xs) (cons (car xs) acc))))))
+         (cond
+          ((null? unique-roles) #t)
+          ((< (length verified-kids) (length unique-roles)) #f)
+          (else
+           (let assign ((roles unique-roles) (used '()))
+             (if (null? roles)
+               #t
+               (let ((req (car roles)))
+                 (let try-keys ((ks verified-kids))
+                   (cond
+                    ((null? ks) #f)
+                    ((member (car ks) used) (try-keys (cdr ks)))
+                    ((let ((kroles (key-roles-lookup (car ks))))
+                       (and (list? kroles) (member req kroles)))
+                     (if (assign (cdr roles) (cons (car ks) used))
+                       #t
+                       (try-keys (cdr ks))))
+                    (else (try-keys (cdr ks)))))))))))))
 
 ;; Strict allowlist validator for module/identifier/theorem tokens passed to external tools:
 ;; non-empty, ASCII `[A-Za-z0-9._-]`, no leading `-` (blocks option injection), no `..`.
@@ -148,13 +151,23 @@
   (string-append ks "=" (number->string (string-length vs)) ":" vs "\n"))
 
 ;; Pure Multi-Key Trust Store admission predicate over plain alists:
-;; Returns the pinned public-key material associated with `key-id` iff `key-id` is present
-;; in `trusted-keys` alist AND NOT present in `revoked-key-ids`; otherwise returns `#f`.
+;; Returns the pinned public-key material associated with `key-id` iff `key-id` is a
+;; non-empty string, NOT present in `revoked-key-ids`, and appears UNICO/unambiguously
+;; (exactly once) in `trusted-keys`; otherwise fails closed (`#f`).
 (def (trust-store-alist-key-admitted? trusted-keys revoked-key-ids key-id)
   (and (string? key-id)
+       (> (string-length key-id) 0)
+       (list? trusted-keys)
+       (list? revoked-key-ids)
        (not (member key-id revoked-key-ids))
-       (let ((entry (assoc key-id trusted-keys)))
-         (and entry (cdr entry)))))
+       (let loop ((xs trusted-keys) (found #f) (seen? #f))
+         (cond
+          ((null? xs) (and seen? found))
+          ((and (pair? (car xs)) (equal? (caar xs) key-id))
+           (if seen?
+             #f ;; Fail closed on duplicate key-id shadowing in trust store
+             (loop (cdr xs) (cdar xs) #t)))
+          (else (loop (cdr xs) found seen?))))))
 
 ;; Pure path-traversal containment predicate for 2-level Merkle Fleet child report paths:
 ;; Rejects empty paths, leading slashes (absolute paths), backslashes, NUL bytes,
@@ -181,15 +194,24 @@
                        (not (equal? seg ".."))))
                 segs)))))
 
+(def (windows-drive-prefix? s)
+  (and (>= (string-length s) 2)
+       (let ((c0 (string-ref s 0)))
+         (and (or (and (char>=? c0 #\a) (char<=? c0 #\z))
+                  (and (char>=? c0 #\A) (char<=? c0 #\Z)))
+              (char=? (string-ref s 1) #\:)))))
+
 ;; Pure canonical repo-relative POSIX path normalizer using native Gerbil 0.19 stdlib
 ;; (`:std/string/misc` + `:std/string/path`).
 ;; Resolves `.`, `..`, redundant `//`, and `\` separators; rejects (returns #f) any
-;; non-string, empty, NUL-byte, absolute `/...`, or parent-escaping `..` / `../...` path.
+;; non-string, empty, NUL-byte, absolute `/...`, Windows drive-letter `C:...`, or
+;; parent-escaping `..` / `../...` path.
 (def (canonicalize-repo-relative-path raw-path)
   (and (string? raw-path)
        (let ((trimmed (string-trim raw-path)))
          (and (> (string-length trimmed) 0)
               (not (string-any (lambda (ch) (char=? ch #\nul)) trimmed))
+              (not (windows-drive-prefix? trimmed))
               (let ((slash-norm (string-subst trimmed "\\" "/")))
                 (and (not (string-prefix? "/" slash-norm))
                      (let ((simp (path-simplify slash-norm)))
@@ -198,6 +220,7 @@
                             (not (equal? simp ".."))
                             (not (string-prefix? "../" simp))
                             (not (string-prefix? "/" simp))
+                            (not (windows-drive-prefix? simp))
                             simp))))))))
 
 (def +fallback-governance-core-exact-paths+

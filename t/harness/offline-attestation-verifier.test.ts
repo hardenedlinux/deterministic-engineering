@@ -59,6 +59,7 @@ import {
   verifyReportOffline,
   witnessEpochFresh,
 } from './offline-attestation-verifier.ts';
+import {trustStoreKeyAdmitted} from './offline-verifier/canonical.ts';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
 const CLI_SCRIPT = join(REPO_ROOT, 't/harness/offline-attestation-verifier.ts');
@@ -2392,5 +2393,12 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
       ['sub', 'id-b', 'h2', true, true],
     ]);
     expect(fltA).toBe(fltB);
+
+    // Control 82 (BUG-R51): Trust-store duplicate keyId shadowing, empty keyId & Windows drive-letter paths fail closed
+    expect(trustStoreKeyAdmitted([['k1', 'pem1'], ['k1', 'pem2']], [], 'k1')).toBeNull();
+    expect(trustStoreKeyAdmitted([['', 'pem0']], [], '')).toBeNull();
+    expect(trustStoreKeyAdmitted([['k1', 'pem1']], [], 'k1')).toBe('pem1');
+    expect(canonicalizeRepoRelativePath('C:/Windows/System32')).toBeNull();
+    expect(canonicalizeRepoRelativePath('d:foo/bar')).toBeNull();
   });
 });

@@ -85,7 +85,12 @@
        extra-role-bindings: (extra-role-bindings '())
        extra-flow-steps: (extra-flow-steps '()))
   (def sid (sym->str subject-id))
-  (def impacts (changed-files->affected-frontier projected changed-files))
+  (def safe-changed-files (if (list? changed-files) changed-files '()))
+  (def hostile-paths
+    (if (list? changed-files)
+      (filter (lambda (p) (not (canonicalize-repo-relative-path p))) changed-files)
+      (list changed-files)))
+  (def impacts (changed-files->affected-frontier projected safe-changed-files))
   (def matching-impacts
     (filter (lambda (imp) (equal? (sym->str (.get imp identity)) sid)) impacts))
   (def affected-steps
@@ -120,19 +125,24 @@
   (def ar-res (reason-ai-security-governance eval-sources))
   (def findings ((.ref ar-res 'rows-of) 'ar_finding))
   (def admitted-rows ((.ref ar-res 'rows-of) 'ai_governance_admitted))
-  (def admitted? (and (null? findings) (and (member (list sid) admitted-rows) #t)))
+  (def admitted? (and (null? hostile-paths) (null? findings) (and (member (list sid) admitted-rows) #t)))
   (def mutates-host?
     (and (member (list sid "ai-mutates-host-or-governance") factors-with-ai) #t))
   (def touches-sec-dep?
-    (ormap (lambda (td)
-             (let ((st (cadr td)) (dk (caddr td)))
-               (and (member (list st dk) norm-step-sec-deps) #t)))
-           norm-touched-deps))
+    (and (ormap (lambda (td)
+                  (and (list? td)
+                       (= (length td) 3)
+                       (equal? (car td) sid)
+                       (member (list (cadr td) (caddr td)) norm-step-sec-deps)
+                       #t))
+                norm-touched-deps)
+         #t))
   (def requires-human-stepup?
-    (or mutates-host? touches-sec-dep? (not admitted?)))
+    (or (pair? hostile-paths) mutates-host? touches-sec-dep? (not admitted?)))
   (.o bind-these: #f
       subject-id: sid
       admitted?: admitted?
+      hostile-paths: hostile-paths
       ar-findings: findings
       ar-result: ar-res
       affected-steps: affected-steps
@@ -169,11 +179,14 @@
        extra-flow-steps: (extra-flow-steps '()))
   (def guard (and (object? projected) (.slot? projected 'governance-core-guard)
                   (.get projected governance-core-guard)))
+  (def safe-changed-files (if (list? changed-files) changed-files '()))
   (def hostile-paths
-    (filter (lambda (p) (not (canonicalize-repo-relative-path p))) changed-files))
+    (if (list? changed-files)
+      (filter (lambda (p) (not (canonicalize-repo-relative-path p))) changed-files)
+      (list changed-files)))
   (def touched-gov-core?
-    (and (ormap (lambda (p) (governance-core-path? p guard)) changed-files) #t))
-  (def impacts (changed-files->affected-frontier projected changed-files))
+    (and (ormap (lambda (p) (governance-core-path? p guard)) safe-changed-files) #t))
+  (def impacts (changed-files->affected-frontier projected safe-changed-files))
   (def extra-sids
     (append (map (lambda (r) (sym->str (car r))) extra-role-bindings)
             (map (lambda (r) (sym->str (cadr r))) extra-flow-steps)))
@@ -320,7 +333,8 @@
          specs))
   (def all-admitted?
     (and (null? ar-findings)
-         (= (length admitted-rows) (length specs))))
+         (= (length admitted-rows) (length specs))
+         (andmap (lambda (s) (.get s admitted?)) subject-summaries)))
   (.o bind-these: #f
       all-admitted?: all-admitted?
       total-subjects: (length specs)

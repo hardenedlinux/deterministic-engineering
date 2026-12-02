@@ -425,11 +425,13 @@
    (step_invalidated SupStep _))
 
   ;; IR08: any non-M1 empirical witness expires after its bounded freshness TTL
-  ;;       (prevents replay of stale yet legitimately signed OS oracle or unclassified receipts; M1 proofs are timeless).
+  ;;       (prevents replay of stale yet legitimately signed OS oracle, M2, or unclassified receipts;
+  ;;        both `M1-immutable` and `M1-immutable-proof` proofs are timeless).
   ((step_invalidated Step (lit "IR08-witness-ttl-expired"))
    <--
    (flow_step Step _ _ _ _)
    (not (step_mutability Step (lit "M1-immutable")))
+   (not (step_mutability Step (lit "M1-immutable-proof")))
    (cached_witness_expired Step))
 
   ;; Partition every declared step into exactly pending or reusable.
@@ -505,7 +507,7 @@
    (flow_step Step S _ M K)
    (method_allows_claim M K))
   ((has_deterministic_verifier S) <-- (deterministic_step _ S))
-  ((has_countermodel S) <-- (flow_step Step S _ _ _) (step_countermodel Step _))
+  ((has_countermodel S) <-- (deterministic_step Step S) (step_countermodel Step _))
 
   ;; AR01: No AI self-certification / reject LLM-as-a-Judge & invalid AI-SE proof reuse.
   ((ar01_finding S Step (lit "untrusted-non-deterministic-verifier"))
