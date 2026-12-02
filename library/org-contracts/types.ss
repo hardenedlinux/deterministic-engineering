@@ -31,18 +31,19 @@
   DeRuleIdSpecContractType
   DeOrgDossierContractType
   DeResolvedConfigType
+  DeAscentOverlayResultType
   DeOrgContractsConfigType
   DeOrgContractsRegistryType
   DeOrgContractsScopeType)
 
-(def (ascii-digit? (ch :- :char)) => :boolean
-  (if (and (char>=? ch #\0) (char<=? ch #\9)) #t #f))
+(def (ascii-digit? ch)
+  (and (char>=? ch #\0) (char<=? ch #\9)))
 
-(def (ascii-upper? (ch :- :char)) => :boolean
-  (if (and (char>=? ch #\A) (char<=? ch #\Z)) #t #f))
+(def (ascii-upper? ch)
+  (and (char>=? ch #\A) (char<=? ch #\Z)))
 
-(def (ascii-upper-alnum? (ch :- :char)) => :boolean
-  (if (or (ascii-upper? ch) (ascii-digit? ch)) #t #f))
+(def (ascii-upper-alnum? ch)
+  (or (ascii-upper? ch) (ascii-digit? ch)))
 
 ;;; Pure structural predicate for canonical `DET-YYYY-NNN` detection IDs.
 (def (valid-detection-id-syntax? s)
@@ -211,21 +212,46 @@
 
 (define-type
   (DeResolvedConfigType @
-   (Record valid?: [Bool]
+   (Record kind: [(Exactly 'deterministic-engineering.resolved-config.v1)]
+           valid?: [Bool]
            schema-validated?: [Bool]
            source-format: [LibraryNonemptyString]
            activation-mode: [LibraryNonemptyString]
+           project-config-loaded?: [Bool]
+           project-config-source: [String]
            effective-config: [NullableObjectType]
            enabled-subdomains: [(List String)]
            enabled-modules: [(List String)]
            quint-enabled?: [Bool]
            quint-bound: [String]
+           quint-max-steps: [Integer]
            quint-families: [(List String)]
            lean-enabled?: [Bool]
            lean-require-zero-sorry?: [Bool]
            lean-core-bases: [(List String)]
            enabled-languages: [(List String)]
            violations: [(List String)]))
+  sealed: #t)
+
+(define-type
+  (DeAscentOverlayResultType @
+   (Record kind: [(Exactly 'deterministic-engineering.ascent-overlay-result.v1)]
+           present?: [Bool]
+           valid?: [Bool]
+           anti-downgrade-intact?: [Bool]
+           core-floor-preserved?: [Bool]
+           source-format: [LibraryNonemptyString]
+           fact-count: [Integer]
+           rule-count: [Integer]
+           derived-obligations: [(List String)]
+           discharged-obligations: [(List String)]
+           open-obligations: [(List String)]
+           tuned-lenses: [(List String)]
+           tuned-focus-depth: [Integer]
+           tuned-priority-subdomains: [(List String)]
+           org-metadata-notes: [(List String)]
+           violations: [(List String)]
+           action-authorized?: [(Exactly #f)]))
   sealed: #t)
 
 (define-type
@@ -250,6 +276,7 @@
            rule-id-spec: [Type]
            org-dossier-contract: [Type]
            project-config: [Type]
+           ascent-overlay-result: [Type]
            config: [Type]
            scope: [Type]))
   sealed: #t)
@@ -310,10 +337,17 @@
             load-de-config-json-file:
             [(Function (list Object)
                        (list LibraryNonemptyString))]
+            quint-bound->max-steps:
+            [(Function (list Integer)
+                       (list NullableStringType))]
             resolve-de-config-overlay:
             [(Function (list Object)
                        '()
                        keywords: (list (cons base-config: Object)
+                                       (cons project-config-org: NullableStringType)
+                                       (cons project-config-sexp: NullableStringType)
+                                       (cons project-config-json: DeJsonConfigInputType)
+                                       (cons project-config-source: String)
                                        (cons config-org: NullableStringType)
                                        (cons config-sexp: NullableStringType)
                                        (cons config-json: DeJsonConfigInputType)
@@ -323,5 +357,19 @@
             [(Function (list HashTableType)
                        '()
                        optional: (list Object))]
+            parse-ascent-overlay-org:
+            [(Function (list Object)
+                       (list NullableStringType))]
+            parse-ascent-overlay-sexp:
+            [(Function (list Object)
+                       (list NullableStringType))]
+            evaluate-ai-ascent-overlay:
+            [(Function (list Object)
+                       '()
+                       keywords: (list (cons rules-org: NullableStringType)
+                                       (cons rules-sexp: NullableStringType)
+                                       (cons enabled-subdomains: (List String))
+                                       (cons active-signals: (List String))
+                                       (cons observed-evidence: (List String))))]
             contracts: [DeOrgContractsRegistryType])
     'identity 'org-contracts/scope))

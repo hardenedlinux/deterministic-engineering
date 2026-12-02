@@ -3,8 +3,8 @@
 
 ;;; Declarative Yuanxu module interface for `library/org-contracts`.
 ;;; Owns all DE Rule-ID types, Subdomain->Profile contracts, Org Dossier
-;;; contracts, dynamic `.org` catalog resolution, unified Org/S-expr/JSON
-;;; project config resolution, and subdomain scanners.
+;;; contracts, dynamic `.org` catalog resolution, unified 3-layer Org/S-expr/JSON
+;;; project config resolution, AI self-tuning ASCENT overlay, and subdomain scanners.
 (import (only-in :clan/poo/object .def .o)
         "types.ss"
         "objects.ss"
@@ -14,7 +14,8 @@
         "concurrency-scanner.ss"
         "storage-scanner.ss"
         (prefix-in "adp-metrics.ss" adp-)
-        (prefix-in "config-resolver.ss" cr-))
+        (prefix-in "config-resolver.ss" cr-)
+        (prefix-in "ascent-overlay.ss" ao-))
 
 (export OrgContracts)
 
@@ -45,8 +46,12 @@
         parse-de-config-sexp: cr-parse-de-config-sexp
         parse-de-config-json: cr-parse-de-config-json
         load-de-config-json-file: cr-load-de-config-json-file
+        quint-bound->max-steps: cr-quint-bound->max-steps
         resolve-de-config-overlay: cr-resolve-de-config-overlay
         project-de-config-schema: cr-project-de-config-schema
+        parse-ascent-overlay-org: ao-parse-ascent-overlay-org
+        parse-ascent-overlay-sexp: ao-parse-ascent-overlay-sexp
+        evaluate-ai-ascent-overlay: ao-evaluate-ai-ascent-overlay
         contracts: (.o pathology: DePathologyType
                        subdomain: DeSubdomainIdType
                        rule-prefix: DeRulePrefixType
@@ -58,6 +63,7 @@
                        rule-id-spec: DeRuleIdSpecContractType
                        org-dossier-contract: DeOrgDossierContractType
                        project-config: cr-DeProjectConfigContract
+                       ascent-overlay-result: DeAscentOverlayResultType
                        config: DeOrgContractsConfigType
                        scope: DeOrgContractsScopeType)))
   features: (.o))

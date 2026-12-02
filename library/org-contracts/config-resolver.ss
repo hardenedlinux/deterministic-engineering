@@ -42,6 +42,7 @@
 (export DeProjectConfigJsonSchema
         DeProjectConfigContract
         DeResolvedConfig.
+        quint-bound->max-steps
         parse-de-config-sexp
         parse-de-config-json
         parse-de-config-org
@@ -51,17 +52,17 @@
 
 (def +max-de-config-bytes+ 65536)
 
-(def (opt-slot obj (key :- :symbol) default)
+(def (opt-slot obj key default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (non-empty-str? v) => :boolean
-  (if (and (string? v) (> (string-length v) 0)) #t #f))
+(def (non-empty-str? v)
+  (and (string? v) (> (string-length v) 0)))
 
-(def (sym->str x) => :string
+(def (sym->str x)
   (cond
-   ((string? x) (using (x :- :string) x))
+   ((string? x) x)
    ((symbol? x) (symbol->string x))
    (else "")))
 
@@ -86,13 +87,12 @@
      ((non-empty-str? s) (string->symbol s))
      (else #f))))
 
-(def (normalize-string-list xs) => :list
+(def (normalize-string-list xs)
   (cond
    ((list? xs)
-    (let ((res (delete-duplicates/hash
-                (filter non-empty-str?
-                        (map (lambda (x) (string-trim (sym->str x))) xs)))))
-      (using (res :- :list) res)))
+    (delete-duplicates/hash
+     (filter non-empty-str?
+             (map (lambda (x) (string-trim (sym->str x))) xs))))
    ((vector? xs)
     (normalize-string-list (vector->list xs)))
    ((non-empty-str? xs)
@@ -101,9 +101,9 @@
     (list (symbol->string xs)))
    (else '())))
 
-(def (bool-like v (default :- :boolean)) => :boolean
+(def (bool-like v default)
   (cond
-   ((boolean? v) (using (v :- :boolean) v))
+   ((boolean? v) v)
    ((string? v)
     (let ((d (string-downcase (string-trim v))))
       (cond
@@ -158,17 +158,28 @@
 (def DeProjectConfigContract
   (yuanxu-json-schema->contract 'de/project-config DeProjectConfigJsonSchema))
 
+(def (quint-bound->max-steps bound)
+  (let ((s (string-downcase (string-trim (sym->str bound)))))
+    (cond
+     ((or (equal? s "bound.quick") (equal? s "quick")) 6)
+     ((or (equal? s "bound.deep") (equal? s "deep")) 16)
+     ((or (equal? s "bound.exhaustive") (equal? s "exhaustive")) 24)
+     (else 10))))
+
 (.def DeResolvedConfig.
   kind: 'deterministic-engineering.resolved-config.v1
   valid?: #t
   schema-validated?: #t
   source-format: "none"
   activation-mode: "ai-on-demand-discovery"
+  project-config-loaded?: #f
+  project-config-source: ""
   effective-config: #f
   enabled-subdomains: '()
   enabled-modules: '()
   quint-enabled?: #f
   quint-bound: "bound.standard"
+  quint-max-steps: 10
   quint-families: '()
   lean-enabled?: #f
   lean-require-zero-sorry?: #t
@@ -278,7 +289,7 @@
       (map json-value->poo value)))
    (else value)))
 
-(def (sexp-kv-list->poo (forms :- :list))
+(def (sexp-kv-list->poo forms)
   (let ((pairs
          (filter-map
           (lambda (item)
@@ -322,7 +333,7 @@
         (map sexp-datum->value d))))
    (else d)))
 
-(def (sexp-section->poo (section-key :- :symbol) (entries :- :list))
+(def (sexp-section->poo section-key entries)
   (let ((pairs
          (filter-map
           (lambda (entry)
@@ -483,14 +494,14 @@
    (else (values (.o) (list "json-parse-error: unsupported deConfig value")))))
 
 ;;; Direct `.json` file loader backed by Yuanxu's official `config-json-file`.
-(def (load-de-config-json-file (path : :string))
+(def (load-de-config-json-file path)
   (let* ((doc (config-json-file path))
          (val (.ref doc 'value)))
     (normalize-de-overlay-poo val)))
 
 ;;; Surface 1: Pure `.org` config extractor via native Orgize AST (`src-block`).
 ;;; Supports BOTH `#+begin_src scheme :de-config` AND `#+begin_src json :de-config`.
-(def (src-block-is-de-config? (fof :- :procedure) (rec :~ object?))
+(def (src-block-is-de-config? fof rec)
   (let ((hkeys (fof rec "header-key"))
         (hparams (fof rec "header-parameters")))
     (or (and (list? hkeys) (member "de-config" hkeys))
@@ -541,23 +552,35 @@
          formal-libraries: raw-fl
          languages: raw-langs))))
 
-;;; Pure Functional Unified Config Resolver.
-;;; Merges optional `.org` + S-expr + JSON + legacy explicit lists onto DE's
-;;; `enable: #f` NixOS-style defaults via Yuanxu `config-defaults`, validates
-;;; through `DeProjectConfigContract` (`yuanxu-json-schema->contract`), and
-;;; returns a structured `DeResolvedConfig.`.
+;;; Pure Functional Unified 3-Layer Config Resolver.
+;;; Precedence (NixOS Modules style via Yuanxu `config-defaults`):
+;;;   Layer 1: DE Library Defaults (all `enable: #f`)
+;;;   Layer 2: Optional Target Project Config (`project-config-{org,sexp,json}`)
+;;;   Layer 3: Optional AI Runtime Overlay (`config-{org,sexp,json}` + legacy lists)
+;;; Validates the merged canonical POO object through `DeProjectConfigContract`
+;;; (`yuanxu-json-schema->contract`) and returns a structured `DeResolvedConfig.`.
 (def (resolve-de-config-overlay
       base-config: (base-config DeRootDefaultConfig)
+      project-config-org: (project-config-org #f)
+      project-config-sexp: (project-config-sexp #f)
+      project-config-json: (project-config-json #f)
+      project-config-source: (project-config-source "")
       config-org: (config-org #f)
       config-sexp: (config-sexp #f)
       config-json: (config-json #f)
       explicit-subdomains: (explicit-subdomains '())
       activate-modules: (activate-modules '()))
   (let*-values (((defaults) (default-de-config-surface base-config))
+                ((proj-org-ov proj-org-errs) (parse-de-config-org project-config-org))
+                ((proj-sexp-ov proj-sexp-errs) (parse-de-config-sexp project-config-sexp))
+                ((proj-json-ov proj-json-errs) (parse-de-config-json project-config-json))
                 ((org-ov org-errs) (parse-de-config-org config-org))
                 ((sexp-ov sexp-errs) (parse-de-config-sexp config-sexp))
                 ((json-ov json-errs) (parse-de-config-json config-json)))
-    (let* ((has-org? (pair? (.all-slots org-ov)))
+    (let* ((has-proj? (or (pair? (.all-slots proj-org-ov))
+                          (pair? (.all-slots proj-sexp-ov))
+                          (pair? (.all-slots proj-json-ov))))
+           (has-org? (pair? (.all-slots org-ov)))
            (has-sexp? (pair? (.all-slots sexp-ov)))
            (has-json? (pair? (.all-slots json-ov)))
            (explicit-subs-norm (normalize-string-list explicit-subdomains))
@@ -569,11 +592,15 @@
                    (map (lambda (s) (cons (canonical-key-sym s) (.o enable: #t)))
                         explicit-subs-norm)))
               (.o)))
-           (merged1 (config-defaults defaults org-ov))
+           (p1 (config-defaults defaults proj-org-ov))
+           (p2 (config-defaults p1 proj-sexp-ov))
+           (p3 (config-defaults p2 proj-json-ov))
+           (merged1 (config-defaults p3 org-ov))
            (merged2 (config-defaults merged1 sexp-ov))
            (merged3 (config-defaults merged2 json-ov))
            (effective (normalize-de-overlay-poo (config-defaults merged3 legacy-ov)))
-           (parse-errs (append org-errs sexp-errs json-errs))
+           (parse-errs (append proj-org-errs proj-sexp-errs proj-json-errs
+                               org-errs sexp-errs json-errs))
            (schema-err
             (with-catch
              (lambda (exn) (list (string-append "json-schema-validation-error: " (exception->string exn))))
@@ -604,6 +631,8 @@
            (fl-obj (opt-slot effective 'formal-libraries (.o)))
            (q-obj (opt-slot fl-obj 'quint (.o)))
            (l-obj (opt-slot fl-obj 'lean (.o)))
+           (q-bound-str (let ((b (opt-slot q-obj 'bound "bound.standard")))
+                          (if (symbol? b) (symbol->string b) b)))
            (langs-obj (opt-slot effective 'languages (.o)))
            (enabled-langs
             (delete-duplicates/hash
@@ -617,10 +646,12 @@
            (fmt-count (+ (if has-org? 1 0) (if has-sexp? 1 0) (if has-json? 1 0)))
            (src-fmt
             (cond
+             ((and has-proj? (> fmt-count 0)) "project+ai-merged")
              ((> fmt-count 1) "merged")
              (has-org? "org")
              (has-sexp? "sexp")
              (has-json? "json")
+             (has-proj? "project-config")
              ((or (pair? explicit-subs-norm) (pair? explicit-mods-norm)) "explicit-list")
              (else "none")))
            (act-mode
@@ -629,21 +660,25 @@
              ((or (pair? enabled-subs) (pair? all-mods)
                   (eq? (opt-slot q-obj 'enable #f) #t)
                   (eq? (opt-slot l-obj 'enable #f) #t))
-              (if (> fmt-count 0)
-                "ai-declarative-de-config"
-                "ai-driven-explicit-subdomains"))
+              (cond
+               ((and has-proj? (> fmt-count 0)) "project+ai-declarative-de-config")
+               ((> fmt-count 0) "ai-declarative-de-config")
+               (has-proj? "project-declarative-de-config")
+               (else "ai-driven-explicit-subdomains")))
              (else "ai-on-demand-discovery"))))
       (.o (:: @ DeResolvedConfig.)
           (valid? := valid?)
           (schema-validated? := (null? schema-err))
           (source-format := src-fmt)
           (activation-mode := act-mode)
+          (project-config-loaded? := has-proj?)
+          (project-config-source := (if has-proj? (or project-config-source "") ""))
           (effective-config := effective)
           (enabled-subdomains := enabled-subs)
           (enabled-modules := all-mods)
           (quint-enabled? := (eq? (opt-slot q-obj 'enable #f) #t))
-          (quint-bound := (let ((b (opt-slot q-obj 'bound "bound.standard")))
-                            (if (symbol? b) (symbol->string b) b)))
+          (quint-bound := q-bound-str)
+          (quint-max-steps := (quint-bound->max-steps q-bound-str))
           (quint-families := (normalize-string-list (opt-slot q-obj 'families '())))
           (lean-enabled? := (eq? (opt-slot l-obj 'enable #f) #t))
           (lean-require-zero-sorry? := (eq? (opt-slot l-obj 'require-zero-sorry? #t) #t))
@@ -681,12 +716,14 @@
             "agentic-ai-lab graph-engine (Progressive Org, ASCENT, Temporal Causality, Orgize :org-contract) is always-on built-in. Optional DE subdomains, formal libraries (Quint/Lean), and languages default to enable=#f until enabled declaratively here.")
       (cons "supportedFormats" (list "org" "sexp" "json"))
       (cons "recommendedFormat" "sexp+org")
-      (cons "inputFields" (list "deConfigSexp" "deConfigOrg" "deConfig"))
+      (cons "inputFields" (list "deConfigSexp" "deConfigOrg" "deConfig" "ascentRulesSexp" "ascentRulesOrg"))
+      (cons "precedence" "DE defaults (enable=#f) < Target Project (.aitia/de-config.{org,sexp,json}) < AI Runtime Overlay")
       (cons "availableSubdomains" avail-subs)
       (cons "availableFormalLibraries" (list "quint" "lean"))
+      (cons "quintBounds" (list "bound.quick" "bound.standard" "bound.deep" "bound.exhaustive"))
       (cons "availableLanguages" avail-langs)
       (cons "jsonSchema" (alist-schema->json-wire DeProjectConfigJsonSchema))
       (cons "sexpExample"
             "(de-config (subdomains (concurrency (enable #t)) (adp-core (enable #t))) (formal-libraries (quint (enable #t) (bound \"bound.standard\")) (lean (enable #f))) (languages (rust (enable #t))))")
       (cons "orgExample"
-            "#+begin_src scheme :de-config\n(de-config (subdomains (concurrency (enable #t))) (formal-libraries (quint (enable #t) (bound \"bound.standard\"))))\n#+end_src")))))
+            "#+begin_src scheme :de-config\n(de-config (subdomains (concurrency (enable #t))) (formal-libraries (quint (enable #t) (bound \"bound.standard\"))))\n#+end_src\n#+begin_src scheme :ascent-rules\n(ascent-overlay (org-metadata (focus-depth 3) (lens \"ownership-race\")) (obligation \"ob-lock-order\" (when-subdomain \"concurrency\") (method \"de-quint\") (evidence \"ev:quint-itf\")))\n#+end_src")))))
