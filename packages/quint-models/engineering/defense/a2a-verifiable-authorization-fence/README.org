@@ -1,0 +1,41 @@
+#+TITLE: Agent2Agent (A2A) Protocol Security & Cryptographically Verifiable Authorization (R21)
+#+SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+#+SPDX-License-Identifier: LGPL-2.1-or-later
+
+* Overview
+
+Formal Quint specification (=A2aVerifiableAuthorizationFence.qnt=) and Scheme
+Scope (=engineering.defense.a2a-verifiable-authorization-fence=) encoding
+2026 cross-domain Agent2Agent (A2A) protocol security and cryptographic
+authorization invariants (/A2ABreak/, ACSAC 2026; Llambí-Morillas &
+Fernández-Fernández, $R_{CVA}$ / =zkARc=, 2026):
+
+1. *Attested Agent Card Binding* (=DE-A2A-CARD-SPOOF=): every remote A2A
+   endpoint's Agent Card (identity, endpoint URI, declared capabilities,
+   trusted issuer) must match its cryptographically pinned SHA-256 attestation
+   digest, blocking rogue capability spoofing.
+2. *Strict Cross-Client Task/Context Isolation* (=DE-A2A-CONTEXT-BLEED=):
+   shared multi-tenant A2A servers strictly partition task context IDs and
+   memory/session handles by =tenantId=, blocking cross-client context injection.
+3. *Multi-Hop Principal Identity Continuity* (=DE-A2A-IDENTITY-DROP=):
+   every relay hop in an A2A delegation chain cryptographically preserves the
+   unbroken =originPrincipalId= and parent-hop digest, preventing deputy
+   laundering or identity erasure across inter-agent relays.
+4. *Cryptographically Verifiable Authorization Receipts ($R_{CVA}$ / =zkARc=)*
+   (=DE-A2A-CVA-RECEIPT=): execution requires a fresh, non-expired,
+   receiver-verifiable cryptographic authorization receipt binding the
+   principal, task payload digest, policy predicate hash, and nonce (failing
+   closed on =PendingCvaProof= or drift).
+
+* Architecture & Visual Plate
+
+[[file:./figure.png]]
+
+* Verification Commands
+
+#+begin_src sh
+quint test packages/quint-models/engineering/defense/a2a-verifiable-authorization-fence/A2aVerifiableAuthorizationFence.qnt
+#+end_src
+
+Paired TypeScript runtime auditor:
+=packages/agent-defense-audit/src/a2a-verifiable-authorization-fence.ts=.

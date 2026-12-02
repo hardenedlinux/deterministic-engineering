@@ -1,0 +1,136 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.a2a-verifiable-authorization-fence",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/a2a-verifiable-authorization-fence",
+  "targetImage": "figure.png",
+  "imageSHA256": "563de18cd1911e072ffaa5744acbfe17e6db72c7be7afa1780d26dee247edc12",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Illuminated vintage maritime nautical cartography and harbor customs sea-chart showing sovereign client archipelago islands dispatching tenant-isolated wax-sealed mail cutters past a fortified customs lighthouse inspecting attested Agent Card passports, linked multi-hop relay medallions, and a dockside emerald R_CVA receipt signet press",
+    "Precision Retina vector formal contract, Apache ECharts 6 SSR 4/4 Apalache countermodel blocking chart, and cryptographic SHA-256 verification receipts"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "847b93c609144486fd67518a0e31e278d7b7d4f3acdb6e08ed17886b4cc59598",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0323",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Large-Scale Terminal Agentic Trajectory Generation from Dockerized Environments",
+        "paperUrl": "https://openreview.net/forum?id=PeFSCRulgy",
+        "imagePath": "images/icml/final/icml2026-0323.jpg",
+        "sha256": "367e36e4cc3a47732502eef07fc1512f9ac94ae23e1a5bfbb81cb6a69d72ee7c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-1369",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "ShieldAgent: Shielding Agents via Verifiable Safety Policy Reasoning",
+        "paperUrl": "https://proceedings.mlr.press/v267/chen25ae.html",
+        "imagePath": "images/icml/final/icml2025-1369.jpg",
+        "sha256": "f5be718f8274ee7075e1a31e9215cc49afb987944d29fd01db88ca8b19c7cff9",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Illuminated vintage maritime nautical cartography and harbor customs sea-chart showing sovereign client archipelago islands dispatching tenant-isolated wax-sealed mail cutters past a fortified customs lighthouse inspecting attested Agent Card passports, linked multi-hop relay medallions, and a dockside emerald R_CVA receipt signet press",
+      "Precision Retina vector formal contract, Apache ECharts 6 SSR 4/4 Apalache countermodel blocking chart, and cryptographic SHA-256 verification receipts"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Illuminated Portolan Maritime Customs Sea-Chart Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "iclr2023-0646",
+        "icml2026-0323",
+        "icml2025-1369"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Asymmetric 16:9 archival atlas plate pairing a double-ruled vintage portolan maritime customs sea-chart on the left-center stage with pinned A2A mechanism cards below and formal invariant + Apache ECharts 6 countermodel telemetry on the right third",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Warm pale archival sea-chart vellum framing the framed nautical archipelago chart with clean top editorial header, bottom mechanism callouts, and uncluttered right specification column"
+    },
+    "visualMetaphor": "Sovereign Archipelago Maritime Customs Chart: terracotta and Prussian-indigo tenant forts dispatching sealed mail cutters along isolated lanes, harbor chain boom blocking a rogue pirate skiff, central verdigris customs lighthouse weighing an attested Agent Card passport with linked multi-hop relay medallions, and an emerald-roofed treasury stamping an R_CVA wax-seal receipt",
+    "typography": {
+      "hierarchy": "Georgia atlas serif title, Menlo monospace A2A/R_CVA invariant & rule codes, crisp Helvetica Neue annotations",
+      "labelStyle": "Map zone banners above the double-rule frame and pinned mechanism cards below",
+      "calloutStyle": "Crimson spoof/bleed alert, Prussian-indigo passport/relay card, and forest-emerald R_CVA receipt card"
+    },
+    "colorPalette": {
+      "background": "#fcf7e6",
+      "primaryAccent": "#214A75",
+      "secondaryAccent": "#1E5B45",
+      "neutralSurface": "#FFFDF8",
+      "warningOrGapAccent": "#B84336",
+      "restraintRule": "Warm sea-chart vellum, muted slate-aquamarine water, terracotta ochre, Prussian indigo, verdigris seafoam, emerald wax seal, and single crimson warning parcel on intercepted pirate skiff"
+    },
+    "elements": {
+      "containerStyle": "Double-ruled archival nautical map cartouche paired with warm vellum specification cards",
+      "connectorStyle": "Fine dashed sepia/emerald leader stems with crisp arrowheads",
+      "iconStyle": "Hand-painted sovereign islands, sealed mail cutters, customs lighthouse, brass scale, linked medallions, and emerald signet press",
+      "focalHighlight": "Harbor chain boom stopping rogue skiff while attested passport and linked medallions earn the emerald R_CVA signet seal"
+    },
+    "negativeConstraints": [
+      "No optical glass prisms, crystal octahedrons, architectural cutaways, or clockwork watch gears",
+      "No rigid 12-column dashboard card chrome or garbled AI raster text"
+    ],
+    "rationale": "R21 Scope plate synthesized via buildDivergentVisualBrief + Open Multimodal Canvas (multimodal-hybrid) in a domain-native maritime portolan cartography medium with VLM visual audit.",
+    "grammarSHA256": "dfad0a4329ff590b390d4f2490f0803919ea86bfae06f0ca7898b7318c402242"
+  },
+  "briefSHA256": "e93f12c31aa9d702c90660729f5bf40bd88c2688d4534049a7fb79a60296f0a8",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "@deterministic-engineering/render/open-canvas:multimodal-hybrid+resvg-2x+echarts6+sharp",
+    "model": "divergent-maritime-portolan-customs-chart"
+  },
+  "profileSHA256": "53d7ec9783a6a14dd43da268090c3051f2f846f7d76657af472b9fe38e5493ed"
+}
