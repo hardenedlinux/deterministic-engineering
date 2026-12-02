@@ -343,7 +343,7 @@ verify-multi-method-fast *args:
 check-offline-verifier:
     bun test t/harness/offline-attestation-verifier.test.ts t/harness/verify-framework.test.ts
 
-# Strict <1,000-line modularity gate across ALL Scheme verification-flow library/support/tests & TS harness/verifier modules.
+# Strict <1,000-line modularity gate across 100% of Scheme files in the repo & TS harness/verifier modules.
 check-modularity:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -357,13 +357,12 @@ check-modularity:
         FAILED=1
       fi
     done < <(
-      find library/verification-flow t/support t/yanxu/Library/verification-flow t/harness/funflow-exec t/harness/offline-verifier t/harness/verify-framework \
-        -type f \( -name '*.ss' -o -name '*.ts' \) | sort
-      echo "t/harness/funflow-exec.ss"
+      find library t packages -type f -name '*.ss' | sort
+      find t/harness/offline-verifier t/harness/verify-framework -type f -name '*.ts' | sort
       echo "t/harness/offline-attestation-verifier.ts"
       echo "t/harness/verify-framework.ts"
     )
     if [ "$FAILED" -ne 0 ]; then
       exit 1
     fi
-    echo "Modularity gate PASS: all Scheme library/support/tests & TS harness/verifier modules are < $MAX_LINES lines."
+    echo "Modularity gate PASS: 100% of repo Scheme files & TS harness/verifier modules are < $MAX_LINES lines."

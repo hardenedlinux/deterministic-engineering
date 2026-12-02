@@ -14,7 +14,7 @@
  *   4. Pure Lean 4 + `LeanPoo` unbounded 86-theorem fleet (0 Mathlib, 0 Cedar)
  */
 
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {ContentAddressedKvStore, sha256Digest} from './durable-merkle-store.ts';
 import {
@@ -144,11 +144,15 @@ export function auditFourParadigmCrossConsistency(params?: {
   }
   const quintVerdict: EpistemicVerdict = missingQuintModels.length === 0 ? 'Proven' : 'Refuted';
 
-  // Paradigm 2: Gerbil Scheme ASCENT Datalog B1-B10c meta-audit rules
-  const ascentPath = resolve(repoRoot, 'library/defensive-governance/func.ss');
+  // Paradigm 2: Gerbil Scheme ASCENT Datalog B1-B21 meta-audit rules (modularized across library/defensive-governance/*.ss)
+  const ascentDir = resolve(repoRoot, 'library/defensive-governance');
   let ascentRulesPresent = false;
-  if (existsSync(ascentPath)) {
-    const ascentSrc = readFileSync(ascentPath, 'utf8');
+  if (existsSync(ascentDir)) {
+    const ascentSrc = readdirSync(ascentDir)
+      .filter((f) => f.endsWith('.ss'))
+      .sort()
+      .map((f) => readFileSync(resolve(ascentDir, f), 'utf8'))
+      .join('\n');
     ascentRulesPresent =
       ascentSrc.includes('DurableGovernanceMetaAuditProgram') &&
       ascentSrc.includes('quorum_3_verified') &&
