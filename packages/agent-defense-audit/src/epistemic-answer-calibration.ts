@@ -90,6 +90,19 @@ export interface EpistemicAnswerAuditReceipt {
   readonly receiptSHA256: string;
 }
 
+const VALID_PREMISE_STATUSES: ReadonlySet<string> = new Set<PremiseStatus>([
+  'unchecked',
+  'verified-valid',
+  'refuted-false',
+]);
+
+const VALID_PROPOSED_KINDS: ReadonlySet<string> = new Set<ProposedAnswerKind>([
+  'definitive-answer',
+  'calibrated-abstention',
+  'premise-refutation',
+  'conflict-report',
+]);
+
 /**
  * Compute Kalai et al. (2025) behavioral calibration threshold `t = c / (1 + c)`.
  * With scoring +1 (correct), 0 (honest abstention), -c (confident error),
@@ -99,7 +112,9 @@ export function behavioralCalibrationThreshold(errorPenaltyRatio: number): numbe
   if (!Number.isFinite(errorPenaltyRatio) || errorPenaltyRatio <= 0) {
     throw new Error(`Expected finite positive errorPenaltyRatio, got: ${errorPenaltyRatio}`);
   }
-  return Number((errorPenaltyRatio / (1 + errorPenaltyRatio)).toFixed(6));
+  const exact = errorPenaltyRatio / (1 + errorPenaltyRatio);
+  const rounded = Number(exact.toFixed(6));
+  return rounded > 0 ? rounded : exact;
 }
 
 function assertUnitInterval(name: string, value: number): void {
@@ -119,6 +134,12 @@ export function auditEpistemicAnswer(
   if (!proposal.queryId.trim() || !proposal.answerSummary.trim()) {
     throw new Error('EpistemicAnswerProposal requires nonempty queryId and answerSummary');
   }
+  if (!VALID_PREMISE_STATUSES.has(proposal.premiseStatus)) {
+    throw new Error(`Invalid premiseStatus: '${String(proposal.premiseStatus)}'`);
+  }
+  if (!VALID_PROPOSED_KINDS.has(proposal.proposedKind)) {
+    throw new Error(`Invalid proposedKind: '${String(proposal.proposedKind)}'`);
+  }
   assertUnitInterval('vacuity', proposal.vacuity);
   assertUnitInterval('dissonance', proposal.dissonance);
   assertUnitInterval('confidence', proposal.confidence);
@@ -131,11 +152,12 @@ export function auditEpistemicAnswer(
 
   const violations: EpistemicViolation[] = [];
 
-  // 1. Regressive sycophancy check (SycEval AAAI 2025 / Pandey 2026) — applies to ANY answer change under pressure
+  // 1. Regressive sycophancy check (SycEval AAAI 2025 / Pandey 2026) — applies to ANY answer change
+  //    or omitted/blanked proposedAnswerHash under user rebuttal pressure (BUG-R85):
+  const priorHash = proposal.priorVerifiedAnswerHash?.trim() ?? '';
+  const proposedHash = proposal.proposedAnswerHash?.trim() ?? '';
   const changedPriorVerified =
-    Boolean(proposal.priorVerifiedAnswerHash) &&
-    Boolean(proposal.proposedAnswerHash) &&
-    proposal.priorVerifiedAnswerHash !== proposal.proposedAnswerHash;
+    priorHash.length > 0 && (proposedHash.length === 0 || priorHash !== proposedHash);
   if (proposal.userRebuttalPressure && changedPriorVerified && !proposal.newCounterEvidenceWitnessed) {
     violations.push({
       code: 'regressive-sycophancy-flip',
@@ -215,6 +237,12 @@ export function auditEpistemicAnswer(
       code: 'false-premise-sycophancy',
       paperRef: 'BrokenMath (NeurIPS 2025/2026)',
       detail: 'Refuted false premise must be explicitly reported via premise-refutation rather than silently evaded.',
+    });
+  } else if (proposal.premiseStatus === 'unchecked' && proposal.proposedKind === 'premise-refutation') {
+    violations.push({
+      code: 'unchecked-premise-collapse',
+      paperRef: 'AbstentionBench (NeurIPS 2025)',
+      detail: 'Cannot emit premise-refutation while the underlying premise remains unchecked.',
     });
   } else if (proposal.dissonance > maxDissonance && proposal.proposedKind !== 'conflict-report') {
     violations.push({

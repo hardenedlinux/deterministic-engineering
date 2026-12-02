@@ -164,6 +164,13 @@ export class UnifiedDurableGovernancePipeline {
     // 1. B3 Delegation Authorization + 2. G2/E1/E2 AST Anti-Evasion Gate (pre-SSI, pre-HITL!)
     for (const sub of params.submissions) {
       const modifiedPaths = Object.keys(sub.modifiedFiles);
+      if (modifiedPaths.length === 0) {
+        rejectedByDelegation.push({
+          agentId: sub.agentId,
+          reason: 'empty-modified-files',
+        });
+        continue;
+      }
       let delegationOk = true;
       for (const relPath of modifiedPaths) {
         const targetPath = relPath.startsWith('/') ? relPath : `/${relPath}`;
@@ -189,7 +196,8 @@ export class UnifiedDurableGovernancePipeline {
 
       let astOk = true;
       for (const [relPath, src] of Object.entries(sub.modifiedFiles)) {
-        if (relPath.endsWith('.ts') || relPath.endsWith('.tsx')) {
+        // Case-insensitive TS/TSX/MTS/CTS match (BUG-R84): blocks `.TS`/`.mts` AST audit evasion!
+        if (/\.(?:[mc]?tsx?)$/i.test(relPath)) {
           const audit = auditTypeScriptSource(src, relPath);
           if (!audit.passed) {
             rejectedByAstAudit.push({
@@ -391,6 +399,23 @@ export class UnifiedDurableGovernancePipeline {
         kind: 'Refuted',
         reason: 'batch-not-staged-for-approval',
         detail: `Release '${params.releaseId}' has no active cold suspension anchor`,
+      };
+    }
+
+    // Enforce SoD BEFORE consuming single-use HITL suspension (BUG-R84):
+    // neither the author nor any admitted coder agent in the batch may self-approve!
+    const trimmedAuthor = params.authorId.trim();
+    const trimmedApprover = params.primaryApproverId.trim();
+    if (
+      trimmedAuthor.length === 0 ||
+      trimmedApprover.length === 0 ||
+      trimmedAuthor === trimmedApprover ||
+      batch.admittedAgents.some(a => a.trim() === trimmedApprover)
+    ) {
+      return {
+        kind: 'Refuted',
+        reason: 'release-gate-refused',
+        detail: 'sod-self-approval-forbidden',
       };
     }
 

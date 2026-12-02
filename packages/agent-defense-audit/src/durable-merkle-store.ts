@@ -710,6 +710,12 @@ export class CapabilityPartitionedAeadStore {
     return {...row};
   }
 
+  /** Read-only raw encrypted row accessor for ciphertext-digest binding verification (BUG-R83) */
+  getRawEncryptedRow(partitionId: string, rowKey: string): EncryptedKvRow | undefined {
+    const row = this.rows.get(this.rowAddress(partitionId, rowKey));
+    return row ? {...row} : undefined;
+  }
+
   /** Simulates Byzantine storage tampering or cross-partition ciphertext transplant */
   injectRawRowForTest(partitionId: string, rowKey: string, rawRow: EncryptedKvRow): void {
     this.rows.set(this.rowAddress(partitionId, rowKey), {...rawRow});

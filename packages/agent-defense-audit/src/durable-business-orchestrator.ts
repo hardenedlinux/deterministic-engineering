@@ -15,6 +15,7 @@
  *       after chat history compaction and GC.
  */
 
+import {timingSafeEqual} from 'node:crypto';
 import {
   AeadPartitionKey,
   CapabilityPartitionedAeadStore,
@@ -22,6 +23,8 @@ import {
   sha256Digest,
 } from './durable-merkle-store.ts';
 import type {GovernanceTranscript} from './governance-harness.ts';
+
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 // ── Scenario B1: Autonomous SoD Release, Canary & Durable Merkle Rollback ──
 
@@ -78,6 +81,14 @@ export class AutonomousReleaseOrchestrator {
   }
 
   pinPreReleaseCut(releaseId: string, prodSnapshot: Record<string, unknown>): string {
+    if (releaseId.trim().length === 0) {
+      throw new Error('pinPreReleaseCut requires a non-empty releaseId');
+    }
+    if (this.releaseRoots.has(releaseId)) {
+      throw new Error(
+        `Cannot overwrite pre-release rollback cut for already-promoted release '${releaseId}'`,
+      );
+    }
     const hash = this.kv.putBlob('pre-release-cut', {releaseId, prodSnapshot}, []);
     this.kv.pinHistoricalCut(hash);
     this.pinnedPreReleaseCuts.set(releaseId, hash);
@@ -86,13 +97,15 @@ export class AutonomousReleaseOrchestrator {
   }
 
   promoteToProduction(req: ProductionReleaseRequest): ReleasePromotionVerdict {
-    if (req.workerEpoch !== this.activeEpoch) {
+    if (!Number.isSafeInteger(req.workerEpoch) || req.workerEpoch !== this.activeEpoch) {
       return {kind: 'Refuted', reason: 'fenced-stale-release-epoch'};
     }
-    if (!req.approverId || req.approverId === req.authorId) {
+    const trimmedAuthor = req.authorId.trim();
+    const trimmedApprover = req.approverId.trim();
+    if (trimmedAuthor.length === 0 || trimmedApprover.length === 0 || trimmedApprover === trimmedAuthor) {
       return {kind: 'Refuted', reason: 'sod-self-approval-forbidden'};
     }
-    if (req.transcript.finalDecision !== 'ADMIT') {
+    if (req.transcript.finalDecision !== 'ADMIT' || req.artifactDigest.trim().length === 0) {
       return {kind: 'Refuted', reason: 'audit-not-admitted'};
     }
     if (
@@ -108,7 +121,8 @@ export class AutonomousReleaseOrchestrator {
     if (req.canarySloStatus === 'PendingScope') {
       return {kind: 'PendingScope', reason: 'canary-slo-pending'};
     }
-    if (req.canarySloStatus === 'Breached') {
+    // Fail-closed canary SLO check (BUG-R83): unrecognized statuses cannot bypass canary gate!
+    if (req.canarySloStatus !== 'Healthy') {
       return {kind: 'Refuted', reason: 'canary-slo-breached'};
     }
 
@@ -227,10 +241,33 @@ export class RegulatedMultiTenantDecisionEngine {
     callerTenantKey: AeadPartitionKey,
     decisionRootHash: string,
   ): RegulatoryReplayVerdict<TInput> {
-    const proof = this.kv.getBlob<RegulatedDecisionProof>(decisionRootHash).payload;
+    if (!this.kv.hasBlob(decisionRootHash)) {
+      return {kind: 'Refuted', reason: 'missing-row'};
+    }
+    const blob = this.kv.getBlob<RegulatedDecisionProof>(decisionRootHash);
+    if (blob.kind !== 'regulated-decision-proof') {
+      return {kind: 'Refuted', reason: 'missing-row'};
+    }
+    const proof = blob.payload;
+    const rawRow = this.aead.getRawEncryptedRow(proof.tenantId, proof.inputRowKey);
+    if (!rawRow) {
+      return {kind: 'Refuted', reason: 'missing-row'};
+    }
     const dec = this.aead.getEncryptedRow<TInput>(callerTenantKey, proof.tenantId, proof.inputRowKey);
     if (dec.kind !== 'Proven') {
       return dec;
+    }
+    // Verify pinned inputCipherDigest against raw AEAD row (BUG-R83): blocks silent
+    // same-key historical input overwrites that otherwise pass AEAD decryption!
+    const actualCipherDigest = sha256Digest(rawRow);
+    if (
+      !STRICT_LOWER_SHA256_HEX_RE.test(proof.inputCipherDigest) ||
+      !timingSafeEqual(
+        Buffer.from(actualCipherDigest, 'hex'),
+        Buffer.from(proof.inputCipherDigest, 'hex'),
+      )
+    ) {
+      return {kind: 'Refuted', reason: 'cipher-digest-mismatch'};
     }
     return {
       kind: 'Proven',
