@@ -1,0 +1,39 @@
+#+TITLE: Skill Supply-Chain DDIPE/SCH & Agent Harness Sandbox-Escape Fence (R17)
+#+SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+#+SPDX-License-Identifier: LGPL-2.1-or-later
+
+* Overview
+
+Formal Quint specification (=SkillSupplyChainSandboxFence.qnt=) and Scheme Scope
+(=engineering.defense.skill-supply-chain-sandbox-fence=) defending autonomous
+coding agents and skill/plugin ecosystems against:
+
+1. *Skill Bundle Supply-Chain Tampering* (=DE-SKILL-MANIFEST-DRIFT=): post-install
+   mutation of =SKILL.md=, scripts, or declared capability manifests.
+2. *Document-Driven Implicit Payload Execution (DDIPE) & Semantic Compliance
+   Hijacking (SCH)* (=DE-SKILL-SEMANTIC-HIJACK=): payload-less natural-language
+   directives inside third-party skills that evade static AST/regex scanners by
+   tricking agents into synthesizing unauthorized side effects — defeated via an
+   open pluggable neuro-symbolic semantic plan-graph critic bound by fail-closed
+   epistemic triage (=AlignedWithIntent= | =SemanticComplianceHijack= |
+   =PendingSemanticReview=).
+3. *Agent Harness Control-Plane Loopback Escape* (=CVE-2026-82533= class,
+   =DE-SANDBOX-CONTROL-PLANE=): hard isolation forbidding sandboxed agents from
+   contacting localhost/loopback control APIs, Unix admin sockets, or harness
+   configuration paths.
+4. *Sandbox Self-Elevation* (=DE-SANDBOX-SELF-ELEVATE=): strict monotonicity
+   forbidding confinement relaxation (e.g. self-granting =full-access=) from
+   inside an agent workspace.
+
+* Architecture & Visual Plate
+
+[[file:./figure.png]]
+
+* Verification Commands
+
+#+begin_src sh
+quint test packages/quint-models/engineering/defense/skill-supply-chain-sandbox-fence/SkillSupplyChainSandboxFence.qnt
+#+end_src
+
+Paired TypeScript neuro-symbolic runtime auditor:
+=packages/agent-defense-audit/src/skill-supply-chain-sandbox-fence.ts=.
