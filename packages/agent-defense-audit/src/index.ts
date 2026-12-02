@@ -27,3 +27,4 @@ export * from './frontier-defense-gate.ts';
 export * from './frontier-cross-layer-parity.ts';
 export * from './mcp-tool-supply-chain.ts';
 export * from './memory-graft-provenance-fence.ts';
+export * from './multi-agent-delegation-fence.ts';

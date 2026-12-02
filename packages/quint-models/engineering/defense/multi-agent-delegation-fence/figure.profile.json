@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.multi-agent-delegation-fence",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/multi-agent-delegation-fence",
+  "targetImage": "figure.png",
+  "imageSHA256": "e0006ebf6e55dfa763baa24d8d91bdcabc63ff2fd4def5463eeea7040473cc0d",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Native multimodal architectural editorial illustration of cascading attenuating delegation apertures from root user intent through subagents into a narrow-waist authorization gate",
+    "Free-form Retina vector overlay detailing Proof-of-Intent SHA-256 chain, subset attenuation (P_child <= P_parent), composition-closure guard, and pluggable VLM Visual Confused Deputy critic"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "f83b7e32ffd18498d0253b7afc2d1b84d0a40fa86c2ac508ff1eef6ccdffa44a",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-1080",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "MATRIX: Mask Track Alignment for Interaction-aware Video Generation",
+        "paperUrl": "https://openreview.net/forum?id=lhVrFEssk5",
+        "imagePath": "images/iclr/final/iclr2026-1080.jpg",
+        "sha256": "09eaf2b6b656106935bd6547d1a706a2f435c1e33225e7f3aa91ab5a95a071b4",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Native multimodal architectural editorial illustration of cascading attenuating delegation apertures from root user intent through subagents into a narrow-waist authorization gate",
+      "Free-form Retina vector overlay detailing Proof-of-Intent SHA-256 chain, subset attenuation (P_child <= P_parent), composition-closure guard, and pluggable VLM Visual Confused Deputy critic"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Hybrid Cascading Iris Delegation Plate Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "iclr2026-0160",
+        "icml2025-1070",
+        "iclr2023-0646",
+        "iclr2026-1080"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Full-bleed 16:9 optical-iris editorial artwork on warm alabaster surface showing monotonic attenuation, composition-closure barrier, and multimodal VLM perception lens paired with floating Retina narrow-waist spec and ECharts countermodel panel",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Serene warm alabaster canvas framing translucent brass-and-glass apertures with uncluttered right data alcove"
+    },
+    "visualMetaphor": "Three shrinking optical iris apertures enforcing monotonic capability attenuation alongside an amber composition-closure shield and cyan-gold VLM visual critic lens",
+    "typography": {
+      "hierarchy": "Bold editorial header, color-coded floating mechanism callouts, crisp monospace invariant and arXiv citations",
+      "labelStyle": "Floating leader-line callouts calibrated directly to optical artwork elements",
+      "calloutStyle": "Emerald verification badge and crimson composition-closure warning block"
+    },
+    "colorPalette": {
+      "background": "#FAF9F5",
+      "primaryAccent": "#1D4ED8",
+      "secondaryAccent": "#047857",
+      "neutralSurface": "#FFFFFF",
+      "warningOrGapAccent": "#BE123C",
+      "restraintRule": "Warm alabaster base; cobalt/teal/violet optical rings; crimson reserved for composition closure & countermodels; emerald for admitted execution"
+    },
+    "elements": {
+      "containerStyle": "Frameless multimodal editorial illustration paired with translucent white specification overlays",
+      "connectorStyle": "Fine dashed color-matched leader hairlines with anchor dots",
+      "iconStyle": "Minimal Lucide shield-check and eye perception icons",
+      "focalHighlight": "Focused emerald ray exiting narrowest violet iris under concurrent VLM critic inspection"
+    },
+    "negativeConstraints": [
+      "No rigid 12-column dashboard card chrome",
+      "No brittle regex policy tables or garbled AI raster text"
+    ],
+    "rationale": "R15 Scope figure authored via open-canvas multimodal-hybrid pipeline with 2-round VLM visual refinement.",
+    "grammarSHA256": "18361a12a7673dcb5fdcad008709f2f3450366546691f047e6d1852448e58b88"
+  },
+  "briefSHA256": "80adeb8d2b3b53c07b8eaf553f68c2d2c69bcd81ebcad4d04fc99fe5967a7422",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "deterministic-engineering-render/open-canvas",
+    "model": "multimodal-illustration+open-svg-overlay+echarts+resvg"
+  },
+  "profileSHA256": "0f12f543011565a0a934e4aab85c747b707e445e6ff382d3b71e43153fcc47de"
+}

@@ -38,6 +38,7 @@
     "./frontier-cross-layer-parity": "./src/frontier-cross-layer-parity.ts",
     "./mcp-tool-supply-chain": "./src/mcp-tool-supply-chain.ts",
     "./memory-graft-provenance-fence": "./src/memory-graft-provenance-fence.ts",
+    "./multi-agent-delegation-fence": "./src/multi-agent-delegation-fence.ts",
     "./package.json": "./package.json"
   },
   "files": [

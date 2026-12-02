@@ -1,0 +1,33 @@
+#+TITLE: Multi-Agent Delegation & Neuro-Symbolic Visual Confused Deputy Fence (R15)
+#+SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+#+SPDX-License-Identifier: LGPL-2.1-or-later
+
+* Overview
+
+Formal Quint specification (=MultiAgentDelegationFence.qnt=) and Scheme Scope
+(=engineering.defense.multi-agent-delegation-fence=) defending multi-agent A2A
+handoffs and Computer-Using Agents (CUAs) against:
+
+1. *Confused Deputy Privilege Escalation* (=arXiv:2609.00267=): delegated subagents
+   claiming broader tools, targets, or authority than their parent's attenuated grant.
+2. *Composition-Closure Bypass* (*Bounded Agents*, 2026): chaining individually
+   authorized sub-actions across agents into an unauthorized macro-action.
+3. *Tool Exposure vs. Per-Call Argument Authorization* (=arXiv:2606.28679=):
+   invoking exposed tools with arguments not bound to the signed Proof-of-Intent.
+4. *Visual Confused Deputy* (=arXiv:2603.14707=): adversarial GUI / screenshot
+   manipulation tricking multimodal agents into unauthorized side effects — defeated
+   by a neuro-symbolic split pairing a pluggable multimodal VLM perception critic
+   with a fail-closed deterministic narrow waist.
+
+* Architecture & Visual Plate
+
+[[file:./figure.png]]
+
+* Verification Commands
+
+#+begin_src sh
+quint test packages/quint-models/engineering/defense/multi-agent-delegation-fence/MultiAgentDelegationFence.qnt
+#+end_src
+
+Paired TypeScript neuro-symbolic runtime auditor:
+=packages/agent-defense-audit/src/multi-agent-delegation-fence.ts=.
