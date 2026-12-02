@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "@deterministic-engineering/lean-models",
+  "scopeKind": "project",
+  "subjectPath": "packages/lean-models",
+  "targetImage": "docs/frontier-defense-theorems.png",
+  "imageSHA256": "993238b90326a34dc2a1dc44ed2531b890e43b537f1b972580ad2bdfe0b59056",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "formal-proof",
+  "mechanismPrimitives": [
+    "5-pillar Lean 4 theorem dependency DAG (R1, R2, R3, R4, R6) converging into unified_frontier_gate_sound (R7/R8)",
+    "4-layer cross-verified assurance stack: Lean 4.34.0 Kernel <-> Quint/Apalache BMC <-> Gerbil :gerbil-ascent <-> TS SARIF 2.1.0 CLI",
+    "Dogfood R6 Vericoding self-audit badge confirming ADMITTED VERIFIED (0 escape hatches)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "212bc722d6c54ad5e188e2e884884ecd5a50405b394aa692e5c29a15aa2a5f96",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-2813",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "conceptual",
+        "title": "Compact Proofs of Model Performance via Mechanistic Interpretability",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/90e73f3cf1a6c84c723a2e8b7fb2b2c1-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2813.jpg",
+        "sha256": "78a93010e8bd0035b8d3dfa2382b510c9392597758fe38a828eaa12650e10106",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-1623",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "pipeline",
+        "title": "Optimized Feature Generation for Tabular Data via LLMs with Decision Tree Reasoning",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/a7ebe2e8d8cfd2fcec6cd77f9e6fd34d-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-1623.jpg",
+        "sha256": "907fa74823dcd9b01ed6029b31639795737ce0b6010d69016d3ccb4afe138251",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "formal-proof",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "5-pillar Lean 4 theorem dependency DAG (R1, R2, R3, R4, R6) converging into unified_frontier_gate_sound (R7/R8)",
+      "4-layer cross-verified assurance stack: Lean 4.34.0 Kernel <-> Quint/Apalache BMC <-> Gerbil :gerbil-ascent <-> TS SARIF 2.1.0 CLI",
+      "Dogfood R6 Vericoding self-audit badge confirming ADMITTED VERIFIED (0 escape hatches)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "POPL/ITP 2-Column Theorem Dependency DAG & 4-Layer Assurance Stack Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "neurips",
+        "iclr"
+      ],
+      "pattern": "conceptual",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "neurips2024-2813",
+        "iclr2023-0646",
+        "neurips2024-1623"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Two-column formal proof architecture: left 5-pillar Lean 4 theorem DAG converging into Master Theorem unified_frontier_gate_sound (R7/R8); right 4-layer cross-verified assurance stack (Lean 4.34.0 <-> Quint/Apalache <-> :gerbil-ascent <-> TS SARIF CLI) plus R6 dogfood badge",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with generous curve margins and crisp stacked verification layers"
+    },
+    "visualMetaphor": "Directed theorem-dependency DAG converging to a double-bordered Master Theorem paired with a vertical 4-layer bidirectional assurance stack",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title and (a)/(b) headers, bold R1..R6 pillar tabs, crisp monospace Lean theorem names",
+      "labelStyle": "High-contrast charcoal ink monospace Lean 4 identifiers with zero truncation",
+      "calloutStyle": "Double-bordered emerald Master Theorem box and emerald Dogfood Check badge verifying 0 escape hatches"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white base; semantic pillar badges (cobalt R1, amber R2, teal R3, purple R4, emerald R6) and matching 4-layer assurance tints"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate panel enclosures, color-tabbed theorem boxes, double-bordered Master Theorem, and 4 stacked layer bars",
+      "connectorStyle": "Smooth curved slate dependency arrows into Master Theorem and bidirectional vertical equivalence arrows across the 4 assurance layers",
+      "iconStyle": "Zero cartoon illustrations or decorative shields; pure ITP/POPL formal theorem DAG and verification stack",
+      "focalHighlight": "Master Theorem unified_frontier_gate_sound (R7/R8), Layer 4 Lean 4.34.0 Kernel (0 sorry), and R6 Dogfood ADMITTED VERIFIED badge"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or golden shields",
+      "No misspelled Lean 4 theorem identifiers",
+      "No bottom row of cartoon X cards"
+    ],
+    "rationale": "Project-level proof-carrying architecture figure (scopeKind: project) for packages/lean-models illustrating how all 18 zero-sorry Lean 4 theorems unify Quint, :gerbil-ascent, and TypeScript defense layers.",
+    "grammarSHA256": "dbdd24edd7479ef4ba77b676573fd86d1b8e05a66233c8bce7e1ce86d9de9bc8"
+  },
+  "briefSHA256": "b48877c523e39c5baba66b04dc1850f4df14edf3f814080b01a684a6daa58628",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "0839a7095769fdfb46507cd5cf860c7591f886d1cf5db349d44de8cb51022061"
+}

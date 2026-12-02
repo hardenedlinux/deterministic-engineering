@@ -16,3 +16,4 @@ import DeterministicEngineering.Engineering.Backpressure
 import DeterministicEngineering.Engineering.LeaseFencing
 import DeterministicEngineering.Engineering.BoundaryConservation
 import DeterministicEngineering.Engineering.MetaGovernanceSoundness
+import DeterministicEngineering.Engineering.FrontierDefenseSoundness

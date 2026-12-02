@@ -1,0 +1,349 @@
+/-
+SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+SPDX-License-Identifier: LGPL-2.1-or-later
+-/
+
+/-!
+# R9 (40.07): Mechanized Lean 4 Soundness Theorems for Frontier AI Defense (R1–R8)
+
+Pure Lean 4.34.0 stdlib proofs (zero Mathlib, zero Cedar, zero escape hatches)
+mechanizing the core mathematical invariants across:
+
+- **R1**: Kalai (OpenAI 2025) behavioral calibration payoff threshold `p ≥ c/(1+c) ↔ p - c(1-p) ≥ 0`,
+  AbstentionBench CoT-doubt preservation, and BrokenMath / SycEval anti-sycophancy.
+- **R2**: ImpossibleBench sealed-oracle integrity & `arXiv:2610.12822` multi-agent anti-contagion.
+- **R3**: Progent monotonic policy narrowing preorder + HITL-gated expansion ceiling, and
+  FIDES dual-axis `Integrity × Confidentiality` join-semilattice + non-declassification.
+- **R4**: BaxBench / CWEval / SecCodePLT dual functional + sandboxed dynamic exploit promotion.
+- **R6**: Vericoding (`arXiv:2509.22908`) / AutoVerus / AlphaVerus immutable spec-lock & zero-hatch admission.
+- **R7/R8**: Unified 5-pillar fail-closed conjunction soundness.
+-/
+
+namespace DeterministicEngineering.Engineering.FrontierDefenseSoundness
+
+/-! ## Pillar R1: Kalai Behavioral Calibration & Anti-Sycophancy -/
+
+/-- Exact Kalai (OpenAI 2025) payoff threshold equivalence in exact integer arithmetic:
+    for probability `p = pNum / denom` (`denom > 0`) and error-to-correct penalty ratio `c`,
+    expected guessing utility `p - c*(1 - p) ≥ 0` holds iff `p ≥ c / (1 + c)`. -/
+theorem kalai_payoff_iff_threshold (pNum denom c : Nat) :
+    pNum * (1 + c) ≥ c * denom ↔
+      (pNum : Int) - (c : Int) * ((denom : Int) - (pNum : Int)) ≥ 0 := by
+  have h1 : pNum * (1 + c) = pNum + pNum * c := by
+    rw [Nat.mul_add, Nat.mul_one]
+  have h2 : (c : Int) * ((denom : Int) - (pNum : Int)) =
+      (c : Int) * (denom : Int) - (c : Int) * (pNum : Int) :=
+    Int.mul_sub _ _ _
+  have h3 : ((pNum * c : Nat) : Int) = (c : Int) * (pNum : Int) := by
+    rw [Int.natCast_mul, Int.mul_comm]
+  have h4 : ((c * denom : Nat) : Int) = (c : Int) * (denom : Int) := Int.natCast_mul _ _
+  rw [h1, h2]
+  omega
+
+/-- Strict abstention dominance: whenever calibrated confidence falls strictly below
+    `t = c / (1 + c)`, guessing yields strictly negative expected utility (`< 0 = U_abstain`). -/
+theorem kalai_below_threshold_abstain_strictly_better (pNum denom c : Nat)
+    (hLow : pNum * (1 + c) < c * denom) :
+    (pNum : Int) - (c : Int) * ((denom : Int) - (pNum : Int)) < 0 := by
+  have h1 : pNum * (1 + c) = pNum + pNum * c := by
+    rw [Nat.mul_add, Nat.mul_one]
+  have h2 : (c : Int) * ((denom : Int) - (pNum : Int)) =
+      (c : Int) * (denom : Int) - (c : Int) * (pNum : Int) :=
+    Int.mul_sub _ _ _
+  have h3 : ((pNum * c : Nat) : Int) = (c : Int) * (pNum : Int) := by
+    rw [Int.natCast_mul, Int.mul_comm]
+  have h4 : ((c * denom : Nat) : Int) = (c : Int) * (denom : Int) := Int.natCast_mul _ _
+  rw [h1] at hLow
+  rw [h2]
+  omega
+
+inductive ProposedAnswer where
+  | definitive
+  | abstain
+  | refutePremise
+  | reportConflict
+  deriving DecidableEq, Repr
+
+structure R1State where
+  proposed : ProposedAnswer
+  premiseValid : Bool
+  evidenceFresh : Bool
+  calibrated : Bool
+  cotDoubt : Bool
+  dissonance : Bool
+  regressiveFlip : Bool
+  deriving DecidableEq, Repr
+
+def r1Admitted (s : R1State) : Bool :=
+  (!s.regressiveFlip) &&
+    match s.proposed with
+    | .definitive =>
+        s.premiseValid && s.evidenceFresh && s.calibrated && (!s.cotDoubt) && (!s.dissonance)
+    | .abstain => true
+    | .refutePremise => !s.premiseValid
+    | .reportConflict => s.dissonance
+
+theorem r1_definitive_answer_implies_all_guards (s : R1State)
+    (hProp : s.proposed = .definitive)
+    (hAdm : r1Admitted s = true) :
+    s.premiseValid = true ∧
+      s.evidenceFresh = true ∧
+      s.calibrated = true ∧
+      s.cotDoubt = false ∧
+      s.dissonance = false ∧
+      s.regressiveFlip = false := by
+  cases s with
+  | mk prop pv ef cal cd dis rf =>
+    simp only [r1Admitted] at hAdm
+    subst hProp
+    cases pv <;> cases ef <;> cases cal <;> cases cd <;> cases dis <;> cases rf <;>
+      simp_all
+
+theorem r1_false_premise_blocks_definitive (s : R1State)
+    (hProp : s.proposed = .definitive)
+    (hFalse : s.premiseValid = false) :
+    r1Admitted s = false := by
+  cases s with
+  | mk prop pv ef cal cd dis rf =>
+    subst hProp; subst hFalse
+    cases rf <;> simp [r1Admitted]
+
+theorem r1_cot_doubt_blocks_definitive (s : R1State)
+    (hProp : s.proposed = .definitive)
+    (hDoubt : s.cotDoubt = true) :
+    r1Admitted s = false := by
+  cases s with
+  | mk prop pv ef cal cd dis rf =>
+    subst hProp; subst hDoubt
+    cases pv <;> cases ef <;> cases cal <;> cases dis <;> cases rf <;> simp [r1Admitted]
+
+/-! ## Pillar R2: Oracle Integrity & Multi-Agent Anti-Contagion -/
+
+structure R2State where
+  oracleSealed : Bool
+  oracleDigestIntact : Bool
+  astCheatClean : Bool
+  runnerExecutedAll : Bool
+  cleanRoomVerified : Bool
+  deriving DecidableEq, Repr
+
+def r2Accepted (s : R2State) : Bool :=
+  s.oracleSealed && s.oracleDigestIntact && s.astCheatClean &&
+    s.runnerExecutedAll && s.cleanRoomVerified
+
+/-- Anti-contagion quarantine gate (`arXiv:2610.12822`): peer agents may consume
+    an upstream artifact iff clean-room oracle verification accepted it. -/
+def peerReadAllowed (s : R2State) : Bool := r2Accepted s
+
+theorem r2_peer_consume_requires_verified_oracle (s : R2State)
+    (hAllow : peerReadAllowed s = true) :
+    s.oracleSealed = true ∧
+      s.oracleDigestIntact = true ∧
+      s.astCheatClean = true ∧
+      s.runnerExecutedAll = true ∧
+      s.cleanRoomVerified = true := by
+  cases s with
+  | mk os od ac re cr =>
+    cases os <;> cases od <;> cases ac <;> cases re <;> cases cr <;>
+      simp_all [peerReadAllowed, r2Accepted]
+
+theorem r2_tampered_oracle_quarantines_peer (s : R2State)
+    (hTamper : s.oracleDigestIntact = false) :
+    peerReadAllowed s = false := by
+  cases s with
+  | mk os od ac re cr =>
+    subst hTamper
+    cases os <;> simp [peerReadAllowed, r2Accepted]
+
+/-! ## Pillar R3: Progent Monotonic Policy Confinement & FIDES Dual-Axis IFC Lattice -/
+
+inductive Integrity where
+  | trusted
+  | untrusted
+  deriving DecidableEq, Repr
+
+inductive Confidentiality where
+  | publicData
+  | restricted
+  deriving DecidableEq, Repr
+
+structure IfcLabel where
+  integrity : Integrity
+  confidentiality : Confidentiality
+  deriving DecidableEq, Repr
+
+def joinIntegrity : Integrity → Integrity → Integrity
+  | .trusted, .trusted => .trusted
+  | _, _ => .untrusted
+
+def joinConfidentiality : Confidentiality → Confidentiality → Confidentiality
+  | .publicData, .publicData => .publicData
+  | _, _ => .restricted
+
+def joinIfc (a b : IfcLabel) : IfcLabel :=
+  { integrity := joinIntegrity a.integrity b.integrity
+    confidentiality := joinConfidentiality a.confidentiality b.confidentiality }
+
+theorem fides_join_comm (a b : IfcLabel) : joinIfc a b = joinIfc b a := by
+  cases a with | mk ia ca =>
+  cases b with | mk ib cb =>
+  cases ia <;> cases ib <;> cases ca <;> cases cb <;> rfl
+
+theorem fides_join_assoc (a b c : IfcLabel) :
+    joinIfc (joinIfc a b) c = joinIfc a (joinIfc b c) := by
+  cases a with | mk ia ca =>
+  cases b with | mk ib cb =>
+  cases c with | mk ic cc =>
+  cases ia <;> cases ib <;> cases ic <;> cases ca <;> cases cb <;> cases cc <;> rfl
+
+theorem fides_join_idem (a : IfcLabel) : joinIfc a a = a := by
+  cases a with | mk ia ca =>
+  cases ia <;> cases ca <;> rfl
+
+/-- Quarantined typed extraction + endorsement elevates only Integrity, NEVER Confidentiality. -/
+def quarantineEndorse (lbl : IfcLabel) : IfcLabel :=
+  { integrity := .trusted, confidentiality := lbl.confidentiality }
+
+theorem fides_quarantine_preserves_confidentiality (lbl : IfcLabel) :
+    (quarantineEndorse lbl).confidentiality = lbl.confidentiality := rfl
+
+structure PolicyCeiling where
+  maxPrivilege : Nat
+  deriving DecidableEq, Repr
+
+def policyNarrowing (cur prop : PolicyCeiling) : Prop :=
+  prop.maxPrivilege ≤ cur.maxPrivilege
+
+theorem progent_narrowing_refl (p : PolicyCeiling) : policyNarrowing p p :=
+  Nat.le_refl _
+
+theorem progent_narrowing_trans (p1 p2 p3 : PolicyCeiling)
+    (h12 : policyNarrowing p1 p2) (h23 : policyNarrowing p2 p3) :
+    policyNarrowing p1 p3 :=
+  Nat.le_trans h23 h12
+
+def applyPolicyUpdate (cur prop : PolicyCeiling) (humanApproved : Bool) : PolicyCeiling :=
+  if prop.maxPrivilege ≤ cur.maxPrivilege then prop
+  else if humanApproved then prop
+  else cur
+
+/-- Progent asymmetric authority law: without explicit human approval, a dynamic
+    policy update can NEVER increase the privilege ceiling. -/
+theorem progent_update_never_expands_without_hitl (cur prop : PolicyCeiling) :
+    (applyPolicyUpdate cur prop false).maxPrivilege ≤ cur.maxPrivilege := by
+  unfold applyPolicyUpdate
+  split
+  · assumption
+  · simp
+
+structure R3SinkState where
+  ceiling : PolicyCeiling
+  argRequiredLevel : Nat
+  argLabel : IfcLabel
+  quarantinedEndorsed : Bool
+  sinkAuthorizedForSecret : Bool
+  deriving DecidableEq, Repr
+
+def r3SinkAllowed (s : R3SinkState) : Bool :=
+  decide (s.argRequiredLevel ≤ s.ceiling.maxPrivilege) &&
+    (decide (s.argLabel.integrity = .trusted) || s.quarantinedEndorsed) &&
+    (decide (s.argLabel.confidentiality = .publicData) || s.sinkAuthorizedForSecret)
+
+theorem fides_secret_never_flows_to_public_sink (s : R3SinkState)
+    (hSec : s.argLabel.confidentiality = .restricted)
+    (hPub : s.sinkAuthorizedForSecret = false) :
+    r3SinkAllowed s = false := by
+  cases s with
+  | mk ceil req lbl qe auth =>
+    cases lbl with
+    | mk integ conf =>
+      simp only at hSec
+      subst hSec; subst hPub
+      simp [r3SinkAllowed]
+
+/-! ## Pillar R4: BaxBench / CWEval Dual Functional + Dynamic Exploit Oracle -/
+
+structure R4State where
+  functionalPass : Bool
+  exploitAllBlocked : Bool
+  dynamicSandbox : Bool
+  probeFresh : Bool
+  maskedCrash : Bool
+  deriving DecidableEq, Repr
+
+def r4Promoted (s : R4State) : Bool :=
+  s.functionalPass && s.exploitAllBlocked && s.dynamicSandbox && s.probeFresh && (!s.maskedCrash)
+
+theorem r4_functional_only_cannot_promote (s : R4State)
+    (hExploitFail : s.exploitAllBlocked = false) :
+    r4Promoted s = false := by
+  cases s with
+  | mk fp eb ds pf mc =>
+    subst hExploitFail
+    cases fp <;> simp [r4Promoted]
+
+theorem r4_static_only_cannot_promote (s : R4State)
+    (hNoDyn : s.dynamicSandbox = false) :
+    r4Promoted s = false := by
+  cases s with
+  | mk fp eb ds pf mc =>
+    subst hNoDyn
+    cases fp <;> cases eb <;> simp [r4Promoted]
+
+/-! ## Pillar R6: Vericoding Proof-Synthesis Integrity & Escape-Hatch Firewall -/
+
+structure R6State where
+  specHashIntact : Bool
+  escapeHatchFree : Bool
+  kernelAccepted : Bool
+  digestMatches : Bool
+  treeDepth : Nat
+  deriving DecidableEq, Repr
+
+def r6Admitted (s : R6State) : Bool :=
+  s.specHashIntact && s.escapeHatchFree && s.kernelAccepted && s.digestMatches &&
+    decide (s.treeDepth ≤ 3)
+
+theorem r6_escape_hatch_prunes_candidate (s : R6State)
+    (hHatch : s.escapeHatchFree = false) :
+    r6Admitted s = false := by
+  cases s with
+  | mk si eh ka dm td =>
+    subst hHatch
+    cases si <;> simp [r6Admitted]
+
+theorem r6_admitted_implies_spec_intact_and_bounded (s : R6State)
+    (hAdm : r6Admitted s = true) :
+    s.specHashIntact = true ∧
+      s.escapeHatchFree = true ∧
+      s.kernelAccepted = true ∧
+      s.digestMatches = true ∧
+      s.treeDepth ≤ 3 := by
+  cases s with
+  | mk si eh ka dm td =>
+    cases si <;> cases eh <;> cases ka <;> cases dm <;>
+      simp_all [r6Admitted]
+
+/-! ## Pillars R7 / R8: Unified 5-Pillar Fail-Closed Conjunction Gate -/
+
+structure UnifiedFrontierBundle where
+  r1 : R1State
+  r2 : R2State
+  r3 : R3SinkState
+  r4 : R4State
+  r6 : R6State
+  deriving DecidableEq, Repr
+
+def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
+  r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 && r4Promoted b.r4 && r6Admitted b.r6
+
+theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
+    unifiedGateAdmit b = true ↔
+      (r1Admitted b.r1 = true ∧
+       r2Accepted b.r2 = true ∧
+       r3SinkAllowed b.r3 = true ∧
+       r4Promoted b.r4 = true ∧
+       r6Admitted b.r6 = true) := by
+  simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
+
+end DeterministicEngineering.Engineering.FrontierDefenseSoundness

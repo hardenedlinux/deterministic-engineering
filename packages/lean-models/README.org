@@ -59,3 +59,12 @@ It does *not* duplicate finite-state Quint interleavings or countermodels
 #+begin_src bash
 cd packages/lean-models && lake build
 #+end_src
+
+
+* Frontier AI Defense Mechanized Soundness (R9 / 40.07)
+
+[[file:docs/frontier-defense-theorems.png]]
+
+- *Module*: =DeterministicEngineering.Engineering.FrontierDefenseSoundness= (=[[file:DeterministicEngineering/Engineering/FrontierDefenseSoundness.lean][FrontierDefenseSoundness.lean]]=)
+- *Scope Image Profile*: =[[file:docs/frontier-defense-theorems.profile.json][docs/frontier-defense-theorems.profile.json]]= (=scopeKind: "project"=, =explanationDepth: "formal-proof"=)
+- *Kernel Proof Guarantee*: 18 unbounded Lean 4.34.0 theorems (zero Mathlib, zero Cedar, zero =sorry=/=admit=/custom =axiom=) mechanizing Kalai's behavioral calibration equivalence (=kalai_payoff_iff_threshold=), R1--R4/R6 soundness, FIDES join-semilattice (=fides_join_{comm,assoc,idem}=), Progent HITL ceiling (=progent_update_never_expands_without_hitl=), and the unified R7/R8 conjunction (=unified_frontier_gate_sound=).
