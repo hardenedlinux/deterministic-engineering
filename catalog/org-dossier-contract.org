@@ -1,0 +1,151 @@
+:PROPERTIES:
+:ID: de-org-dossier-contract-root
+:CONTRACT_ID: de.detection-dossier-contract.v1
+:CONTRACT_REVISION: 1
+:PROJECT_ID: deterministic-engineering
+:TARGET_CONTRACT_ID: de.detection-dossier.v1
+:TARGET_CONTRACT_REVISION: 1
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: Deterministic Engineering — Detection Dossier Org Contract (Orgize Native + Contract-Locked Structure + LLM-Mined Content)
+#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-dossier-contract.v1
+#+DESCRIPTION: Declarative Orgize Org Contract dispatched via lambda-aitia to calibrate LLM generation and mechanically validate `.org` defect dossiers via `org-source-contract-definitions` + `org-contract-evaluate-definition` + DE `:clan/poo/type` contracts.
+
+* Contract-Locked Root Properties
+:PROPERTIES:
+:ID: dossier-contract-root-props
+:SLOT_MODE: contract-locked
+:REQUIRED_ROOT_PROPS: ID, CONTRACT_ID, CONTRACT_REVISION, DETECTION_ID, RULE_ID, SUBDOMAIN, PROFILE, PATHOLOGY, DE_MODULE, TARGET_REPO, TARGET_COMMIT, TARGET_FILE, TARGET_LINES, SEVERITY, STATUS
+:ALLOWED_STATUSES: CONFIRMED_AND_PROVEN, FIXED_AND_VERIFIED, CONFIRMED_AND_RECORDED, REFUTED
+:ALLOWED_SEVERITIES: critical, high, medium
+:END:
+Every detection dossier `.org` file MUST begin with a root `:PROPERTIES:` drawer containing every key in `:REQUIRED_ROOT_PROPS:`.
+- `:CONTRACT_ID:` MUST equal `de.detection-dossier.v1` and `:CONTRACT_REVISION:` MUST equal `1`.
+- `:DETECTION_ID:` MUST satisfy `DeDetectionIdType` (`DET-YYYY-NNN`).
+- `:RULE_ID:` MUST satisfy `DeRuleIdType` and be registered in `catalog/rule-id-contract.org`.
+- `:SUBDOMAIN:`, `:PROFILE:`, `:PATHOLOGY:`, and `:DE_MODULE:` MUST match the Rule-ID's declared binding in `catalog/rule-id-contract.org` and `catalog/engineering-library.org`.
+
+* Contract-Locked Section Skeleton & LLM-Mined Slots
+:PROPERTIES:
+:ID: dossier-contract-sections
+:REQUIRED_SECTIONS: Summary, Root Cause Code, Discovery & 9-Layer Execution Evidence, Candidate Fix Pattern, Nine-Pillar Verification Checklist
+:REQUIRED_PILLARS: PR01, PR02, PR03, PR04, PR05, PR06, PR07, PR08, PR09
+:REQUIRE_CODE_BLOCK: true
+:END:
+Section structure is locked by this Org Contract; prose, grounded code citations, formal ITF digests, candidate diffs, and per-pillar evidence inside each section are autonomously mined and filled by the LLM (`:SLOT_MODE: llm-mined`).
+
+* Native Orgize Contract Definition
+:PROPERTIES:
+:ID: contract-de-detection-dossier
+:CONTRACT_ID: contract.de-detection-dossier.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "de-dossier.require-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "ID"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :ID:")
+  (fix "Add :ID: det-YYYY-NNN to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-contract-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "CONTRACT_ID"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :CONTRACT_ID: de.detection-dossier.v1")
+  (fix "Add :CONTRACT_ID: de.detection-dossier.v1 to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-contract-revision" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "CONTRACT_REVISION"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :CONTRACT_REVISION: 1")
+  (fix "Add :CONTRACT_REVISION: 1 to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-detection-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "DETECTION_ID"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :DETECTION_ID: matching DET-YYYY-NNN")
+  (fix "Add :DETECTION_ID: DET-YYYY-NNN to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-rule-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "RULE_ID"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :RULE_ID: registered in de.rule-id-contract.v1")
+  (fix "Add a canonical :RULE_ID: from catalog/rule-id-contract.org to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-subdomain" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "SUBDOMAIN"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :SUBDOMAIN: matching :RULE_ID:")
+  (fix "Add :SUBDOMAIN: matching the rule's subdomain to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-profile" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "PROFILE"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :PROFILE: matching :SUBDOMAIN:")
+  (fix "Add :PROFILE: (e.g. de/profile/concurrency) to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-pathology" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "PATHOLOGY"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :PATHOLOGY: (P1-masking..P4-bloat)")
+  (fix "Add :PATHOLOGY: matching :RULE_ID: to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-de-module" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "DE_MODULE"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :DE_MODULE: from catalog/engineering-library.org")
+  (fix "Add :DE_MODULE: to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-target-provenance" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "TARGET_COMMIT"))
+  (expect exactly 1)
+  (message "Detection dossier must pin root :TARGET_COMMIT:")
+  (fix "Add :TARGET_COMMIT: <git-sha> to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-dossier.require-status" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "STATUS"))
+  (expect exactly 1)
+  (message "Detection dossier must declare root :STATUS:")
+  (fix "Add :STATUS: CONFIRMED_AND_PROVEN (or FIXED_AND_VERIFIED / CONFIRMED_AND_RECORDED / REFUTED)"))
+
+(assert-org-element "de-dossier.require-grounded-src-block" error
+  (bindings)
+  (org-elements src-block (descendant-of scope))
+  (expect at-least 1)
+  (message "Detection dossier must include at least one grounded #+begin_src code snippet")
+  (fix "Include the exact offending source lines inside a #+begin_src ... #+end_src block"))
+#+end_src

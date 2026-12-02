@@ -1,0 +1,577 @@
+:PROPERTIES:
+:ID: de-rule-id-contract-root
+:CONTRACT_ID: de.rule-id-contract.v1
+:CONTRACT_REVISION: 1
+:PROJECT_ID: deterministic-engineering
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: Deterministic Engineering — Declarative Rule-ID, Subdomain & Profile Schema Contract
+#+PROPERTY: CATALOG_SCHEMA deterministic-engineering.rule-id-contract.v1
+#+DESCRIPTION: Single declarative source of truth binding every scanner & audit Rule-ID to its canonical Subdomain, Profile, Pathology (P1-P4), Severity, and DE Module. Loaded dynamically at runtime by lambda-aitia from DE_LIBRARY_ROOT/DE_LIBRARY_REV. No ad-hoc or unregistered Rule-IDs are permitted.
+
+* Rule-ID Grammar & Naming Invariants
+:PROPERTIES:
+:ID: de-rule-id-grammar
+:RULE_ID_REGEX: ^[A-Z]{3,5}-P[1-4]-[A-Z0-9]+(-[A-Z0-9]+)*$
+:DETECTION_ID_REGEX: ^DET-[0-9]{4}-[0-9]{3,}$
+:END:
+Every Rule-ID emitted by a DE/AITIA scanner or cited in an Org detection dossier MUST be registered below and follow `<PREFIX>-P<1|2|3|4>-<UPPER-KEBAB-SLUG>`, where `<PREFIX>` matches its Subdomain's `:RULE_PREFIX:` (or declared `:ALIAS_PREFIX:`) and `P<n>` matches its `:PATHOLOGY:` (`P1-masking` -> `P1`, `P2-misplaced` -> `P2`, `P3-over-blocking` -> `P3`, `P4-bloat` -> `P4`).
+
+* Subdomain & Profile Registry
+
+** Subdomain: adp-core
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:RULE_PREFIX: ADP
+:ALLOWED_PATHOLOGIES: P1-masking, P3-over-blocking, P4-bloat
+:DEFAULT_TOGGLE: on
+:END:
+Core AI Anti-Defensive-Programming boundaries: silent fallback masking, global cache purges, and verification floor weakening.
+
+** Subdomain: concurrency
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:RULE_PREFIX: CONC
+:ALLOWED_PATHOLOGIES: P2-misplaced
+:DEFAULT_TOGGLE: on
+:END:
+Async/sync lock discipline, cancellation safety, backpressure, atomic memory ordering, structured task containment, and check-then-act races.
+
+** Subdomain: storage-durability
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: storage-durability
+:PROFILE: de/profile/storage-durability
+:RULE_PREFIX: STOR
+:ALLOWED_PATHOLOGIES: P2-misplaced
+:DEFAULT_TOGGLE: auto
+:END:
+Crash-safe temp+fsync+rename atomic persistence and WAL/journal checksum-verified replay durability.
+
+** Subdomain: memory-safety
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: memory-safety
+:PROFILE: de/profile/memory-safety
+:RULE_PREFIX: MEM
+:ALLOWED_PATHOLOGIES: P2-misplaced
+:DEFAULT_TOGGLE: auto
+:END:
+C/C++ heap ownership lifecycle, pointer aliasing/self-assignment safety, and bounded copy/formatting APIs.
+
+** Subdomain: api-contracts
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: api-contracts
+:PROFILE: de/profile/api-contracts
+:RULE_PREFIX: API
+:ALLOWED_PATHOLOGIES: P1-masking, P2-misplaced
+:DEFAULT_TOGGLE: on
+:END:
+Public API precondition validation, sentinel missing-key contracts, and fail-closed boundary behavior.
+
+** Subdomain: parser-codec
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: parser-codec
+:PROFILE: de/profile/parser-codec
+:RULE_PREFIX: PARS
+:ALLOWED_PATHOLOGIES: P1-masking, P2-misplaced
+:DEFAULT_TOGGLE: auto
+:END:
+Parser boundedness, explicit truncation signaling, and lossless escaping/decoding roundtrip contracts.
+
+** Subdomain: sandbox-confinement
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: sandbox-confinement
+:PROFILE: de/profile/sandbox-confinement
+:RULE_PREFIX: SBOX
+:ALLOWED_PATHOLOGIES: P2-misplaced
+:DEFAULT_TOGGLE: auto
+:END:
+Subprocess pipe capture, canonical path confinement, option delimiters, and consumption-time authority fencing.
+
+** Subdomain: distributed-consensus
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: distributed-consensus
+:PROFILE: de/profile/distributed-consensus
+:RULE_PREFIX: CONS
+:ALLOWED_PATHOLOGIES: P2-misplaced
+:DEFAULT_TOGGLE: auto
+:END:
+Monotonic leader term fencing, durable vote persistence, and quorum intersection safety.
+
+** Subdomain: search-indexing
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: search-indexing
+:PROFILE: de/profile/search-indexing
+:RULE_PREFIX: SRCH
+:ALLOWED_PATHOLOGIES: P3-over-blocking
+:DEFAULT_TOGGLE: auto
+:END:
+Search index snapshot generation pinning, bounded pattern/file reads, and stale-generation rejection.
+
+** Subdomain: governance-closure
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: governance-closure
+:PROFILE: de/profile/governance-closure
+:RULE_PREFIX: GOV
+:ALLOWED_PATHOLOGIES: P4-bloat
+:DEFAULT_TOGGLE: on
+:END:
+Nine-Pillar (PR01-PR09) rigorous engineering closure, black-box oracle integrity, and anti-cheating verification.
+
+** Subdomain: compiler-soundness
+:PROPERTIES:
+:ENTRY_KIND: subdomain-profile
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:RULE_PREFIX: COMP
+:ALLOWED_PATHOLOGIES: P1-masking, P2-misplaced, P4-bloat
+:DEFAULT_TOGGLE: auto
+:END:
+Typed compiler lowering soundness, protected construction/lazy lifecycles, O1 guard hoisting/footprint aliasing, cross-module SSXI epoch fencing, and Aeneas LLBC/Typed-IR TCB integrity.
+
+* Canonical Rule-ID Registry
+
+** ADP-P1-PY-SILENT-EXCEPT
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-PY-SILENT-EXCEPT
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:LANGUAGES: python
+:END:
+Python bare `except:` or silent `except Exception: pass/return None` error swallowing.
+
+** ADP-P1-RUST-SILENT-FALLBACK
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-RUST-SILENT-FALLBACK
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:LANGUAGES: rust
+:END:
+Rust `Result::unwrap_or_default()`, `.ok().unwrap_or(...)`, or `Err(_) => Ok(())` silent error masking.
+
+** ADP-P1-GO-SILENT-ERROR
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-GO-SILENT-ERROR
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:LANGUAGES: go
+:END:
+Go silent `_ = err`, `recover()`, or `err != nil { return nil }` error swallowing.
+
+** ADP-P1-TS-SILENT-CATCH
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-TS-SILENT-CATCH
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:LANGUAGES: typescript, javascript
+:END:
+TypeScript/JavaScript empty `catch {}` or success-shaped fallback return on error.
+
+** ADP-P1-CPP-SILENT-CATCH
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-CPP-SILENT-CATCH
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:LANGUAGES: c, cpp
+:END:
+C++ empty `catch (...) {}` or zero-status masking of arbitrary exceptions.
+
+** ADP-P1-SCHEME-SILENT-CATCH
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-SCHEME-SILENT-CATCH
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: adp-p1-silent-fallback-on-defect
+:LANGUAGES: scheme
+:END:
+Scheme `(ignore-errors ...)` or `(with-catch (lambda (_) #f) ...)` silent failure collapse.
+
+** ADP-P1-CONTRACT-MISSING-KEY
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P1-CONTRACT-MISSING-KEY
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: bounded-cache-invariants
+:LANGUAGES: python, rust, go, typescript
+:END:
+Cache/map API silently returning null/None or mutating state on missing key or non-positive capacity instead of raising/returning explicit error.
+
+** ADP-P3-GLOBAL-CACHE-PURGE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P3-GLOBAL-CACHE-PURGE
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P3-over-blocking
+:SEVERITY: medium
+:DE_MODULE: adp-p3-global-purge-and-overblocking
+:LANGUAGES: python, rust, go
+:END:
+Over-broad global `.clear()` invalidation in cache/store/index paths.
+
+** ADP-P4-FLOOR-SUPPRESSION
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: ADP-P4-FLOOR-SUPPRESSION
+:SUBDOMAIN: adp-core
+:PROFILE: de/profile/adp-core
+:PATHOLOGY: P4-bloat
+:SEVERITY: medium
+:DE_MODULE: adp-p4-floor-weakening-and-test-suppression
+:LANGUAGES: python, rust, typescript, javascript, c, cpp
+:END:
+Verification floor weakening via unwitnessed test skips, blanket lint/type ignores, or `#define NDEBUG`.
+
+** CONC-P2-UNBOUNDED-CONCURRENCY
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-UNBOUNDED-CONCURRENCY
+:ALIASES: ADP-P2-UNBOUNDED-CONCURRENCY
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: async-cancellation-and-backpressure
+:LANGUAGES: rust
+:END:
+Unbounded channel admission or blocking sleep undermining backpressure and cooperative scheduling.
+
+** CONC-P2-UNBOUNDED-READ
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-UNBOUNDED-READ
+:ALIASES: ADP-P2-UNBOUNDED-READ
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: adp-p2-premature-permit-release
+:LANGUAGES: rust
+:END:
+Unbounded `read_to_end` without preceding `.take(cap)` memory reservation envelope.
+
+** CONC-P2-LOCK-ACROSS-AWAIT
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-LOCK-ACROSS-AWAIT
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: async-cancellation-and-backpressure
+:LANGUAGES: rust
+:END:
+Synchronous mutex/rwlock guard held across an `.await` suspension point inside async code.
+
+** CONC-P2-BLOCKING-IN-ASYNC
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-BLOCKING-IN-ASYNC
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: async-cancellation-and-backpressure
+:LANGUAGES: rust, python
+:END:
+Blocking OS sleep, filesystem I/O, HTTP, or subprocess wait executed directly inside an async executor task.
+
+** CONC-P2-POISONED-LOCK-SWALLOW
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-POISONED-LOCK-SWALLOW
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: state-machine-concurrency-toctou
+:LANGUAGES: rust
+:END:
+`if let Ok(...) = lock.write()/read()/lock()` or `.lock().ok()` silently skipping critical-section mutations on lock poison.
+
+** CONC-P2-RELAXED-ATOMIC-SYNC
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-RELAXED-ATOMIC-SYNC
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: parallel-epoch-and-hazard-reclamation
+:LANGUAGES: rust
+:END:
+`Ordering::Relaxed` used on cross-thread synchronization/state/epoch atomic transitions requiring Acquire-Release fencing.
+
+** CONC-P2-TOCTOU-LOCK-UPGRADE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-TOCTOU-LOCK-UPGRADE
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: state-machine-concurrency-toctou
+:LANGUAGES: rust, python, go
+:END:
+Read-to-write lock upgrade gap or check-then-act state mutation spanning an async `await` suspension boundary.
+
+** CONC-P2-DETACHED-TASK-NO-HANDLE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-DETACHED-TASK-NO-HANDLE
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: concurrency-task-pool-cancellation
+:LANGUAGES: rust, python, go
+:END:
+Fire-and-forget spawned task or goroutine with discarded handle lacking structured cancellation/error collection.
+
+** CONC-P2-SELECT-CANCEL-UNSAFE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-SELECT-CANCEL-UNSAFE
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: async-cancellation-and-backpressure
+:LANGUAGES: rust
+:END:
+Non-cancel-safe future (`read_exact`, `write_all`, `read_to_end`, `read_line`, `flush`) polled directly inside `tokio::select!`.
+
+** CONC-P2-PY-LOCK-MISUSE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: CONC-P2-PY-LOCK-MISUSE
+:SUBDOMAIN: concurrency
+:PROFILE: de/profile/concurrency
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: concurrency-singleflight-cancellation
+:LANGUAGES: python
+:END:
+Synchronous `threading.Lock` acquired inside `async def` or raw `.acquire()` without `finally: .release()`.
+
+** MEM-P2-C-UNBOUNDED-COPY
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: MEM-P2-C-UNBOUNDED-COPY
+:ALIASES: ADP-P2-C-UNBOUNDED-COPY
+:SUBDOMAIN: memory-safety
+:PROFILE: de/profile/memory-safety
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: c-memory-lifecycle
+:LANGUAGES: c, cpp
+:END:
+Unbounded C string copy/formatting API call lacking explicit destination capacity envelope.
+
+** MEM-P2-C-POINTER-ALIASING
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: MEM-P2-C-POINTER-ALIASING
+:SUBDOMAIN: memory-safety
+:PROFILE: de/profile/memory-safety
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: c-memory-lifecycle
+:LANGUAGES: c, cpp
+:END:
+C/C++ self-assignment pointer aliasing or allocation-failure dangling pointer defect.
+
+** STOR-P2-NON-ATOMIC-WRITE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: STOR-P2-NON-ATOMIC-WRITE
+:SUBDOMAIN: storage-durability
+:PROFILE: de/profile/storage-durability
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: storage-atomic-persistence-fsync
+:LANGUAGES: rust, go, python
+:END:
+In-place truncating write to durable state/config/checkpoint/ledger path without sibling temp file and atomic rename.
+
+** STOR-P2-MISSING-FSYNC
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: STOR-P2-MISSING-FSYNC
+:SUBDOMAIN: storage-durability
+:PROFILE: de/profile/storage-durability
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: storage-atomic-persistence-fsync
+:LANGUAGES: rust, go, python
+:END:
+Atomic rename of durable state file without preceding `sync_all`/`sync_data`/`fsync` durability barrier.
+
+** STOR-P2-WAL-UNCHECKED-TAIL
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: STOR-P2-WAL-UNCHECKED-TAIL
+:SUBDOMAIN: storage-durability
+:PROFILE: de/profile/storage-durability
+:PATHOLOGY: P2-misplaced
+:SEVERITY: high
+:DE_MODULE: storage-wal-crash-recovery
+:LANGUAGES: rust, go, python, c, cpp
+:END:
+WAL/journal replay reader decoding records without explicit checksum/CRC integrity verification.
+
+** PARS-P1-SILENT-TRUNCATION
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: PARS-P1-SILENT-TRUNCATION
+:SUBDOMAIN: parser-codec
+:PROFILE: de/profile/parser-codec
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: parser-boundedness-and-truncation
+:LANGUAGES: rust, go, python, c, cpp, typescript
+:END:
+Parser/codec silently dropping or truncating input hunks/frames without surfacing an explicit status flag or error.
+
+** COMP-P2-GERBIL-UNCHECKED-LOWERING
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-UNCHECKED-LOWERING
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-unchecked-lowering-and-init-escape
+:LANGUAGES: scheme, c
+:END:
+Emitting `##unchecked-structure-ref`, `##unchecked-structure-set!`, or `(declare (not safe))` / `IRCallUnchecked` without a verified layout/sealing/operand-hoisting proof obligation.
+
+** COMP-P2-GERBIL-INIT-ESCAPE
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-INIT-ESCAPE
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-unchecked-lowering-and-init-escape
+:LANGUAGES: scheme
+:END:
+Unsealed receiver escaping protected construction (or uninitialized `#f` / `lazy` slot dereference, shifted child C3 slot offset, or static inlining of a `rebind: #t` initializer).
+
+** COMP-P2-GERBIL-GUARD-ALIAS-TOCTOU
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-GUARD-ALIAS-TOCTOU
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-guard-hoist-footprint-and-continuation
+:LANGUAGES: scheme
+:END:
+O1 guard hoisting or check elimination reusing stale type/slot facts across mutable alias writes, non-zero-trip-safe predicates, or `call/cc` continuation reentry.
+
+** COMP-P2-GERBIL-SSXI-EPOCH-DRIFT
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-SSXI-EPOCH-DRIFT
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-ssxi-epoch-and-worker-isolation
+:LANGUAGES: scheme
+:END:
+Separate-compilation SSXI metadata reused across mutated module/layout/rebind epochs or poisoned parallel compiler worker `IRSession` state.
+
+** COMP-P1-DEBUG-ONLY-ADMISSION-MASK
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P1-DEBUG-ONLY-ADMISSION-MASK
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P1-masking
+:SEVERITY: high
+:DE_MODULE: compiler-escape-hatch-and-aeneas-tcb-integrity
+:LANGUAGES: scheme
+:END:
+Required source-admission rejection (`raise-compile-error` / `raise-syntax-error`) trapped inside removable `with-debug` blocks, masking invalid programs in release builds.
+
+** COMP-P4-COMPILER-ESCAPE-HATCH
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P4-COMPILER-ESCAPE-HATCH
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P4-bloat
+:SEVERITY: high
+:DE_MODULE: compiler-escape-hatch-and-aeneas-tcb-integrity
+:LANGUAGES: scheme, rust, lean4
+:END:
+Unverified `@unsafe`/`@effect`/`@type-assert` self-certification, Aeneas/Lean proof escape hatch (`sorry`/`axiom`/`native_decide`), or `Host/SUT` oracle contamination.
+
+* Native Org Contract Assertions (agentic-ai-lab org-contract compatible)
+:PROPERTIES:
+:ID: contract-de-rule-id-policy
+:CONTRACT_ID: contract.de-rule-id-policy.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "de-rule-id.require-contract-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "CONTRACT_ID"))
+  (expect exactly 1)
+  (message "DE Rule-ID Contract must declare root :CONTRACT_ID:")
+  (fix "Add :CONTRACT_ID: de.rule-id-contract.v1 to the root :PROPERTIES: drawer"))
+
+(assert-org-element "de-rule-id.require-project-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "PROJECT_ID"))
+  (expect exactly 1)
+  (message "DE Rule-ID Contract must declare root :PROJECT_ID:")
+  (fix "Add :PROJECT_ID: deterministic-engineering to the root :PROPERTIES: drawer"))
+#+end_src
