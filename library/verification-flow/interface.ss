@@ -14,7 +14,8 @@
         "syntax.ss"
         "dynamic-dag.ss"
         (rename-in "monitoring-projection.ss"
-                   (project-nine-pillar-monitoring mp-project-nine-pillar-monitoring))
+                   (project-nine-pillar-monitoring mp-project-nine-pillar-monitoring)
+                   (project-adaptive-hunting-monitoring mp-project-adaptive-hunting-monitoring))
         "trace-conformance.ss"
         (prefix-in "nine-pillars.ss" np-))
 (export VerificationFlow)
@@ -81,10 +82,16 @@
         project-nine-pillar-monitoring: mp-project-nine-pillar-monitoring
         dossier->org-report: np-dossier->org-report
         parse-nine-pillars-org-bindings: np-parse-nine-pillars-org-bindings
+        trace-conformance-catalog: TraceConformanceCatalog
+        lookup-trace-conformance-spec: lookup-trace-conformance-spec
         trace-conformance-program: TraceConformanceProgram
         evaluate-trace-conformance-closure: evaluate-trace-conformance-closure
         evaluate-runtime-trace-transitions: evaluate-runtime-trace-transitions
         align-itf-and-runtime-traces-lcs: align-itf-and-runtime-traces-lcs
+        project-trace-conformance-context-org: project-trace-conformance-context-org
+        trace-conformance-dossier->org-report: trace-conformance-dossier->org-report
+        enrich-monitoring-with-trace-conformance: enrich-monitoring-with-trace-conformance
+        project-adaptive-hunting-monitoring: mp-project-adaptive-hunting-monitoring
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId
                        method-family: VerificationMethodFamilyType

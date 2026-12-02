@@ -43,14 +43,20 @@ package AdaptiveFormalHuntingArchitecture {
         attribute zeroArbitraryEval : Boolean;
         attribute ascentMrAdmitted : Boolean;
         attribute ascentArAdmitted : Boolean;
+        attribute ascentPrAdmitted : Boolean;
+        attribute ascentTcAdmitted : Boolean;
         attribute funflowDagAcyclic : Boolean;
         attribute triggersDeFormalLibrary : Boolean;
+        attribute projectsZone1OrgContext : Boolean;
         assert constraint dynamicDagSoundness {
             zeroArbitraryEval
             and ascentMrAdmitted
             and ascentArAdmitted
+            and ascentPrAdmitted
+            and ascentTcAdmitted
             and funflowDagAcyclic
             and triggersDeFormalLibrary
+            and projectsZone1OrgContext
         }
     }
 
@@ -60,6 +66,7 @@ package AdaptiveFormalHuntingArchitecture {
         attribute zeroTargetRepoMutation : Boolean;
         attribute validatesRuntimeTraceAgainstOverlay : Boolean;
         attribute rejectsJunkFormalization : Boolean;
+        attribute rejectsShadowImportOnlyCounterexample : Boolean;
         attribute rejectsConstantStateTraceProbe : Boolean;
         attribute enforcesItfValueLevelAlignment : Boolean;
         attribute enforcesDualFunctionalExploitOracle : Boolean;
@@ -69,6 +76,7 @@ package AdaptiveFormalHuntingArchitecture {
             and zeroTargetRepoMutation
             and validatesRuntimeTraceAgainstOverlay
             and rejectsJunkFormalization
+            and rejectsShadowImportOnlyCounterexample
             and rejectsConstantStateTraceProbe
             and enforcesItfValueLevelAlignment
             and enforcesDualFunctionalExploitOracle

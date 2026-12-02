@@ -64,11 +64,17 @@ and exported directly on =VerificationFlow= in
   (=:CUSTOM_ID: PR01..PR09=, =:PILLAR_ID:=, =:REQUIRED_WITNESS:=,
   =:REFUSAL_CONDITION:=) ready for direct =context-system= Zone-1 KV-Prefix
   injection without P4 bloat.
-- *Triple-Gate Fun-Flow DAG Admission*:
+- *Quad-Gate Fun-Flow DAG Admission & Unified Monitoring Projection*:
   [[file:../../../library/verification-flow/dynamic-dag.ss][dynamic-dag.ss]]
   executes =MR= + =AR= + optional =PR01=–=PR09= (activated via
-  =ninePillarDossier= or factor ="require-nine-pillar-closure"=, preserving 100%
-  backward compatibility for existing =lambda-aitia= callers).
+  =ninePillarDossier= or factor ="require-nine-pillar-closure"=) + optional
+  Phase 6 =TC01=–=TC08= ([[file:../../../library/verification-flow/trace-conformance.ss][trace-conformance.ss]], activated via
+  =traceConformanceDossier= or factor ="require-trace-conformance"=, preserving
+  100% backward compatibility for existing =lambda-aitia= callers), and projects
+  both =nine-pillar-context-org= and =trace-conformance-context-org=.
+  =project-adaptive-hunting-monitoring= on =VerificationFlow= composes Yuanxu/ASP
+  monitoring, =PR01=–=PR09=, and =TC01=–=TC08= into a single
+  =combined-zone1-org-context= with =action-authorized?: #f=.
 - *Self-Bootstrapping Formal Model & 1:1 Static Binding*:
   [[file:../../../packages/quint-models/engineering/defense/nine-pillar-engineering-closure/NinePillarEngineeringClosure.qnt][NinePillarEngineeringClosure.qnt]]
   (registered in

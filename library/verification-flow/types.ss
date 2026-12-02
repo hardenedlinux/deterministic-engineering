@@ -183,9 +183,15 @@
             project-nine-pillar-monitoring: [Any]
             dossier->org-report: [Any]
             parse-nine-pillars-org-bindings: [Any]
+            trace-conformance-catalog: [Any]
+            lookup-trace-conformance-spec: [Any]
             trace-conformance-program: [Object]
             evaluate-trace-conformance-closure: [Any]
             evaluate-runtime-trace-transitions: [Any]
             align-itf-and-runtime-traces-lcs: [Any]
+            project-trace-conformance-context-org: [Any]
+            trace-conformance-dossier->org-report: [Any]
+            enrich-monitoring-with-trace-conformance: [Any]
+            project-adaptive-hunting-monitoring: [Any]
             contracts: [Object])
     'identity 'verification-flow/scope))

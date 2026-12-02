@@ -8,7 +8,7 @@
 (import :std/test
         :clan/poo/object
         (only-in :clan/poo/type validate)
-        (only-in :gerbil/core string-contains)
+        (only-in :gerbil/core string-contains string-split)
         (only-in :std/io/file read-file-string)
         (only-in :tao3k/yuanxu/testing yuanxu-test-case)
         (only-in "../../../support/repo-paths.ss" resolve-repo-root)
@@ -19,10 +19,16 @@
 
 (def vf-exports (.get VerificationFlow core exports))
 (def vf-scope-contract (.get VerificationFlow core scope-contract))
+(def tc-catalog (.get vf-exports trace-conformance-catalog))
+(def lookup-tc-spec (.get vf-exports lookup-trace-conformance-spec))
 (def tc-program (.get vf-exports trace-conformance-program))
 (def evaluate-trace-conformance-closure (.get vf-exports evaluate-trace-conformance-closure))
 (def evaluate-runtime-trace-transitions (.get vf-exports evaluate-runtime-trace-transitions))
 (def align-itf-and-runtime-traces-lcs (.get vf-exports align-itf-and-runtime-traces-lcs))
+(def project-tc-context-org (.get vf-exports project-trace-conformance-context-org))
+(def tc-dossier->org-report (.get vf-exports trace-conformance-dossier->org-report))
+(def project-adaptive-hunting-monitoring (.get vf-exports project-adaptive-hunting-monitoring))
+(def lookup-formal-library (.get vf-exports lookup-formal-library))
 (def evaluate-dynamic-dag (.get vf-exports evaluate-dynamic-dag))
 
 (def repo-root (resolve-repo-root))
@@ -84,19 +90,26 @@
           tc05_finding tc06_finding tc07_finding tc08_finding
           tc_finding trace_conformance_admitted))
 
-      ;; SysML v2 architectural SSOT declares every corresponding BidirectionalTraceConformance & R3 constraint.
+      ;; SysML v2 architectural SSOT declares every corresponding BidirectionalTraceConformance, Quad-Gate & R3 constraint.
       (def sysml-src (read-file-string sysml-path))
+      (check-equal? (length tc-catalog) 8)
+      (for-each
+        (lambda (spec)
+          (check (object? (lookup-tc-spec (.get spec rule-id))) => #t)
+          (check (object? (lookup-tc-spec (.get spec control-id))) => #t)
+          (check (object? (lookup-formal-library (.get spec formal-model-ref))) => #t)
+          (for-each
+            (lambda (attr)
+              (check-equal? (and (string-contains sysml-src attr) #t) #t))
+            (string-split (.get spec sysml-attr) #\,)))
+        tc-catalog)
       (for-each
         (lambda (tok)
           (check-equal? (and (string-contains sysml-src tok) #t) #t))
-        '("runsOnlyInIsolatedWorktree"
-          "enforcesNonoKernelBlockNet"
-          "zeroTargetRepoMutation"
-          "rejectsJunkFormalization"
-          "rejectsConstantStateTraceProbe"
-          "enforcesItfValueLevelAlignment"
-          "enforcesDualFunctionalExploitOracle"
-          "enforcesR3MonotonicArgumentConfinement")))
+        '("ascentPrAdmitted"
+          "ascentTcAdmitted"
+          "projectsZone1OrgContext"
+          "rejectsShadowImportOnlyCounterexample")))
 
     (yuanxu-test-case "P4-T1 anti-constant-state evaluator & P4-T2 exact 2-row DP LCS value alignment"
       ;; Positive P4-T1: genuine transitions across activeEpoch & staleOverwrite
@@ -238,6 +251,7 @@
       (check-equal? (.get ok-quad-res admitted?) #t)
       (check-equal? (.get ok-quad-res tc-findings) '())
       (check-equal? (length (.get ok-quad-res funflow-waves)) 1)
+      (check-equal? (and (string-contains (.get ok-quad-res trace-conformance-context-org) ":CUSTOM_ID: TC06") #t) #t)
       (check-equal? (.get ok-quad-res action-authorized?) #f)
 
       ;; 4. Value-divergent P4-T2 trace blocks Quad-Gate DAG admission and zeroes FunFlow waves.
@@ -252,4 +266,61 @@
       (check-equal? (.get bad-quad-res tc-admitted?) #f)
       (check-equal? (.get bad-quad-res admitted?) #f)
       (check-equal? (.get bad-quad-res funflow-waves) '())
-      (check-equal? (has-tc-rule? (.get bad-quad-res tc-findings) "TC06") #t))))
+      (check-equal? (has-tc-rule? (.get bad-quad-res tc-findings) "TC06") #t))
+
+    (yuanxu-test-case "Zone-1 Org projection, Magit human-sovereign Org report & unified project-adaptive-hunting-monitoring"
+      ;; 1. Zone-1 Org projection trims optional rules cleanly and pins :ACTION_AUTHORIZED: false
+      (def full-org (project-tc-context-org subject: "marlin-mygo"))
+      (check-equal? (and (string-contains full-org ":SCHEMA: deterministic-engineering.trace-conformance-context-org.v1") #t) #t)
+      (check-equal? (and (string-contains full-org ":ACTION_AUTHORIZED: false") #t) #t)
+      (check-equal? (and (string-contains full-org ":CUSTOM_ID: TC06") #t) #t)
+      (check-equal? (and (string-contains full-org ":CUSTOM_ID: TC08") #t) #t)
+      (def trimmed-org
+        (project-tc-context-org
+          subject: "lite-probe"
+          require-itf-value-alignment?: #f
+          require-dual-functional-oracle?: #f
+          require-r3-confinement?: #f))
+      (check-equal? (and (string-contains trimmed-org ":CUSTOM_ID: TC05") #t) #t)
+      (check-equal? (and (string-contains trimmed-org ":CUSTOM_ID: TC06") #t) #f)
+      (check-equal? (and (string-contains trimmed-org ":CUSTOM_ID: TC07") #t) #f)
+      (check-equal? (and (string-contains trimmed-org ":CUSTOM_ID: TC08") #t) #f)
+
+      ;; 2. Human-sovereign Org report renders P4-T1/P4-T2 telemetry and exact per-rule PASS/REFUSED status
+      (def ok-report (tc-dossier->org-report (make-gold-tc-dossier)))
+      (check-equal? (and (string-contains ok-report ":VERDICT: ADMITTED") #t) #t)
+      (check-equal? (and (string-contains ok-report ":P4_T1_TRANSITIONS: 2") #t) #t)
+      (check-equal? (and (string-contains ok-report ":P4_T2_LCS_MATCHED: 3") #t) #t)
+      (check-equal? (and (string-contains ok-report ":P4_T2_TERMINAL_MATCHED: true") #t) #t)
+      (check-equal? (and (string-contains ok-report "=TC06= / PASS") #t) #t)
+      (def bad-report
+        (tc-dossier->org-report
+          (make-gold-tc-dossier
+            '((runtimeTraceStates . (((activeEpoch . 0) (staleOverwrite . #f))
+                                     ((activeEpoch . 77) (staleOverwrite . #f))))))))
+      (check-equal? (and (string-contains bad-report ":VERDICT: REFUSED") #t) #t)
+      (check-equal? (and (string-contains bad-report "=TC06= / REFUSED") #t) #t)
+
+      ;; 3. Unified project-adaptive-hunting-monitoring fuses Yuanxu/ASP + PR01-PR09 + TC01-TC08 Zone-1 Org
+      (def unified
+        (project-adaptive-hunting-monitoring
+          target-repo: "marlin-mygo"
+          changed-paths: '("runtime/async/fenced_lane.go")
+          open-edb-signals: '("unbounded-channel" "toctou-check-mutate")))
+      (check-equal? (.get unified action-authorized?) #f)
+      (check-equal? (length (.get unified trace-conformance-rules)) 8)
+      (check (pair? (.get unified nine-pillar-rules)) => #t)
+      (def combined (.get unified combined-zone1-org-context))
+      (check-equal? (and (string-contains combined "Nine-Pillar Verification Contract") #t) #t)
+      (check-equal? (and (string-contains combined "Bidirectional Trace Conformance & Confinement Contract") #t) #t)
+
+      ;; 4. Invalid Yuanxu init.ss fails closed across the unified projection (zero Zone-1 leakage)
+      (def invalid-unified
+        (project-adaptive-hunting-monitoring
+          yuanxu-init-sexp: "(yuanxu! mode: explicit (source-contracts disable: (error \"no-eval\")))"
+          target-repo: "untrusted"))
+      (check-equal? (.get (.get invalid-unified monitoring) yuanxu-valid?) #f)
+      (check-equal? (.get invalid-unified nine-pillar-rules) '())
+      (check-equal? (.get invalid-unified trace-conformance-rules) '())
+      (check-equal? (.get invalid-unified combined-zone1-org-context) "")
+      (check-equal? (.get invalid-unified action-authorized?) #f))))

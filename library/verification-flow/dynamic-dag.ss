@@ -27,7 +27,8 @@
            evaluate-nine-pillar-closure
            project-nine-pillar-context-org)
   (only-in "trace-conformance.ss"
-           evaluate-trace-conformance-closure))
+           evaluate-trace-conformance-closure
+           project-trace-conformance-context-org))
 (export
   DeFormalLibraryEntry.
   DeFormalLibraryCatalog
@@ -452,6 +453,8 @@
     (project-nine-pillar-context-org
       (if pr-eval (.get pr-eval active-factors) factors)
       subject: subject))
+  (def tc-context-org
+    (project-trace-conformance-context-org subject: subject))
   (.o bind-these: #f
       schema: "deterministic-engineering.dynamic-verification-dag.v1"
       subject: subject
@@ -470,6 +473,7 @@
       pr-findings: pr-findings
       tc-findings: tc-findings
       nine-pillar-context-org: pillar-context-org
+      trace-conformance-context-org: tc-context-org
       funflow-waves: funflow-waves
       de-modules: de-modules
       step-library-refs: step-lib-refs

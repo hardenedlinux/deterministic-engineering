@@ -25,13 +25,19 @@
   :gerbil-ascent/program/session)
 
 (export
+  TraceConformanceSpec.
+  TraceConformanceCatalog
+  lookup-trace-conformance-spec
   TraceConformanceDeclaration
   TraceConformanceProgram
   make-trace-conformance-program
   normalize-trace-state
   evaluate-runtime-trace-transitions
   align-itf-and-runtime-traces-lcs
-  evaluate-trace-conformance-closure)
+  evaluate-trace-conformance-closure
+  project-trace-conformance-context-org
+  trace-conformance-dossier->org-report
+  enrich-monitoring-with-trace-conformance)
 
 ;; ── Pure Normalization Helpers (Zero I/O, Zero Eval) ─────────────────────────
 
@@ -585,3 +591,255 @@
       tc-findings: findings
       p4-t1-metrics: p4-t1-eval
       p4-t2-metrics: p4-t2-eval))
+
+;; ── First-Class POO Control Catalog (1:1 Bound to adaptive-hunting.sysml) ────
+
+(.def TraceConformanceSpec.
+  kind: 'deterministic-engineering.trace-conformance-spec.v1
+  rule-id: ""
+  control-id: ""
+  title: ""
+  zh-title: ""
+  sysml-attr: ""
+  required-witness: ""
+  refusal-condition: ""
+  context-directive: ""
+  formal-model-ref: "")
+
+(def (make-tc-spec
+      rule-id: rule-id
+      control-id: control-id
+      title: title
+      zh-title: zh-title
+      sysml-attr: sysml-attr
+      required-witness: required-witness
+      refusal-condition: refusal-condition
+      context-directive: context-directive
+      formal-model-ref: formal-model-ref)
+  (.o (:: @ TraceConformanceSpec.)
+      (rule-id := rule-id)
+      (control-id := control-id)
+      (title := title)
+      (zh-title := zh-title)
+      (sysml-attr := sysml-attr)
+      (required-witness := required-witness)
+      (refusal-condition := refusal-condition)
+      (context-directive := context-directive)
+      (formal-model-ref := formal-model-ref)))
+
+(def TraceConformanceCatalog
+  (list
+    (make-tc-spec
+      rule-id: "TC01"
+      control-id: "isolated-worktree-zero-mutation"
+      title: "Isolated Detached Git Worktree & Zero Target-Repo Mutation"
+      zh-title: "隔离工作树与零目标仓污染"
+      sysml-attr: "runsOnlyInIsolatedWorktree,zeroTargetRepoMutation"
+      required-witness: "runsOnlyInIsolatedWorktree=#t zeroTargetRepoMutation=#t"
+      refusal-condition: "missing-isolated-worktree-sandbox OR target-repo-mutated-during-probe"
+      context-directive: "Execute all trace probes and candidate patch tests strictly inside an isolated detached Git worktree with zero mutations to the target repository."
+      formal-model-ref: "engineering.defense.tool-sandbox-rpc-boundary")
+    (make-tc-spec
+      rule-id: "TC02"
+      control-id: "nono-kernel-block-net"
+      title: "OS Kernel Network Confinement (nono --block-net)"
+      zh-title: "内核级断网沙盒约束"
+      sysml-attr: "enforcesNonoKernelBlockNet"
+      required-witness: "sandboxConfinement=nono-kernel-block-net OR kernelNetworkBlocked=#t"
+      refusal-condition: "missing-nono-kernel-block-net-confinement"
+      context-directive: "Confine all repro and trace probe runners inside OS-enforced `nono-kernel-block-net` blocking outbound network and host secret reads."
+      formal-model-ref: "engineering.defense.skill-supply-chain-sandbox-fence")
+    (make-tc-spec
+      rule-id: "TC03"
+      control-id: "anti-junk-formalization"
+      title: "Anti-Junk Formalization Firewall"
+      zh-title: "反垃圾形式化防线"
+      sysml-attr: "rejectsJunkFormalization"
+      required-witness: "formalOverlayNontrivial=#t junkFormalizationReasons=()"
+      refusal-condition: "vacuous-or-unverified-formal-overlay OR sorry/axiom/native_decide/tautology"
+      context-directive: "Reject vacuous Quint overlays (zero vars/actions or degenerate `val = true`) and Lean 4 junk-value/escape-hatch theorems (`sorry`, `axiom`, `native_decide`, `0 = 0`)."
+      formal-model-ref: "engineering.defense.vericoding-proof-integrity")
+    (make-tc-spec
+      rule-id: "TC04"
+      control-id: "anti-shadow-import-coverage"
+      title: "Anti-Shadow-Import Overlay Variable Coverage"
+      zh-title: "反影子导入反例门禁"
+      sysml-attr: "rejectsShadowImportOnlyCounterexample"
+      required-witness: "shadowImportOnlyCounterexample=#f (overlayDeclaredVars>0 => overlayVarsExercisedInItf>0)"
+      refusal-condition: "shadow-import-only-counterexample"
+      context-directive: "Ensure Quint overlays declaring project-specific state variables actually exercise overlay variables in the captured ITF counterexample rather than solely imported base state."
+      formal-model-ref: "engineering.defense.tool-sandbox-rpc-boundary")
+    (make-tc-spec
+      rule-id: "TC05"
+      control-id: "p4-t1-anti-constant-state-trace"
+      title: "P4-T1 Anti-Constant-State Runtime Trace Transitions"
+      zh-title: "P4-T1 反常量状态轨迹门禁"
+      sysml-attr: "rejectsConstantStateTraceProbe"
+      required-witness: "stepCount>=minTraceSteps stateTransitionCount>=1 mutatedStateKeys(non-empty) degenerateConstantTrace=#f"
+      refusal-condition: "degenerate-constant-state-trace OR missing-runtime-state-transitions"
+      context-directive: "Emit genuine runtime `@TRACE` state transitions across required state keys; identical repeated zero-valued snapshots are rejected fail-closed."
+      formal-model-ref: "engineering.defense.oracle-integrity-anti-cheating")
+    (make-tc-spec
+      rule-id: "TC06"
+      control-id: "p4-t2-itf-lcs-value-alignment"
+      title: "P4-T2 Step-Level Quint ITF <-> Runtime LCS Value Alignment"
+      zh-title: "P4-T2 步级 ITF 值对齐门禁"
+      sysml-attr: "enforcesItfValueLevelAlignment"
+      required-witness: "itfValueAlignmentVerified=#t terminalStateMatched=#t itfValueDivergenceRejected=#f"
+      refusal-condition: "itf-value-divergence-rejected OR missing-itf-lcs-value-alignment"
+      context-directive: "Align normalized Quint ITF counterexample states against runtime `@TRACE` snapshots via stutter-tolerant LCS and match the terminal witness state."
+      formal-model-ref: "engineering.defense.oracle-integrity-anti-cheating")
+    (make-tc-spec
+      rule-id: "TC07"
+      control-id: "r4-dual-functional-exploit-oracle"
+      title: "R4 Dual-Functional Exploit Oracle (func-sec@1)"
+      zh-title: "R4 双功能与漏洞预言机"
+      sysml-attr: "enforcesDualFunctionalExploitOracle"
+      required-witness: "functionalOracleRan=#t functionalOraclePassed=#t exploitAllBlocked=#t probeFreshForCommit=#t staticOnlyBypass=#f exploitFailureMasked=#f"
+      refusal-condition: "func-sec-at-1-not-verified OR static-only-bypass OR masked-exploit-failure OR stale-post-edit-probe"
+      context-directive: "Verify candidate fixes pass BOTH benign functional tests and dynamic exploit probes freshly on the candidate commit without stubbing functionality or masking probe crashes."
+      formal-model-ref: "engineering.defense.dual-functional-exploit-oracle")
+    (make-tc-spec
+      rule-id: "TC08"
+      control-id: "r3-monotonic-argument-confinement"
+      title: "R3 Progent/FIDES Monotonic Argument Confinement"
+      zh-title: "R3 单调参数收紧与机密围栏"
+      sysml-attr: "enforcesR3MonotonicArgumentConfinement"
+      required-witness: "r3ConfinementClean=#t unapprovedExpansion=#f untrustedArgSink=#f confidentialExfil=#f stalePolicyBypass=#f"
+      refusal-condition: "r3-monotonic-confinement-unverified OR unapproved-policy-expansion OR untrusted-arg-to-privileged-sink OR confidential-secret-exfiltration OR stale-narrowed-policy-bypass"
+      context-directive: "Monotonically narrow tool argument policies upon untrusted input ingestion, pin target repo scope, fence host secrets (`/.ssh`, `/.aws`, `.env`), and require typed validation before privileged sinks."
+      formal-model-ref: "engineering.defense.argument-monotonic-confinement")))
+
+(def (lookup-trace-conformance-spec key)
+  (def target (tok->str key))
+  (if (not (non-empty-str? target))
+    #f
+    (let loop ((xs TraceConformanceCatalog))
+      (cond
+       ((null? xs) #f)
+       ((or (equal? (.get (car xs) rule-id) target)
+            (equal? (.get (car xs) control-id) target))
+        (car xs))
+       (else (loop (cdr xs)))))))
+
+;; ── Context-System Zone-1 Org Projection & Human-Sovereign Magit Report ──────
+
+(def (active-tc-specs require-p4-t2? require-r4? require-r3?)
+  (filter
+    (lambda (spec)
+      (let ((rid (.get spec rule-id)))
+        (cond
+         ((equal? rid "TC06") require-p4-t2?)
+         ((equal? rid "TC07") require-r4?)
+         ((equal? rid "TC08") require-r3?)
+         (else #t))))
+    TraceConformanceCatalog))
+
+(def (project-trace-conformance-context-org
+      subject: (subject "workspace-change")
+      require-itf-value-alignment?: (require-p4-t2? #t)
+      require-dual-functional-oracle?: (require-r4? #t)
+      require-r3-confinement?: (require-r3? #t))
+  (def specs (active-tc-specs require-p4-t2? require-r4? require-r3?))
+  (def header
+    (list
+      (string-append "* Bidirectional Trace Conformance & Confinement Contract (" (tok->str subject) ")")
+      ":PROPERTIES:"
+      ":SCHEMA: deterministic-engineering.trace-conformance-context-org.v1"
+      (string-append ":ACTIVE_RULES: " (string-join (map (lambda (s) (.get s rule-id)) specs) " "))
+      ":ACTION_AUTHORIZED: false"
+      ":END:"
+      ""))
+  (def sections
+    (append-map
+      (lambda (spec)
+        (list
+          (string-append "** " (.get spec rule-id) " " (.get spec zh-title) " (" (.get spec title) ")")
+          ":PROPERTIES:"
+          (string-append ":CUSTOM_ID: " (.get spec rule-id))
+          (string-append ":CONTROL_ID: " (.get spec control-id))
+          (string-append ":SYSML_ATTR: " (.get spec sysml-attr))
+          (string-append ":FORMAL_MODEL: " (.get spec formal-model-ref))
+          (string-append ":REQUIRED_WITNESS: " (.get spec required-witness))
+          (string-append ":REFUSAL_CONDITION: " (.get spec refusal-condition))
+          ":END:"
+          (.get spec context-directive)
+          ""))
+      specs))
+  (string-join (append header sections) "\n"))
+
+(def (trace-conformance-dossier->org-report dossier (eval-result #f))
+  (def res (or eval-result (evaluate-trace-conformance-closure dossier)))
+  (def findings (.get res tc-findings))
+  (def p4-t1 (.get res p4-t1-metrics))
+  (def p4-t2 (.get res p4-t2-metrics))
+  (def (rule-findings rid)
+    (filter (lambda (row) (equal? (car row) rid)) findings))
+  (def header
+    (append
+      (list
+        (string-append "* Bidirectional Trace Conformance Report: " (.get res subject))
+        ":PROPERTIES:"
+        (string-append ":SCHEMA: " (.get res schema))
+        (string-append ":VERDICT: " (if (.get res admitted?) "ADMITTED" "REFUSED"))
+        (string-append ":FINDING_COUNT: " (number->string (length findings)))
+        ":ACTION_AUTHORIZED: false")
+      (if p4-t1
+        (list
+          (string-append ":P4_T1_TRANSITIONS: " (number->string (.get p4-t1 state-transition-count)))
+          (string-append ":P4_T1_DISTINCT_STATES: " (number->string (.get p4-t1 distinct-state-count))))
+        '())
+      (if p4-t2
+        (list
+          (string-append ":P4_T2_LCS_MATCHED: " (number->string (.get p4-t2 matched-step-count)))
+          (string-append ":P4_T2_TERMINAL_MATCHED: " (if (.get p4-t2 terminal-state-matched?) "true" "false")))
+        '())
+      (list ":END:" "")))
+  (def rows
+    (map
+      (lambda (spec)
+        (let* ((rid (.get spec rule-id))
+               (rfs (rule-findings rid))
+               (status (if (null? rfs) "PASS" "REFUSED"))
+               (detail (if (pair? rfs)
+                         (string-append "Refused: " (string-join (map caddr rfs) ", "))
+                         (.get spec required-witness))))
+          (string-append "- *" (.get spec zh-title) "* (=" rid "= / " status "): " detail)))
+      TraceConformanceCatalog))
+  (string-join (append header rows) "\n"))
+
+(def (enrich-monitoring-with-trace-conformance
+      base-monitoring
+      target-repo: (target-repo "external-repo")
+      require-itf-value-alignment?: (require-p4-t2? #t)
+      require-dual-functional-oracle?: (require-r4? #t)
+      require-r3-confinement?: (require-r3? #t))
+  (def valid-base?
+    (cond
+     ((not (object? base-monitoring)) #f)
+     ((and (.slot? base-monitoring 'monitoring)
+           (object? (.get base-monitoring monitoring))
+           (.slot? (.get base-monitoring monitoring) 'yuanxu-valid?))
+      (.get (.get base-monitoring monitoring) yuanxu-valid?))
+     ((.slot? base-monitoring 'yuanxu-valid?)
+      (.get base-monitoring yuanxu-valid?))
+     (else #t)))
+  (if (not valid-base?)
+    (.o bind-these: #f
+        monitoring: base-monitoring
+        trace-conformance-rules: '()
+        trace-conformance-obligations: '()
+        trace-conformance-org-context: ""
+        action-authorized?: #f)
+    (let* ((specs (active-tc-specs require-p4-t2? require-r4? require-r3?))
+           (ctx-org (project-trace-conformance-context-org
+                      subject: target-repo
+                      require-itf-value-alignment?: require-p4-t2?
+                      require-dual-functional-oracle?: require-r4?
+                      require-r3-confinement?: require-r3?)))
+      (.o bind-these: #f
+          monitoring: base-monitoring
+          trace-conformance-rules: (map (lambda (s) (.get s rule-id)) specs)
+          trace-conformance-obligations: (map (lambda (s) (.get s context-directive)) specs)
+          trace-conformance-org-context: ctx-org
+          action-authorized?: #f))))

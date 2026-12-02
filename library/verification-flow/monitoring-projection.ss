@@ -24,7 +24,8 @@
   (only-in :std/list/list append-map delete-duplicates/hash filter filter-map)
   (only-in :tao3k/yuanxu/module-system/source/init module-init-intent)
   (only-in "dynamic-dag.ss" project-formal-library-catalog-for-modules)
-  (only-in "nine-pillars.ss" enrich-monitoring-with-nine-pillars))
+  (only-in "nine-pillars.ss" enrich-monitoring-with-nine-pillars)
+  (only-in "trace-conformance.ss" enrich-monitoring-with-trace-conformance))
 
 (export
   DeModuleMonitoringSpec.
@@ -34,6 +35,7 @@
   project-yuanxu-init-intent
   project-de-monitoring-from-yuanxu-intent
   project-nine-pillar-monitoring
+  project-adaptive-hunting-monitoring
   lookup-de-monitoring-spec)
 
 ;; Authoritative DE Library contract of Marlin ASP `semantic-open-edb.v1` lens IDs.
@@ -926,3 +928,45 @@
       open-edb-signals: open-edb-signals)
     target-repo: target-repo
     extra-factors: extra-factors))
+
+(def (project-adaptive-hunting-monitoring
+      yuanxu-init-sexp: (yuanxu-init-sexp #f)
+      yuanxu-init-source: (yuanxu-init-source "init.ss")
+      target-repo: (target-repo "external-repo")
+      changed-paths: (changed-paths '())
+      open-edb-signals: (open-edb-signals '())
+      extra-factors: (extra-factors '())
+      require-itf-value-alignment?: (require-p4-t2? #t)
+      require-dual-functional-oracle?: (require-r4? #t)
+      require-r3-confinement?: (require-r3? #t))
+  (let* ((base (project-de-monitoring-from-yuanxu-intent
+                 yuanxu-init-sexp: yuanxu-init-sexp
+                 yuanxu-init-source: yuanxu-init-source
+                 target-repo: target-repo
+                 changed-paths: changed-paths
+                 open-edb-signals: open-edb-signals))
+         (np (enrich-monitoring-with-nine-pillars base target-repo: target-repo extra-factors: extra-factors))
+         (tc (enrich-monitoring-with-trace-conformance
+               base
+               target-repo: target-repo
+               require-itf-value-alignment?: require-p4-t2?
+               require-dual-functional-oracle?: require-r4?
+               require-r3-confinement?: require-r3?))
+         (np-org (.get np nine-pillar-org-context))
+         (tc-org (.get tc trace-conformance-org-context))
+         (combined-org
+          (if (and (non-empty-string? np-org) (non-empty-string? tc-org))
+            (string-append np-org "\n\n" tc-org)
+            (if (non-empty-string? np-org) np-org tc-org))))
+    (.o bind-these: #f
+        schema: "deterministic-engineering.adaptive-hunting-monitoring.v1"
+        monitoring: base
+        nine-pillar-factors: (.get np nine-pillar-factors)
+        nine-pillar-rules: (.get np nine-pillar-rules)
+        nine-pillar-obligations: (.get np nine-pillar-obligations)
+        nine-pillar-org-context: np-org
+        trace-conformance-rules: (.get tc trace-conformance-rules)
+        trace-conformance-obligations: (.get tc trace-conformance-obligations)
+        trace-conformance-org-context: tc-org
+        combined-zone1-org-context: combined-org
+        action-authorized?: #f)))
