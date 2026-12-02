@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
+import {existsSync, lstatSync, readdirSync, readFileSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
 
 export const REPO_ROOT = resolve(import.meta.dir, '../../..');
@@ -86,10 +86,17 @@ export function findFiles(dir: string, predicate: (fullPath: string, name: strin
     for (const name of listDirSorted(current)) {
       if (SKIP_WALK_DIRS.has(name)) continue;
       const full = join(current, name);
-      const st = statSync(full);
+      let st;
+      try {
+        st = lstatSync(full);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') continue;
+        throw err;
+      }
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) {
         walk(full);
-      } else if (predicate(full, name)) {
+      } else if (st.isFile() && predicate(full, name)) {
         results.push(full);
       }
     }
@@ -110,8 +117,14 @@ export function collectInputFiles(paths: string[]): string[] {
   };
   for (const p of paths) {
     const full = resolve(REPO_ROOT, p);
-    if (!existsSync(full)) continue;
-    const st = statSync(full);
+    let st;
+    try {
+      st = lstatSync(full);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') continue;
+      throw err;
+    }
+    if (st.isSymbolicLink()) continue;
     if (st.isDirectory()) {
       for (const f of findFiles(full, () => true)) addFile(f);
     } else if (st.isFile()) {

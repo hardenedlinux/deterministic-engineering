@@ -12,8 +12,8 @@
  *   - `verify-framework/executors.ts`: Lean 4 comment-aware axiom audit & polyglot executors
  */
 
-import {mkdirSync, statSync, writeFileSync} from 'node:fs';
-import {dirname, join, resolve} from 'node:path';
+import {statSync} from 'node:fs';
+import {join, resolve} from 'node:path';
 import {
   REPO_ROOT,
   findFiles,
@@ -24,7 +24,6 @@ import {
 } from './verify-framework/types-and-sexpr.ts';
 import {discoverAllUnits} from './verify-framework/discovery.ts';
 import {
-  assertNotSymlinkPath,
   computeUnitDigest,
   filterUnits,
   loadCache,
@@ -32,6 +31,7 @@ import {
   partitionParallelWaves,
   saveCache,
   splitCsv,
+  writeJsonFileAtomic,
 } from './verify-framework/query-and-cache.ts';
 import {runLeanBatch, runSingleUnit} from './verify-framework/executors.ts';
 
@@ -219,14 +219,27 @@ export function parseQueryFlags(args: string[]): QueryOptions {
       opts.impact = true;
       opts.changedFiles.push(...splitCsv(arg.slice(10)).map((p) => p.replace(/^\.\//, '')));
     } else if (arg.startsWith('--cache=')) opts.cacheDir = arg.slice(8);
-    else if (arg.startsWith('--jobs=')) opts.jobs = Math.max(1, Number.parseInt(arg.slice(7), 10) || 1);
-    else if (arg === '--plan') opts.planOnly = true;
+    else if (arg.startsWith('--jobs=')) {
+      const raw = arg.slice(7);
+      if (!/^[1-9]\d*$/.test(raw)) {
+        throw new Error(`Invalid --jobs value (expected positive integer): ${arg}`);
+      }
+      opts.jobs = Number.parseInt(raw, 10);
+    } else if (arg === '--plan') opts.planOnly = true;
     else if (arg.startsWith('--report=')) opts.reportPath = arg.slice(9);
-    else if (arg.startsWith('--limit=')) opts.limit = Number.parseInt(arg.slice(8), 10);
-    else if (arg === '--no-axioms') opts.checkAxioms = false;
+    else if (arg.startsWith('--limit=')) {
+      const raw = arg.slice(8);
+      if (!/^\d+$/.test(raw)) {
+        throw new Error(`Invalid --limit value (expected non-negative integer): ${arg}`);
+      }
+      opts.limit = Number.parseInt(raw, 10);
+    } else if (arg === '--no-axioms') opts.checkAxioms = false;
     else if (arg === '--axioms') opts.checkAxioms = true;
     else if (arg === '--cbmc') cbmcFlag = true;
     else if (arg === '--cbmc-only') cbmcOnlyFlag = true;
+    else {
+      throw new Error(`Unknown verify-framework CLI argument (fail-closed typo guard): ${arg}`);
+    }
   }
 
   if (cbmcOnlyFlag) {
@@ -364,25 +377,19 @@ async function main(): Promise<void> {
 
   if (opts.reportPath) {
     const absReport = resolve(REPO_ROOT, opts.reportPath);
-    assertNotSymlinkPath(absReport, '--report file');
-    assertNotSymlinkPath(dirname(absReport), '--report parent directory');
-    mkdirSync(dirname(absReport), {recursive: true});
-    writeFileSync(
+    writeJsonFileAtomic(
       absReport,
-      JSON.stringify(
-        {
-          schema: 'deterministic-engineering.verify-framework-report.v1',
-          totalDiscovered: allUnits.length,
-          selectedCount: selected.length,
-          executedCount: outcomes.filter((o) => o.status === 'pass').length,
-          cachedCount: outcomes.filter((o) => o.status === 'cached').length,
-          failedCount: failures.length,
-          durationMs: Math.round(performance.now() - tStart),
-          outcomes,
-        },
-        null,
-        2,
-      ) + '\n',
+      {
+        schema: 'deterministic-engineering.verify-framework-report.v1',
+        totalDiscovered: allUnits.length,
+        selectedCount: selected.length,
+        executedCount: outcomes.filter((o) => o.status === 'pass').length,
+        cachedCount: outcomes.filter((o) => o.status === 'cached').length,
+        failedCount: failures.length,
+        durationMs: Math.round(performance.now() - tStart),
+        outcomes,
+      },
+      '--report file',
     );
   }
 

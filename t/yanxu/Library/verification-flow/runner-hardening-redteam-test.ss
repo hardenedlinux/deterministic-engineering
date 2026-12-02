@@ -29,6 +29,15 @@
         "../../../support/offline-verifier/test-helpers.ss"
         "../../../support/verification-flow/engine-ops.ss"
         "../../../support/verification-flow/cache-and-attestation.ss"
+        (only-in "../../../harness/funflow-exec/utils.ss"
+                 find-files
+                 sha256-of-unit)
+        (only-in "../../../harness/funflow-exec/engine.ss"
+                 partition-conflict-free-waves
+                 git-changed-files
+                 write-funflow-json-atomic!
+                 save-exec-cache!
+                 load-exec-cache)
         (rename-in (only-in "../../../support/verification-flow-runner.ss" main)
                    (main runner-main)))
 (export verification-flow-runner-hardening-redteam-test)
@@ -275,4 +284,61 @@
       (check-equal? (.get ev-empty outcome) 'fail)
       (def bad-ok (make-adapter-result 'req-r35-bad 'ok "not-a-receipt" #f #f))
       (check-equal? (.get (adapter-result->raw-receipt bad-ok) exit-code) 1)
-      (check-equal? (.get (admitter bad-ok) outcome) 'fail))))
+      (check-equal? (.get (admitter bad-ok) outcome) 'fail))
+
+    (yuanxu-test-case "BUG-R41/R42/R43: funflow-exec guards max-jobs<1, atomic JSON/cache dangling symlinks, and git -z non-ASCII change impact"
+      (def dummy-u (.o id: "u1" kind: 'scheme script: "true" conflict-key: #f inputs: '()))
+      (check-equal? (throws? (lambda () (partition-conflict-free-waves (list dummy-u) 0))) #t)
+      (check-equal? (throws? (lambda () (partition-conflict-free-waves (list dummy-u) -2))) #t)
+      (check-equal? (length (partition-conflict-free-waves (list dummy-u) 1)) 1)
+
+      (call-with-temporary-directory "de-r41-43-"
+        (lambda (work)
+          ;; Dangling symlink target refused by atomic JSON writer & cache writer
+          (def dangling-rep (path-expand "dangling-report.json" work))
+          (run-process (list "ln" "-s" (path-expand "missing-target.json" work) dangling-rep))
+          (check-equal? (throws? (lambda () (write-funflow-json-atomic! dangling-rep (hash ("ok" #t)) "--report file"))) #t)
+
+          ;; Clean cache round-trip leaves zero `.tmp` files behind
+          (def cache-dir (path-expand "cache-ok" work))
+          (def tbl (make-hash-table))
+          (hash-put! tbl "u1" (hash ("digest" "abc123") ("detail" "OK")))
+          (save-exec-cache! work cache-dir tbl)
+          (check-equal? (directory-files cache-dir) '("funflow-exec-cache.v1.json"))
+          (def loaded (load-exec-cache work cache-dir))
+          (check-equal? (hash-get (hash-get loaded "u1") "digest") "abc123")
+
+          ;; BUG-R42: `git-changed-files` fails closed outside a git repo and preserves UTF-8 paths via `-z`
+          (def non-git (path-expand "non-git" work))
+          (create-directory non-git)
+          (check-equal? (throws? (lambda () (git-changed-files non-git))) #t)
+
+          (def git-repo (path-expand "git-utf8" work))
+          (create-directory git-repo)
+          (run-process (list "git" "-C" git-repo "init" "-q"))
+          (run-process (list "git" "-C" git-repo "config" "user.email" "test@example.com"))
+          (run-process (list "git" "-C" git-repo "config" "user.name" "Test"))
+          (call-with-output-file (path-expand "init.txt" git-repo) (lambda (p) (display "v1\n" p)))
+          (run-process (list "git" "-C" git-repo "add" "init.txt"))
+          (run-process (list "git" "-C" git-repo "commit" "-q" "-m" "init"))
+          (def utf8-name "café-spec.ss")
+          (call-with-output-file (path-expand utf8-name git-repo) (lambda (p) (display "(+ 1 1)\n" p)))
+          (check-equal? (and (member utf8-name (git-changed-files git-repo)) #t) #t))))
+
+    (yuanxu-test-case "BUG-R44: funflow-exec find-files ignores symlink cycles/dangling links and sha256-of-unit refuses symlinked inputs"
+      (call-with-temporary-directory "de-r44-"
+        (lambda (work)
+          (def real-f (path-expand "real.ss" work))
+          (call-with-output-file real-f (lambda (p) (display "(def x 1)\n" p)))
+          (run-process (list "ln" "-s" work (path-expand "loop-dir" work)))
+          (run-process (list "ln" "-s" (path-expand "missing.ss" work) (path-expand "dangling.ss" work)))
+          (run-process (list "ln" "-s" real-f (path-expand "escape.ss" work)))
+
+          ;; `find-files` MUST terminate cleanly and return ONLY regular non-symlink files
+          (check-equal? (find-files work (lambda (_ n) (string-suffix? ".ss" n))) (list real-f))
+
+          ;; `sha256-of-unit` MUST succeed on real file and refuse symlinked input
+          (def ok-unit (.o id: "ok" kind: 'scheme script: "true" inputs: '("real.ss")))
+          (check-equal? (= (string-length (sha256-of-unit work ok-unit)) 64) #t)
+          (def sym-unit (.o id: "sym" kind: 'scheme script: "true" inputs: '("escape.ss")))
+          (check-equal? (throws? (lambda () (sha256-of-unit work sym-unit))) #t))))))

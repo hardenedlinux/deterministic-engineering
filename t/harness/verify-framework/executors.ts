@@ -13,6 +13,13 @@ import {
   type VerificationUnit,
 } from './types-and-sexpr.ts';
 
+export function posixShellQuote(arg: string): string {
+  if (arg.includes('\0')) {
+    throw new Error('Refusing NUL byte in shell argument');
+  }
+  return `'${arg.replace(/'/g, "'\\''")}'`;
+}
+
 export function whichTool(candidates: string[]): string | null {
   for (const name of candidates) {
     const found = Bun.which(name);
@@ -160,24 +167,68 @@ export function extractLeanTheorems(filePath: string): {fullName: string}[] {
 
 const ALLOWED_LEAN_AXIOMS = new Set(['propext', 'Classical.choice', 'Quot.sound']);
 
-export function checkLeanAxiomOutput(modName: string, stdout: string, expectedTheoremCount: number): void {
+export function checkLeanAxiomOutput(
+  modName: string,
+  stdout: string,
+  expectedTheoremCount: number,
+  expectedTheorems?: string[],
+): void {
   if (stdout.includes('sorryAx')) {
     throw new Error(`CRITICAL: sorryAx detected in ${modName}:\n${stdout}`);
   }
-  const reportedCount =
-    (stdout.match(/does not depend on any axioms/g)?.length ?? 0) +
-    (stdout.match(/depends on axioms:\s*\[[^\]]+\]/g)?.length ?? 0);
-  if (reportedCount < expectedTheoremCount) {
+  const reported = new Set<string>();
+  const noAxRe = /^'([^']+)'\s+does not depend on any axioms$/;
+  const someAxRe = /^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]$/;
+
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const mNo = noAxRe.exec(line);
+    if (mNo) {
+      const name = mNo[1]!;
+      if (reported.has(name)) {
+        throw new Error(`CRITICAL: duplicate Lean axiom report for '${name}' in ${modName}:\n${stdout}`);
+      }
+      reported.add(name);
+      continue;
+    }
+    const mSome = someAxRe.exec(line);
+    if (mSome) {
+      const name = mSome[1]!;
+      if (reported.has(name)) {
+        throw new Error(`CRITICAL: duplicate Lean axiom report for '${name}' in ${modName}:\n${stdout}`);
+      }
+      const axioms = mSome[2]!
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (axioms.length === 0) {
+        throw new Error(`CRITICAL: empty Lean axiom list for '${name}' in ${modName}:\n${stdout}`);
+      }
+      for (const ax of axioms) {
+        if (!ALLOWED_LEAN_AXIOMS.has(ax)) {
+          throw new Error(`CRITICAL: disallowed axiom '${ax}' in ${modName}:\n${stdout}`);
+        }
+      }
+      reported.add(name);
+      continue;
+    }
+    if (line.includes('depends on axioms:') || line.includes('does not depend on any axioms')) {
+      throw new Error(`CRITICAL: malformed Lean axiom line in ${modName}: ${line}`);
+    }
+  }
+
+  if (reported.size < expectedTheoremCount) {
     throw new Error(
-      `CRITICAL: Lean axiom output truncated in ${modName}: expected >= ${expectedTheoremCount} reports, got ${reportedCount}:\n${stdout}`,
+      `CRITICAL: Lean axiom output truncated in ${modName}: expected >= ${expectedTheoremCount} reports, got ${reported.size}:\n${stdout}`,
     );
   }
-  const axiomBlockRe = /depends on axioms:\s*\[([^\]]+)\]/g;
-  let m: RegExpExecArray | null;
-  while ((m = axiomBlockRe.exec(stdout)) !== null) {
-    for (const ax of m[1]!.split(',').map((s) => s.trim()).filter(Boolean)) {
-      if (!ALLOWED_LEAN_AXIOMS.has(ax)) {
-        throw new Error(`CRITICAL: disallowed axiom '${ax}' in ${modName}:\n${stdout}`);
+  if (expectedTheorems) {
+    for (const thm of expectedTheorems) {
+      if (!reported.has(thm)) {
+        throw new Error(
+          `CRITICAL: Lean axiom output missing expected theorem '${thm}' in ${modName}:\n${stdout}`,
+        );
       }
     }
   }
@@ -219,7 +270,12 @@ export async function runLeanBatch(
       if (proc.exitCode !== 0) {
         throw new Error(`Lean axiom audit failed on ${mod}:\n${err}\n${out}`);
       }
-      checkLeanAxiomOutput(mod, out, theorems.length);
+      checkLeanAxiomOutput(
+        mod,
+        out,
+        theorems.length,
+        theorems.map((t) => t.fullName),
+      );
     }
     console.log(
       `  ✓ [lean-axioms] Audited ${totalTheorems} theorems across ${auditedMods} Lean modules (0 sorryAx, standard kernel axioms only)`,
@@ -352,7 +408,7 @@ export async function runSingleUnit(
         ? join(process.env.HOME ?? '', '.nix-profile/bin/devenv')
         : null);
     const nixShell = whichTool(['nix-shell']);
-    const script = `cd ${JSON.stringify(dir)} && go vet ./... && go test -race -v ./...`;
+    const script = `cd ${posixShellQuote(dir)} && go vet ./... && go test -race -v ./...`;
     console.log(`\n▶ [${unit.id}] Running go vet + go test -race`);
     const cmd = hasGo
       ? ['bash', '-euo', 'pipefail', '-c', script]

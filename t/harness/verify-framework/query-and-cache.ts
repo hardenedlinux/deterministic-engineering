@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-import {createHash} from 'node:crypto';
-import {existsSync, lstatSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
-import {join, relative, resolve} from 'node:path';
+import {createHash, randomBytes} from 'node:crypto';
+import {existsSync, lstatSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
+import {dirname, join, relative, resolve} from 'node:path';
 import {
   REPO_ROOT,
   findFiles,
@@ -21,24 +21,42 @@ export function splitCsv(val: string): string[] {
     .filter(Boolean);
 }
 
-export function getGitChangedFiles(): string[] {
-  const tracked = Bun.spawnSync(['git', 'diff', '--name-only', 'HEAD'], {
-    cwd: REPO_ROOT,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const untracked = Bun.spawnSync(['git', 'ls-files', '--others', '--exclude-standard'], {
-    cwd: REPO_ROOT,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const lines = [
-    ...new TextDecoder().decode(tracked.stdout).split('\n'),
-    ...new TextDecoder().decode(untracked.stdout).split('\n'),
-  ]
-    .map((s) => s.trim().replace(/^\.\//, ''))
+export function parseGitZOutput(raw: string): string[] {
+  const entries = raw
+    .split('\0')
+    .map((s) => s.replace(/^\.\//, ''))
     .filter(Boolean);
-  return [...new Set(lines)].sort();
+  return [...new Set(entries)].sort();
+}
+
+export function getGitChangedFiles(cwd: string = REPO_ROOT): string[] {
+  const tracked = Bun.spawnSync(
+    ['git', '-c', 'core.quotepath=false', 'diff', '--name-only', '-z', 'HEAD', '--'],
+    {
+      cwd,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
+  if (tracked.exitCode !== 0) {
+    const err = new TextDecoder().decode(tracked.stderr).trim();
+    throw new Error(`git diff --name-only -z HEAD failed (exit ${tracked.exitCode}): ${err}`);
+  }
+  const untracked = Bun.spawnSync(
+    ['git', '-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '-z'],
+    {
+      cwd,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
+  if (untracked.exitCode !== 0) {
+    const err = new TextDecoder().decode(untracked.stderr).trim();
+    throw new Error(`git ls-files --others -z failed (exit ${untracked.exitCode}): ${err}`);
+  }
+  return parseGitZOutput(
+    new TextDecoder().decode(tracked.stdout) + '\0' + new TextDecoder().decode(untracked.stdout),
+  );
 }
 
 export function matchesToken(unit: VerificationUnit, token: string): boolean {
@@ -183,7 +201,20 @@ export function computeUnitDigest(unit: VerificationUnit, checkAxioms = true): s
   for (const relPath of unit.inputs) {
     const full = join(REPO_ROOT, relPath);
     h.update(`file:${relPath}\n`);
-    if (existsSync(full) && statSync(full).isFile()) {
+    let st;
+    try {
+      st = lstatSync(full);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        h.update('\n');
+        continue;
+      }
+      throw err;
+    }
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing symlinked verification input: ${relPath}`);
+    }
+    if (st.isFile()) {
       h.update(readFileSync(full));
     }
     h.update('\n');
@@ -192,8 +223,34 @@ export function computeUnitDigest(unit: VerificationUnit, checkAxioms = true): s
 }
 
 export function assertNotSymlinkPath(targetPath: string, label: string): void {
-  if (existsSync(targetPath) && lstatSync(targetPath).isSymbolicLink()) {
+  let st;
+  try {
+    st = lstatSync(targetPath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return;
+    throw err;
+  }
+  if (st.isSymbolicLink()) {
     throw new Error(`Refusing symlink for ${label}: ${targetPath}`);
+  }
+}
+
+export function writeJsonFileAtomic(targetPath: string, payload: unknown, label: string): void {
+  const parentDir = dirname(targetPath);
+  assertNotSymlinkPath(parentDir, `${label} parent directory`);
+  assertNotSymlinkPath(targetPath, label);
+  mkdirSync(parentDir, {recursive: true});
+  const tmpPath = `${targetPath}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
+  try {
+    writeFileSync(tmpPath, JSON.stringify(payload, null, 2) + '\n');
+    renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try {
+      unlinkSync(tmpPath);
+    } catch {
+      // Best-effort cleanup of temp file
+    }
+    throw err;
   }
 }
 
@@ -202,8 +259,8 @@ export function loadCache(cacheDir: string | null): CacheFile {
   const absDir = resolve(REPO_ROOT, cacheDir);
   assertNotSymlinkPath(absDir, '--cache directory');
   const cachePath = join(absDir, 'verify-framework-cache.v2.json');
-  if (!existsSync(cachePath)) return {schema: 'de.verify-framework-cache.v2', entries: {}};
   assertNotSymlinkPath(cachePath, '--cache file');
+  if (!existsSync(cachePath)) return {schema: 'de.verify-framework-cache.v2', entries: {}};
   try {
     const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as CacheFile;
     if (parsed.schema !== 'de.verify-framework-cache.v2' || !parsed.entries) {
@@ -219,7 +276,6 @@ export function saveCache(cacheDir: string | null, cache: CacheFile, activeUnitI
   if (!cacheDir) return;
   const absDir = resolve(REPO_ROOT, cacheDir);
   assertNotSymlinkPath(absDir, '--cache directory');
-  mkdirSync(absDir, {recursive: true});
 
   const entries = Object.entries(cache.entries).filter(([id]) => !activeUnitIds || activeUnitIds.has(id));
   entries.sort((a, b) => (b[1].passedAt ?? '').localeCompare(a[1].passedAt ?? ''));
@@ -229,13 +285,13 @@ export function saveCache(cacheDir: string | null, cache: CacheFile, activeUnitI
   }
 
   const targetPath = join(absDir, 'verify-framework-cache.v2.json');
-  assertNotSymlinkPath(targetPath, '--cache file');
-  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmpPath, JSON.stringify({schema: 'de.verify-framework-cache.v2', entries: bounded}, null, 2) + '\n');
-  renameSync(tmpPath, targetPath);
+  writeJsonFileAtomic(targetPath, {schema: 'de.verify-framework-cache.v2', entries: bounded}, '--cache file');
 }
 
 export function partitionParallelWaves(units: VerificationUnit[], maxJobs: number): VerificationUnit[][] {
+  if (!Number.isInteger(maxJobs) || maxJobs < 1) {
+    throw new Error(`Invalid maxJobs (${String(maxJobs)}): expected positive integer >= 1`);
+  }
   const waves: VerificationUnit[][] = [];
   const remaining = [...units];
   while (remaining.length > 0) {

@@ -4,6 +4,8 @@
 ;;; Fun-Flow Execution Control Plane — Query Algebra, Change-Impact Slicing,
 ;;; Parallel Frontier Waves, Fun-Flow DAG Compilation & Symlink-Hardened Atomic Cache (BUG-R19).
 (import
+  :std/crypto/random
+  :std/encoding/hex
   :std/encoding/json
   :std/misc/ports
   (only-in :clan/poo/object .get .cc)
@@ -26,6 +28,7 @@
   partition-conflict-free-waves
   FlowLedgerContract
   compile-units->funflow
+  write-funflow-json-atomic!
   load-exec-cache
   save-exec-cache!)
 
@@ -68,16 +71,16 @@
   (values exit-code output))
 
 (def (git-changed-files repo-root)
-  (def (lines-of cmd-str)
+  (def (entries-of cmd-str)
     (let-values (((code out) (exec-bash-captured repo-root cmd-str 30)))
       (unless (= code 0)
         (error "git change-impact command failed" cmd-str code out))
       (filter (lambda (s) (> (string-length s) 0))
-              (map (lambda (s) (strip-dot-slash (str-trim s)))
-                   (string-split out #\newline)))))
+              (map strip-dot-slash
+                   (string-split out #\nul)))))
   (dedup-sorted-strings
-    (append (lines-of "git diff --name-only HEAD")
-            (lines-of "git ls-files --others --exclude-standard"))))
+    (append (entries-of "git -c core.quotepath=false diff --name-only -z HEAD --")
+            (entries-of "git -c core.quotepath=false ls-files --others --exclude-standard -z"))))
 
 (def (unit-matches-token? u tok)
   (or (equal? (symbol->string (.get u kind)) tok)
@@ -127,6 +130,8 @@
   (if (pair? lines) (car (reverse lines)) fallback))
 
 (def (partition-conflict-free-waves units max-jobs)
+  (unless (and (exact-integer? max-jobs) (> max-jobs 0))
+    (error "Invalid max-jobs (expected positive integer >= 1)" max-jobs))
   (let loop ((remaining units) (waves '()))
     (if (null? remaining)
       (reverse waves)
@@ -167,6 +172,24 @@
 
 (def *funflow-cache-schema* "deterministic-engineering.funflow-exec-cache.v1")
 
+;; Symlink-hardened, random-temp-file crash-safe atomic JSON writer (BUG-R19 / BUG-R41 / BUG-R43).
+(def (write-funflow-json-atomic! target-path payload label)
+  (let* ((parent-dir (strip-trailing-slash (path-directory target-path)))
+         (tmp-file (string-append target-path "." (hex-encode (random-bytes 8)) ".tmp")))
+    (assert-not-symlink-path! parent-dir (string-append label " parent directory"))
+    (assert-not-symlink-path! target-path label)
+    (create-directory* parent-dir)
+    (with-catch
+      (lambda (e)
+        (with-catch (lambda (_) (void)) (lambda () (delete-file tmp-file)))
+        (raise e))
+      (lambda ()
+        (call-with-output-file tmp-file
+          (lambda (port)
+            (write-json port payload)
+            (newline port)))
+        (rename-file tmp-file target-path)))))
+
 ;; Symlink-hardened, schema-validated cache loader (BUG-R19).
 (def (load-exec-cache repo-root cache-dir)
   (def tbl (make-hash-table))
@@ -175,7 +198,7 @@
            (cfile (path-expand "funflow-exec-cache.v1.json" abs-dir)))
       (assert-not-symlink-path! abs-dir "--cache directory")
       (assert-not-symlink-path! cfile "--cache file")
-      (when (regular-file? cfile)
+      (when (regular-non-symlink-file? cfile)
         (with-catch
           (lambda (_) (void))
           (lambda ()
@@ -186,19 +209,14 @@
                 (hash-for-each (lambda (k v) (hash-put! tbl k v)) entries))))))))
   tbl)
 
-;; Symlink-hardened, crash-safe atomic rename cache writer (BUG-R19).
+;; Symlink-hardened, crash-safe atomic rename cache writer (BUG-R19 / BUG-R43).
 (def (save-exec-cache! repo-root cache-dir cache-tbl)
   (when cache-dir
     (let* ((abs-dir (path-expand cache-dir repo-root))
-           (cfile (path-expand "funflow-exec-cache.v1.json" abs-dir))
-           (tmp-file (string-append cfile "." (number->string (inexact->exact (floor (real-time)))) ".tmp")))
+           (cfile (path-expand "funflow-exec-cache.v1.json" abs-dir)))
       (assert-not-symlink-path! abs-dir "--cache directory")
-      (assert-not-symlink-path! cfile "--cache file")
-      (create-directory* abs-dir)
-      (call-with-output-file tmp-file
-        (lambda (port)
-          (write-json port
-                      (hash ("schema" *funflow-cache-schema*)
-                            ("entries" cache-tbl)))
-          (newline port)))
-      (rename-file tmp-file cfile))))
+      (write-funflow-json-atomic!
+        cfile
+        (hash ("schema" *funflow-cache-schema*)
+              ("entries" cache-tbl))
+        "--cache file"))))

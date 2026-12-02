@@ -16,8 +16,11 @@
 (export
   skip-walk-dirs
   auto-env-prefixes
+  lstat-file-type
   dir-exists?
   regular-file?
+  non-symlink-dir?
+  regular-non-symlink-file?
   assert-not-symlink-path!
   sort-strings
   list-take
@@ -52,18 +55,26 @@
 (def auto-env-prefixes
   '("RESOURCE_CARGO" "RESOURCE_RUSTC" "SOURCE_CONTRACT_"))
 
+(def (lstat-file-type p)
+  (with-catch (lambda (_) #f)
+    (lambda () (file-info-type (file-info p #f)))))
+
 (def (dir-exists? p)
   (and (file-exists? p) (eq? (file-type p) 'directory)))
 
 (def (regular-file? p)
   (and (file-exists? p) (eq? (file-type p) 'regular)))
 
+(def (non-symlink-dir? p)
+  (eq? (lstat-file-type p) 'directory))
+
+(def (regular-non-symlink-file? p)
+  (eq? (lstat-file-type p) 'regular))
+
 ;; Native POSIX lstat() anti-symlink guard (BUG-R19/R20): rejects symlinked cache/report paths.
 (def (assert-not-symlink-path! path label)
-  (let ((ftype (with-catch (lambda (_) #f)
-                 (lambda () (file-info-type (file-info path #f))))))
-    (when (eq? ftype 'symbolic-link)
-      (error (string-append "Refusing symlink for " label) path))))
+  (when (eq? (lstat-file-type path) 'symbolic-link)
+    (error (string-append "Refusing symlink for " label) path)))
 
 (def (sort-strings xs)
   (list-sort string<? xs))
@@ -117,10 +128,12 @@
     (for-each
       (lambda (name)
         (unless (member name skip-walk-dirs)
-          (let ((full (path-join cur name)))
+          (let* ((full (path-join cur name))
+                 (ft (lstat-file-type full)))
             (cond
-             ((dir-exists? full) (walk full))
-             ((pred full name) (set! acc (cons full acc)))))))
+             ((eq? ft 'directory) (walk full))
+             ((and (eq? ft 'regular) (pred full name))
+              (set! acc (cons full acc)))))))
       (list-dir-sorted cur)))
   (sort-strings acc))
 
@@ -135,10 +148,11 @@
   (for-each
     (lambda (rp)
       (def full (path-expand rp repo-root))
+      (def ft (lstat-file-type full))
       (cond
-       ((dir-exists? full)
+       ((eq? ft 'directory)
         (for-each add-file! (find-files full (lambda (_ __) #t))))
-       ((regular-file? full)
+       ((eq? ft 'regular)
         (add-file! full))))
     rel-paths)
   (sort-strings acc))
@@ -191,8 +205,11 @@
   (for-each
     (lambda (rp)
       (def full (path-expand rp repo-root))
+      (def ft (lstat-file-type full))
+      (when (eq? ft 'symbolic-link)
+        (error "Refusing symlinked verification input" rp))
       (set! parts (cons (string-append "file:" rp "\n") parts))
-      (when (regular-file? full)
+      (when (eq? ft 'regular)
         (set! parts (cons (hex-encode (sha256 (read-file-u8vector full))) parts))
         (set! parts (cons "\n" parts))))
     (.get unit inputs))

@@ -2,16 +2,27 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 import {afterAll, describe, expect, test} from 'bun:test';
-import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, relative} from 'node:path';
 import {
+  REPO_ROOT,
+  assertNotSymlinkPath,
   checkLeanAxiomOutput,
   computeHarnessFingerprint,
+  computeUnitDigest,
   extractLeanTheoremsFromSource,
+  findFiles,
+  getGitChangedFiles,
   loadCache,
+  parseGitZOutput,
+  parseQueryFlags,
+  partitionParallelWaves,
+  posixShellQuote,
   saveCache,
   stripLeanComments,
+  writeJsonFileAtomic,
+  type VerificationUnit,
 } from './verify-framework.ts';
 
 const WORK_DIR = mkdtempSync(join(tmpdir(), 'de-verify-fw-redteam-'));
@@ -88,5 +99,120 @@ describe('verify-framework.ts Red-Team security controls (BUG-R17)', () => {
     const fp = computeHarnessFingerprint();
     expect(fp).toMatch(/^[0-9a-f]{64}$/);
     expect(computeHarnessFingerprint()).toBe(fp);
+  });
+});
+
+describe('verify-framework.ts Red-Team hardening (BUG-R41 / BUG-R42 / BUG-R43 / BUG-R44)', () => {
+  test('BUG-R41: dangling symlinks are refused on cache/report paths and writeJsonFileAtomic leaves no tmp files', () => {
+    const danglingDir = join(WORK_DIR, 'dangling-cache-dir');
+    symlinkSync(join(WORK_DIR, 'does-not-exist-dir'), danglingDir);
+    expect(() => assertNotSymlinkPath(danglingDir, 'dangling dir')).toThrow(/Refusing symlink/);
+    expect(() => loadCache(danglingDir)).toThrow(/Refusing symlink/);
+    expect(() => saveCache(danglingDir, {schema: 'de.verify-framework-cache.v2', entries: {}})).toThrow(
+      /Refusing symlink/,
+    );
+
+    const realDir = join(WORK_DIR, 'dangling-file-parent');
+    mkdirSync(realDir, {recursive: true});
+    const danglingFile = join(realDir, 'verify-framework-cache.v2.json');
+    symlinkSync(join(WORK_DIR, 'does-not-exist-file.json'), danglingFile);
+    expect(() => loadCache(realDir)).toThrow(/Refusing symlink/);
+    expect(() => saveCache(realDir, {schema: 'de.verify-framework-cache.v2', entries: {}})).toThrow(/Refusing symlink/);
+
+    const danglingReport = join(realDir, 'dangling-report.json');
+    symlinkSync(join(WORK_DIR, 'nonexistent-report.json'), danglingReport);
+    expect(() => writeJsonFileAtomic(danglingReport, {ok: true}, '--report file')).toThrow(/Refusing symlink/);
+
+    const cleanDir = join(WORK_DIR, 'atomic-clean');
+    const cleanReport = join(cleanDir, 'report.json');
+    writeJsonFileAtomic(cleanReport, {ok: true, count: 42}, '--report file');
+    expect(JSON.parse(readFileSync(cleanReport, 'utf8'))).toEqual({ok: true, count: 42});
+    expect(readdirSync(cleanDir)).toEqual(['report.json']);
+  });
+
+  test('BUG-R42: parseGitZOutput preserves UTF-8/quotes/newlines and getGitChangedFiles fails closed outside git', () => {
+    const parsed = parseGitZOutput('./café/file "quoted".ts\0line1\nline2.ss\0./a.ts\0a.ts\0');
+    expect(parsed).toEqual(['a.ts', 'café/file "quoted".ts', 'line1\nline2.ss']);
+
+    const nonGitDir = join(WORK_DIR, 'not-a-git-repo');
+    mkdirSync(nonGitDir, {recursive: true});
+    expect(() => getGitChangedFiles(nonGitDir)).toThrow(/git diff --name-only -z HEAD failed/);
+  });
+
+  test('BUG-R43: posixShellQuote neutralizes bash command substitution, partitionParallelWaves guards maxJobs<1, CLI rejects typos', () => {
+    const payloads = ["$(touch /tmp/pwn)", "`id`", "$HOME/x'y\"z", "dir with spaces & ; |"];
+    for (const p of payloads) {
+      const q = posixShellQuote(p);
+      const proc = Bun.spawnSync(['bash', '-c', `printf '%s' ${q}`], {stdout: 'pipe', stderr: 'pipe'});
+      expect(proc.exitCode).toBe(0);
+      expect(new TextDecoder().decode(proc.stdout)).toBe(p);
+    }
+    expect(() => posixShellQuote('bad\0byte')).toThrow(/NUL byte/);
+
+    const dummyUnit: VerificationUnit = {
+      id: 'u1',
+      kind: 'ts',
+      mount: 'm',
+      module: 'mod',
+      domain: 'd',
+      tags: [],
+      inputs: [],
+      conflictKey: null,
+      timeoutSec: 10,
+      meta: {},
+    };
+    expect(() => partitionParallelWaves([dummyUnit], 0)).toThrow(/Invalid maxJobs/);
+    expect(() => partitionParallelWaves([dummyUnit], -3)).toThrow(/Invalid maxJobs/);
+    expect(() => partitionParallelWaves([dummyUnit], Number.NaN)).toThrow(/Invalid maxJobs/);
+    expect(partitionParallelWaves([dummyUnit], 2)).toHaveLength(1);
+
+    expect(() => parseQueryFlags(['--lnag=lean'])).toThrow(/Unknown verify-framework CLI argument/);
+    expect(() => parseQueryFlags(['--jobs=0'])).toThrow(/Invalid --jobs/);
+    expect(() => parseQueryFlags(['--limit=-1'])).toThrow(/Invalid --limit/);
+    expect(parseQueryFlags(['--lang=lean', '--jobs=4', '--limit=0'])).toMatchObject({jobs: 4, limit: 0});
+  });
+
+  test('BUG-R44: checkLeanAxiomOutput binds exact theorem names & rejects duplicates/malformed lines; findFiles & computeUnitDigest block symlinks', () => {
+    const dupOut = [
+      "'Demo.real_thm_1' does not depend on any axioms",
+      "'Demo.real_thm_1' does not depend on any axioms",
+    ].join('\n');
+    expect(() => checkLeanAxiomOutput('Demo', dupOut, 2)).toThrow(/duplicate Lean axiom report/);
+
+    const spoofedOut = [
+      "'Demo.real_thm_1' does not depend on any axioms",
+      "'Demo.spoofed_thm' does not depend on any axioms",
+    ].join('\n');
+    expect(() =>
+      checkLeanAxiomOutput('Demo', spoofedOut, 2, ['Demo.real_thm_1', 'Demo.real_thm_2']),
+    ).toThrow(/missing expected theorem 'Demo.real_thm_2'/);
+
+    expect(() => checkLeanAxiomOutput('Demo', "'Demo.t' depends on axioms: []", 1)).toThrow(/empty Lean axiom list/);
+    expect(() => checkLeanAxiomOutput('Demo', "'Demo.t' depends on axioms: [propext", 1)).toThrow(/malformed Lean axiom/);
+
+    const walkDir = join(WORK_DIR, 'walk-symlink-cycle');
+    mkdirSync(walkDir, {recursive: true});
+    const realFile = join(walkDir, 'ok.ts');
+    writeFileSync(realFile, 'export const ok = 1;\n', 'utf8');
+    symlinkSync(walkDir, join(walkDir, 'loop-dir'));
+    symlinkSync(join(WORK_DIR, 'missing-target.ts'), join(walkDir, 'dangling.ts'));
+    expect(findFiles(walkDir, (_, n) => n.endsWith('.ts'))).toEqual([realFile]);
+
+    const symInput = join(walkDir, 'escape-input.ts');
+    symlinkSync(realFile, symInput);
+    const relSym = relative(REPO_ROOT, symInput);
+    const symUnit: VerificationUnit = {
+      id: 'sym-unit',
+      kind: 'ts',
+      mount: 'm',
+      module: 'mod',
+      domain: 'd',
+      tags: [],
+      inputs: [relSym],
+      conflictKey: null,
+      timeoutSec: 10,
+      meta: {},
+    };
+    expect(() => computeUnitDigest(symUnit)).toThrow(/Refusing symlinked verification input/);
   });
 });
