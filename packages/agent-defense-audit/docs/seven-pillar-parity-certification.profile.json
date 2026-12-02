@@ -1,0 +1,137 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "@deterministic-engineering/agent-defense-audit#r14-seven-pillar-parity",
+  "scopeKind": "project",
+  "subjectPath": "packages/agent-defense-audit",
+  "targetImage": "docs/seven-pillar-parity-certification.png",
+  "imageSHA256": "c66e0d76016e2d9962723304cd2bb45248640ddffed9be6033838b006f4db456",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Native multimodal optical-physics editorial artwork depicting seven defense pillars (R1..R13) refracting through four translucent formal verification strata into a single emerald parity crystal",
+    "Free-form precision Retina vector overlay binding live 18-vector x 4-layer bit-for-bit conformance ledger (including R11 ShareLock & R13 MINJA/MemoryGraft/TMS)",
+    "Live Apache ECharts 6 SSR log-scale measured verification latency chart and cryptographic SHA-256 parity/Lean certificates verified via open-canvas narrow-waist oracle"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "f83b7e32ffd18498d0253b7afc2d1b84d0a40fa86c2ac508ff1eef6ccdffa44a",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-1080",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "pipeline",
+        "title": "MATRIX: Mask Track Alignment for Interaction-aware Video Generation",
+        "paperUrl": "https://openreview.net/forum?id=lhVrFEssk5",
+        "imagePath": "images/iclr/final/iclr2026-1080.jpg",
+        "sha256": "09eaf2b6b656106935bd6547d1a706a2f435c1e33225e7f3aa91ab5a95a071b4",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "editorial-illustrated",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Native multimodal optical-physics editorial artwork depicting seven defense pillars (R1..R13) refracting through four translucent formal verification strata into a single emerald parity crystal",
+      "Free-form precision Retina vector overlay binding live 18-vector x 4-layer bit-for-bit conformance ledger (including R11 ShareLock & R13 MINJA/MemoryGraft/TMS)",
+      "Live Apache ECharts 6 SSR log-scale measured verification latency chart and cryptographic SHA-256 parity/Lean certificates verified via open-canvas narrow-waist oracle"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Open Multimodal Hybrid Optical-Physics Editorial Plate Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "iclr"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "iclr2023-0646",
+        "iclr2026-0160",
+        "iclr2026-1080"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Full-bleed 16:9 native multimodal optical-refraction illustration on warm alabaster canvas harmonized with free-form Retina vector callouts, translucent 18-vector conformance ledger, and log-scale ECharts latency chart",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Serene warm alabaster negative space framing the optical prism arc, 4 glass verification planes, emerald crystal core, and quiet right-hand data alcove"
+    },
+    "visualMetaphor": "Seven faceted glass defense prisms refracting through four isometric optical verification planes into an emerald parity crystal",
+    "typography": {
+      "hierarchy": "Editorial bold sans-serif header, color-coded pillar callouts, monospace cryptographic certificates and log-scale measured latencies",
+      "labelStyle": "Zero-box floating editorial callouts connected by hairline leaders directly to artwork elements",
+      "calloutStyle": "Emerald PARITY_VERIFIED seal and bottom cryptographic colophon"
+    },
+    "colorPalette": {
+      "background": "#F8F7F2",
+      "primaryAccent": "#1D4ED8",
+      "secondaryAccent": "#047857",
+      "neutralSurface": "#FFFFFF",
+      "warningOrGapAccent": "#BE123C",
+      "restraintRule": "Warm alabaster base; optical glass strata in teal/cobalt/gold/violet; emerald/crimson strictly reserved for ADMIT/REFUSE and parity seal"
+    },
+    "elements": {
+      "containerStyle": "Frameless multimodal illustration harmonized with whisper-light translucent white data overlays (no rigid 12-column BI dashboard boxes)",
+      "connectorStyle": "Fine dashed editorial leader hairlines terminating in color-matched anchor dots",
+      "iconStyle": "Minimal Lucide shield-check seal and crisp vector check glyphs",
+      "focalHighlight": "Radiant emerald parity crystal core proving 18/18 7-pillar zero-drift conformance"
+    },
+    "negativeConstraints": [
+      "No rigid 12-column BI dashboard template chrome",
+      "No AI-garbled text inside base artwork; all numbers and certificates rendered from live verified telemetry"
+    ],
+    "rationale": "R14 flagship deliverable dogfooding the open-canvas multimodal-hybrid architecture with VLM visual self-refinement.",
+    "grammarSHA256": "3ba625195a7bf33658648dfeb5ca6bb6c982ad521020805bdde5895502ac427f"
+  },
+  "briefSHA256": "a788a3a564984295cfacc7195291e80a0faa8daef6cf97700f89a13146244a82",
+  "generator": {
+    "mode": "hybrid",
+    "runtime": "deterministic-engineering-render/open-canvas",
+    "model": "multimodal-illustration+open-svg-overlay+echarts+resvg"
+  },
+  "profileSHA256": "53792f9368cdfb05c55dbf7373312ce406f3ee220d58a85a866bb9ce31cb9eb4"
+}

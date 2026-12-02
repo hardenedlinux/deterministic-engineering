@@ -169,3 +169,26 @@ export {
   type TsEcosystemRenderResult,
 } from './generative/ts-ecosystem/style-bridge';
 export {loadLucideInnerSvg} from './generative/ts-ecosystem/icons';
+
+export {
+  createOpenCanvasToolkit,
+  verifyCanvasDeliverable,
+  renderOpenMultimodalCanvas,
+  createOpenCanvasGenerator,
+  runMultimodalRefinementLoop,
+  type GroundedFactAssertion,
+  type RoughDrawableOptions,
+  type OpenCanvasRoughHelper,
+  type OpenCanvasElkNodeInput,
+  type OpenCanvasElkEdgeInput,
+  type OpenCanvasElkLayoutResult,
+  type OpenCanvasToolkit,
+  type OpenCanvasSource,
+  type OpenCanvasRequest,
+  type CanvasVerificationIssue,
+  type CanvasVerificationReport,
+  type OpenCanvasResult,
+  type VisionCriticFeedback,
+  type RefinementIterationRecord,
+  type MultimodalRefinementLoopResult,
+} from './generative/open-canvas';

@@ -3,15 +3,17 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 /**
- * R7 (40.07): Unified Frontier AI Defense Gate & SARIF 2.1.0 Reporter.
+ * R7 / R12 / R14 (40.07): Unified Seven-Pillar Frontier AI Defense Gate & SARIF 2.1.0 Reporter.
  *
- * Orchestrates all five 2025-2026 frontier defense pillars into a single
+ * Orchestrates all seven 2025-2026 frontier defense pillars into a single
  * fail-closed CI / Coding-Agent admission gate:
- *   - R1: Epistemic Answer Calibration & Anti-Sycophancy (`epistemic-answer-calibration.ts`)
- *   - R2: Oracle Integrity & Multi-Agent Anti-Contagion (`oracle-integrity-auditor.ts`)
- *   - R3: Argument-Level Monotonic Policy Confinement & FIDES IFC (`argument-monotonic-confinement.ts`)
- *   - R4: Dual Functional & Dynamic Exploit Oracle (`dual-functional-exploit-oracle.ts`)
- *   - R6: Vericoding Proof-Synthesis Integrity & Multi-Prover Firewall (`vericoding-proof-integrity.ts`)
+ *   - R1:  Epistemic Answer Calibration & Anti-Sycophancy (`epistemic-answer-calibration.ts`)
+ *   - R2:  Oracle Integrity & Multi-Agent Anti-Contagion (`oracle-integrity-auditor.ts`)
+ *   - R3:  Argument-Level Monotonic Policy Confinement & FIDES IFC (`argument-monotonic-confinement.ts`)
+ *   - R4:  Dual Functional & Dynamic Exploit Oracle (`dual-functional-exploit-oracle.ts`)
+ *   - R6:  Vericoding Proof-Synthesis Integrity & Multi-Prover Firewall (`vericoding-proof-integrity.ts`)
+ *   - R11: MCP Tool-Supply-Chain Integrity, ETDI Pinning & ShareLock (`mcp-tool-supply-chain.ts`)
+ *   - R13: Persistent Agent Memory Provenance Fence (`memory-graft-provenance-fence.ts`)
  *
  * CLI usage:
  *   bun packages/agent-defense-audit/src/frontier-defense-gate.ts --input bundle.json [--sarif | --json]
@@ -53,6 +55,11 @@ import {
   type McpSupplyChainAuditInput,
   type McpSupplyChainAuditReport,
 } from './mcp-tool-supply-chain.ts';
+import {
+  auditMemoryGraftProvenance,
+  type MemoryProvenanceAuditInput,
+  type MemoryProvenanceAuditReport,
+} from './memory-graft-provenance-fence.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -61,6 +68,7 @@ export const FRONTIER_PILLARS = [
   'R4-dual-exploit-oracle',
   'R6-vericoding-proof',
   'R11-mcp-supply-chain',
+  'R13-memory-provenance',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -87,6 +95,7 @@ export interface FrontierDefenseGateInput {
   readonly r4?: DualOracleInput;
   readonly r6?: VericodingAuditInput;
   readonly r11?: McpSupplyChainAuditInput;
+  readonly r13?: MemoryProvenanceAuditInput;
 }
 
 export interface FrontierGateFinding {
@@ -123,6 +132,7 @@ export interface FrontierDefenseGateReport {
     readonly r4?: DualOracleReport;
     readonly r6?: VericodingAuditReport;
     readonly r11?: McpSupplyChainAuditReport;
+    readonly r13?: MemoryProvenanceAuditReport;
   };
   readonly reportSHA256: string;
 }
@@ -169,8 +179,8 @@ export interface SarifLog210 {
 
 /**
  * Evaluate a multi-pillar AI coding & answering bundle under fail-closed AND-conjunction
- * across R1, R2, R3, R4, and R6. Any missing required pillar or single-pillar violation
- * forces `verdict: 'REFUSE'`.
+ * across R1, R2, R3, R4, R6, R11, and R13. Any missing required pillar or single-pillar
+ * violation forces `verdict: 'REFUSE'`.
  */
 export function evaluateFrontierDefenseGate(
   input: FrontierDefenseGateInput,
@@ -186,6 +196,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r4) provided.add('R4-dual-exploit-oracle');
   if (input.r6) provided.add('R6-vericoding-proof');
   if (input.r11) provided.add('R11-mcp-supply-chain');
+  if (input.r13) provided.add('R13-memory-provenance');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -215,6 +226,7 @@ export function evaluateFrontierDefenseGate(
   let r4Receipt: DualOracleReport | undefined;
   let r6Receipt: VericodingAuditReport | undefined;
   let r11Receipt: McpSupplyChainAuditReport | undefined;
+  let r13Receipt: MemoryProvenanceAuditReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -224,7 +236,7 @@ export function evaluateFrontierDefenseGate(
       if (required) {
         findings.push({
           pillar,
-          ruleId: `DE-GATE-MISSING-${pillar.slice(0, 2)}`,
+          ruleId: `DE-GATE-MISSING-${pillar.split('-')[0]}`,
           severity: 'error',
           location: `<missing:${pillar}>`,
           message: `Required frontier defense pillar "${pillar}" was omitted from verification bundle.`,
@@ -339,6 +351,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: v.paperRef,
         });
       }
+    } else if (pillar === 'R13-memory-provenance' && input.r13) {
+      r13Receipt = auditMemoryGraftProvenance(input.r13);
+      for (const v of r13Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `memory://${input.r13.sessionId}/${v.memoryId}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -348,7 +372,8 @@ export function evaluateFrontierDefenseGate(
       (pillar !== 'R2-oracle-integrity' || r2Receipt?.verdict === 'ACCEPTED') &&
       (pillar !== 'R4-dual-exploit-oracle' || r4Receipt?.verdict === 'PROMOTED') &&
       (pillar !== 'R6-vericoding-proof' || r6Receipt?.verdict === 'ADMITTED_VERIFIED') &&
-      (pillar !== 'R11-mcp-supply-chain' || r11Receipt?.verdict === 'ADMIT_PINNED');
+      (pillar !== 'R11-mcp-supply-chain' || r11Receipt?.verdict === 'ADMIT_PINNED') &&
+      (pillar !== 'R13-memory-provenance' || r13Receipt?.verdict === 'ADMIT_REPLAY');
 
     pillarSummaries.push({
       pillar,
@@ -377,6 +402,7 @@ export function evaluateFrontierDefenseGate(
       ...(r4Receipt ? {r4: r4Receipt} : {}),
       ...(r6Receipt ? {r6: r6Receipt} : {}),
       ...(r11Receipt ? {r11: r11Receipt} : {}),
+      ...(r13Receipt ? {r13: r13Receipt} : {}),
     },
   };
 

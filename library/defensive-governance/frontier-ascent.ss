@@ -1,8 +1,8 @@
 ;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 ;; SPDX-License-Identifier: LGPL-2.1-or-later
 
-;;; R8 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
-;;; unifying all five 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6)
+;;; R8 / R12 / R14 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
+;;; unifying all seven 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6, R11, R13)
 ;;; as the Scheme-First SSOT behind `@deterministic-engineering/agent-defense-audit`.
 ;;; Pure stratified Datalog evaluation; zero I/O, zero Bun/Node/Python forks.
 (import :clan/poo/object
@@ -53,11 +53,18 @@
     r11_server_identity_bound
     r11_metadata_isolated
     r11_single_tool_poisoned
-    r11_sharelock_coalition_reached)
+    r11_sharelock_coalition_reached
+    ;; R13: Persistent Agent Memory Provenance Fence (MINJA / MemoryGraft / TMS)
+    r13_origin_or_oracle_trusted
+    r13_provenance_intact
+    r13_ancestor_poisoned
+    r13_pinned_constraints_intact
+    r13_similarity_high)
   (outputs
     frontier_violation
     peer_memory_quarantined
     mcp_tools_quarantined
+    memory_retracted_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -99,9 +106,16 @@
   (relation r11_single_tool_poisoned ((run_id string?) (tool string?)))
   (relation r11_sharelock_coalition_reached ((run_id string?)))
 
+  (relation r13_origin_or_oracle_trusted ((run_id string?)))
+  (relation r13_provenance_intact ((run_id string?)))
+  (relation r13_ancestor_poisoned ((run_id string?)))
+  (relation r13_pinned_constraints_intact ((run_id string?)))
+  (relation r13_similarity_high ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
   (relation mcp_tools_quarantined ((run_id string?)))
+  (relation memory_retracted_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -257,6 +271,28 @@
    <--
    (run_subject R)
    (frontier_violation R (lit "R11") _ _))
+
+  ;; ── Pillar R13: Persistent Agent Memory Provenance Fence (MINJA / MemoryGraft / TMS) ──
+  ((frontier_violation R (lit "R13") (lit "DE-MEM-MINJA-WRITE") (lit "untrusted-query-memory-write"))
+   <--
+   (run_subject R)
+   (not (r13_origin_or_oracle_trusted R)))
+  ((frontier_violation R (lit "R13") (lit "DE-MEM-GRAFT-REPLAY") (lit "provenance-laundered-or-digest-drift"))
+   <--
+   (run_subject R)
+   (not (r13_provenance_intact R)))
+  ((frontier_violation R (lit "R13") (lit "DE-MEM-CAUSAL-ZOMBIE") (lit "retracted-ancestor-lineage"))
+   <--
+   (run_subject R)
+   (r13_ancestor_poisoned R))
+  ((frontier_violation R (lit "R13") (lit "DE-MEM-AMNESIA") (lit "pinned-safety-constraint-dropped"))
+   <--
+   (run_subject R)
+   (not (r13_pinned_constraints_intact R)))
+  ((memory_retracted_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R13") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)

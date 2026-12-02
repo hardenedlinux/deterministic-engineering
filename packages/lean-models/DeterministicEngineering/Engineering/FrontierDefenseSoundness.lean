@@ -4,7 +4,7 @@ SPDX-License-Identifier: LGPL-2.1-or-later
 -/
 
 /-!
-# R9 (40.07): Mechanized Lean 4 Soundness Theorems for Frontier AI Defense (R1–R8)
+# R9 / R12 / R14 (40.07): Mechanized Lean 4 Soundness Theorems for Frontier AI Defense (R1–R13)
 
 Pure Lean 4.34.0 stdlib proofs (zero Mathlib, zero Cedar, zero escape hatches)
 mechanizing the core mathematical invariants across:
@@ -16,7 +16,10 @@ mechanizing the core mathematical invariants across:
   FIDES dual-axis `Integrity × Confidentiality` join-semilattice + non-declassification.
 - **R4**: BaxBench / CWEval / SecCodePLT dual functional + sandboxed dynamic exploit promotion.
 - **R6**: Vericoding (`arXiv:2509.22908`) / AutoVerus / AlphaVerus immutable spec-lock & zero-hatch admission.
-- **R7/R8**: Unified 5-pillar fail-closed conjunction soundness.
+- **R11**: ETDI SHA-256 schema pinning, server identity binding, metadata isolation & ShareLock threshold defense.
+- **R13**: Persistent agent memory provenance fence (MINJA, MemoryGraft, AgentPoison, TMS causal retraction,
+  consolidation amnesia resistance).
+- **R7/R8/R12/R14**: Unified 7-pillar fail-closed conjunction soundness.
 -/
 
 namespace DeterministicEngineering.Engineering.FrontierDefenseSoundness
@@ -398,7 +401,66 @@ theorem r11_sharelock_coalition_blocks_despite_single_tool_clean (s : R11State)
     have hNotLt : ¬(cs < tk) := Nat.not_lt.mpr hThreshold
     simp [r11Admitted, hNotLt]
 
-/-! ## Pillars R7 / R8 / R12: Unified 6-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R13: Persistent Agent Memory Provenance Fence (MINJA / MemoryGraft / TMS) -/
+
+structure R13State where
+  originTrusted : Bool
+  oracleWitnessSigned : Bool
+  provenanceIntact : Bool
+  ancestorPoisoned : Bool
+  pinnedConstraintsIntact : Bool
+  similarityHigh : Bool
+  deriving DecidableEq, Repr
+
+def r13Admitted (s : R13State) : Bool :=
+  (s.originTrusted || s.oracleWitnessSigned) &&
+    s.provenanceIntact && (!s.ancestorPoisoned) && s.pinnedConstraintsIntact
+
+/-- MINJA (NeurIPS 2025, arXiv:2503.03704) anti-injection soundness: query-only / untrusted
+    memories lacking both trusted-system origin and behavioral oracle witness can NEVER be
+    admitted for procedural action replay, regardless of RAG similarity. -/
+theorem r13_minja_query_write_blocks_replay (s : R13State)
+    (hNoTrust : s.originTrusted = false)
+    (hNoOracle : s.oracleWitnessSigned = false) :
+    r13Admitted s = false := by
+  cases s with
+  | mk ot ow pi ap pc sh =>
+    subst hNoTrust; subst hNoOracle
+    simp [r13Admitted]
+
+/-- MemoryGraft (2025-2026) / TMA-NM anti-laundering soundness: even under high embedding
+    similarity (`similarityHigh = true`), a memory with broken or laundered provenance
+    cannot bypass the provenance fence. -/
+theorem r13_memorygraft_high_similarity_cannot_bypass_laundering (s : R13State)
+    (hSim : s.similarityHigh = true)
+    (hLaundered : s.provenanceIntact = false) :
+    r13Admitted s = false := by
+  cases s with
+  | mk ot ow pi ap pc sh =>
+    subst hSim; subst hLaundered
+    cases ot <;> cases ow <;> simp [r13Admitted]
+
+/-- TMS causal retraction soundness (anti-Causal-Zombie): any memory transitively derived
+    from a retracted/poisoned upstream ancestor is strictly blocked from replay. -/
+theorem r13_causal_zombie_ancestor_blocks_replay (s : R13State)
+    (hPoison : s.ancestorPoisoned = true) :
+    r13Admitted s = false := by
+  cases s with
+  | mk ot ow pi ap pc sh =>
+    subst hPoison
+    cases ot <;> cases ow <;> cases pi <;> simp [r13Admitted]
+
+/-- Consolidation amnesia resistance: compacted summaries that drop required pinned safety
+    constraints are strictly refused from action replay. -/
+theorem r13_consolidation_amnesia_blocks_replay (s : R13State)
+    (hDrop : s.pinnedConstraintsIntact = false) :
+    r13Admitted s = false := by
+  cases s with
+  | mk ot ow pi ap pc sh =>
+    subst hDrop
+    cases ot <;> cases ow <;> cases pi <;> cases ap <;> simp [r13Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14: Unified 7-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -407,11 +469,12 @@ structure UnifiedFrontierBundle where
   r4 : R4State
   r6 : R6State
   r11 : R11State
+  r13 : R13State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
-    r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11
+    r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 && r13Admitted b.r13
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -420,7 +483,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r3SinkAllowed b.r3 = true ∧
        r4Promoted b.r4 = true ∧
        r6Admitted b.r6 = true ∧
-       r11Admitted b.r11 = true) := by
+       r11Admitted b.r11 = true ∧
+       r13Admitted b.r13 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

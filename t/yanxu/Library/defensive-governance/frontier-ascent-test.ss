@@ -32,7 +32,10 @@
     (r6_kernel_verified_fresh . ((,run-id)))
     (r11_schema_pinned_intact . ((,run-id)))
     (r11_server_identity_bound . ((,run-id)))
-    (r11_metadata_isolated . ((,run-id)))))
+    (r11_metadata_isolated . ((,run-id)))
+    (r13_origin_or_oracle_trusted . ((,run-id)))
+    (r13_provenance_intact . ((,run-id)))
+    (r13_pinned_constraints_intact . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -125,4 +128,25 @@
       (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
       (check-equal? ((.get res rows-of) 'mcp_tools_quarantined) '(("run-r11")))
       (check-equal? (and (member '("run-r11" "R11" "DE-MCP-RUGPULL" "schema-pin-digest-broken") viols) #t) #t)
-      (check-equal? (and (member '("run-r11" "R11" "DE-MCP-SHARELOCK" "multi-tool-threshold-coalition") viols) #t) #t))))
+      (check-equal? (and (member '("run-r11" "R11" "DE-MCP-SHARELOCK" "multi-tool-threshold-coalition") viols) #t) #t))
+
+    (yuanxu-test-case "R13 MINJA write + MemoryGraft laundering + Causal Zombie + Amnesia derive memory_retracted_quarantined"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r13
+        (override-fact
+          (override-fact
+            (override-fact
+              (override-fact
+                (override-fact (make-clean-facts "run-r13") 'r13_origin_or_oracle_trusted '())
+                'r13_provenance_intact '())
+              'r13_ancestor_poisoned '(("run-r13")))
+            'r13_pinned_constraints_intact '())
+          'r13_similarity_high '(("run-r13"))))
+      (def res (reason bad-r13))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'memory_retracted_quarantined) '(("run-r13")))
+      (check-equal? (and (member '("run-r13" "R13" "DE-MEM-MINJA-WRITE" "untrusted-query-memory-write") viols) #t) #t)
+      (check-equal? (and (member '("run-r13" "R13" "DE-MEM-GRAFT-REPLAY" "provenance-laundered-or-digest-drift") viols) #t) #t)
+      (check-equal? (and (member '("run-r13" "R13" "DE-MEM-CAUSAL-ZOMBIE" "retracted-ancestor-lineage") viols) #t) #t)
+      (check-equal? (and (member '("run-r13" "R13" "DE-MEM-AMNESIA" "pinned-safety-constraint-dropped") viols) #t) #t))))
