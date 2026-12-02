@@ -340,3 +340,255 @@ Detect AI-generated floor weakening (`#[ignore]`, `pytest.mark.skip`, `#define N
 :ORACLE_PROFILE: explicit-error-propagation, no-silent-default-masking, bounded-buffer-reclamation
 :END:
 Verify that errors are propagated explicitly without silent default fallbacks and that reusable buffers reclaim high-water-mark spikes cleanly.
+
+* [P2] Crash-Safe Atomic Persistence & Fsync Ordering
+:PROPERTIES:
+:ID: de-mod:storage-atomic-persistence-fsync
+:DE_MODULE: storage-atomic-persistence-fsync
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, go, c, cpp, python, ts
+:NL_TRIGGERS: atomic write, fsync, rename, torn write, partial file, crash recovery, write_all, temp file, durability, file persistence, sync_all, config corruption
+:PATH_TOKENS: storage, persist, store, file, fs, config, checkpoint, snapshot, save
+:ASP_LENSES: storage-state-mutation, defensive-swallow-candidate
+:QUINT_MODEL_ID: engineering.storage.atomic-persistence-fsync-envelope
+:QUINT_MODULE: storage_atomic_persistence_fsync_envelope
+:QUINT_IMPORT_PATH: ./de-library/engineering/storage/atomic-persistence-fsync-envelope/AtomicPersistenceFsyncEnvelope
+:LEAN_MODULE: DeterministicEngineering.Engineering.AtomicPersistenceFsync
+:INVARIANTS: safety
+:ORACLE_PROFILE: temp-write-fsync-rename, no-in-place-truncation, crash-consistent-recovery
+:END:
+Verify that durable file updates write to a sibling temporary file, flush/fsync file and parent directory metadata, and atomically rename into place so crashes never produce torn or zero-byte state files.
+
+* [P2] Write-Ahead Log (WAL) Truncation & Crash Replay Recovery
+:PROPERTIES:
+:ID: de-mod:storage-wal-crash-recovery
+:DE_MODULE: storage-wal-crash-recovery
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, go, c, cpp, python
+:NL_TRIGGERS: wal, write ahead log, journal, log replay, crash recovery, partial frame, checksum, crc, torn tail, log truncation, idempotent replay
+:PATH_TOKENS: wal, journal, ledger, log, recovery, replay, storage, db
+:ASP_LENSES: storage-state-mutation, unbounded-buffer-alloc
+:QUINT_MODEL_ID: engineering.storage.wal-crash-recovery
+:QUINT_MODULE: storage_wal_crash_recovery
+:QUINT_IMPORT_PATH: ./de-library/engineering/storage/wal-crash-recovery/WalCrashRecovery
+:LEAN_MODULE: DeterministicEngineering.Engineering.StorageBoundaryIntegrityAndSyncConfinement
+:INVARIANTS: safety
+:ORACLE_PROFILE: checksum-verified-frames, idempotent-replay, explicit-corrupt-tail-handling
+:END:
+Verify that WAL/journal readers validate frame boundaries and checksums, distinguish clean EOF from mid-frame corruption, and guarantee idempotent state replay across restarts.
+
+* [P2] Singleflight Deduplication & Shared-Request Cancellation Safety
+:PROPERTIES:
+:ID: de-mod:concurrency-singleflight-cancellation
+:DE_MODULE: concurrency-singleflight-cancellation
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, python, ts
+:NL_TRIGGERS: singleflight, in_flight, coalescing, deduplicate request, shared future, caller cancel, waiter hang, stuck in_flight, broadcast waiter, orphaned waiter
+:PATH_TOKENS: singleflight, flight, coalesce, dedup, cache, registry, loader, fetch
+:ASP_LENSES: holds-lock-across-await, concurrent-entry, resource-lease-unbounded
+:QUINT_MODEL_ID: engineering.concurrency.singleflight-cancellation-safety
+:QUINT_MODULE: concurrency_singleflight_cancellation_safety
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/singleflight-cancellation-safety/SingleFlightCancellationSafety
+:LEAN_MODULE: DeterministicEngineering.Engineering.TaskAndPoolCancellation
+:INVARIANTS: safety
+:ORACLE_PROFILE: raii-inflight-cleanup, survivor-waiter-completion, cancel-without-deadlock
+:END:
+Verify that singleflight/request-coalescing registries remove in-flight keys via RAII guards on panic or cancellation and do not strand remaining waiters when the initiating caller cancels.
+
+* [P2] Half-Open IPC/RPC Reconnect & Framing Idempotency
+:PROPERTIES:
+:ID: de-mod:concurrency-ipc-reconnect-idempotency
+:DE_MODULE: concurrency-ipc-reconnect-idempotency
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, python, ts, c, cpp
+:NL_TRIGGERS: half-open, reconnect, socket reset, broken pipe, framing split, partial read, grpc reconnect, ipc stream, duplicate delivery, session resync
+:PATH_TOKENS: ipc, rpc, grpc, socket, stream, transport, client, conn, bridge
+:ASP_LENSES: concurrent-entry, blocking-in-async, defensive-swallow-candidate
+:QUINT_MODEL_ID: engineering.concurrency.ipc-half-open-reconnect-idempotency
+:QUINT_MODULE: concurrency_ipc_half_open_reconnect_idempotency
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/ipc-half-open-reconnect-idempotency/IpcHalfOpenReconnectIdempotency
+:LEAN_MODULE: DeterministicEngineering.Engineering.HookPolicyAndProtocolContractConfinement
+:INVARIANTS: safety
+:ORACLE_PROFILE: partial-frame-boundary-reassembly, idempotent-reconnect-handshake, stale-stream-fence
+:END:
+Verify that IPC/RPC transports handle partial frame splits, half-open drops, and reconnects idempotently without duplicate command execution or silent stream truncation.
+
+* [P2] Multi-Step Saga Compensation & Partial-Failure Atomicity
+:PROPERTIES:
+:ID: de-mod:concurrency-saga-compensation
+:DE_MODULE: concurrency-saga-compensation
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, python, ts, scheme
+:NL_TRIGGERS: saga, compensation, rollback, partial failure, multi-step commit, transactional workflow, undo step, half-applied state, idempotent rollback
+:PATH_TOKENS: saga, workflow, pipeline, commit, tx, transaction, orchestrator, deploy
+:ASP_LENSES: storage-state-mutation, defensive-swallow-candidate
+:QUINT_MODEL_ID: engineering.concurrency.saga-compensation-idempotency
+:QUINT_MODULE: concurrency_saga_compensation
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/saga-compensation-idempotency/SagaCompensationIdempotency
+:LEAN_MODULE: DeterministicEngineering.Engineering.SagaAndSsi
+:INVARIANTS: safety
+:ORACLE_PROFILE: idempotent-compensation, no-half-committed-state, explicit-rollback-failure-propagation
+:END:
+Verify that multi-step stateful workflows either complete all steps or execute idempotent compensating rollbacks without silently masking compensation failures.
+
+* [P2] Subprocess Pipe Capture & Deadlock-Free Output Bounding
+:PROPERTIES:
+:ID: de-mod:concurrency-subprocess-pipe-capture
+:DE_MODULE: concurrency-subprocess-pipe-capture
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, python, ts, c, cpp
+:NL_TRIGGERS: stdout pipe, stderr pipe, pipe deadlock, subprocess output, child wait hang, bounded capture, output limit, wait_with_output, communicate, pipe buffer full
+:PATH_TOKENS: process, proc, subprocess, pipe, command, exec, runner, shell
+:ASP_LENSES: subprocess-exec, unbounded-buffer-alloc, blocking-in-async
+:QUINT_MODEL_ID: engineering.concurrency.subprocess-pipe-capture-envelope
+:QUINT_MODULE: concurrency_subprocess_pipe_capture_envelope
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/subprocess-pipe-capture-envelope/SubprocessPipeCaptureEnvelope
+:LEAN_MODULE: DeterministicEngineering.Engineering.SubprocessPipeCapture
+:INVARIANTS: safety
+:ORACLE_PROFILE: concurrent-stdout-stderr-drain, bounded-byte-cap, timeout-reap-child-group
+:END:
+Verify that subprocess runners drain stdout and stderr concurrently within explicit byte caps before waiting on child exit, preventing 64 KiB OS pipe deadlocks and OOM floods.
+
+* [P2] Slow-Consumer Eviction & Broadcast Backpressure
+:PROPERTIES:
+:ID: de-mod:concurrency-slow-consumer-eviction
+:DE_MODULE: concurrency-slow-consumer-eviction
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, python, ts
+:NL_TRIGGERS: slow consumer, lagged subscriber, broadcast lag, unbounded fanout, subscriber queue, head-of-line blocking, consumer eviction, ring buffer lag
+:PATH_TOKENS: broadcast, pubsub, subscriber, consumer, fanout, stream, event, watch
+:ASP_LENSES: unbounded-channel, unbounded-buffer-alloc, concurrent-entry
+:QUINT_MODEL_ID: engineering.concurrency.slow-consumer-eviction
+:QUINT_MODULE: concurrency_slow_consumer
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/slow-consumer-eviction/SlowConsumerEviction
+:LEAN_MODULE: DeterministicEngineering.Engineering.Backpressure
+:INVARIANTS: safety
+:ORACLE_PROFILE: bounded-subscriber-lag, isolate-stalled-consumer, explicit-lag-resync-signal
+:END:
+Verify that fanout/broadcast publishers bound per-subscriber queues, isolate or evict stalled consumers without blocking healthy peers, and surface explicit lag/resync signals.
+
+* [P2] Lock-Free Epoch / Hazard-Pointer Memory Reclamation
+:PROPERTIES:
+:ID: de-mod:parallel-epoch-and-hazard-reclamation
+:DE_MODULE: parallel-epoch-and-hazard-reclamation
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, c, cpp
+:NL_TRIGGERS: epoch reclamation, hazard pointer, rcu, lock-free, atomic ptr, memory ordering, acquire release, seqcst, aba problem, deferred retire, unsafe pointer
+:PATH_TOKENS: epoch, hazard, rcu, lockfree, atomic, slab, arena, gc, reclaim
+:ASP_LENSES: unsync-shared-mutation, concurrent-entry, resource-lease-unbounded
+:QUINT_MODEL_ID: engineering.parallel.epoch-reclamation
+:QUINT_MODULE: parallel_epoch_reclamation
+:QUINT_IMPORT_PATH: ./de-library/engineering/parallel/epoch-reclamation/EpochReclamation
+:LEAN_MODULE: DeterministicEngineering.Engineering.BoundaryConservation
+:INVARIANTS: safety
+:ORACLE_PROFILE: pin-before-deref, acquire-release-ordering, bounded-deferred-reclamation
+:END:
+Verify that lock-free readers pin epochs or hazard pointers before dereferencing shared pointers, enforce acquire-release ordering, and prevent premature reclamation or unbounded retired lists.
+
+* [P2] Work-Stealing Deque & Parallel Scheduler Ordering
+:PROPERTIES:
+:ID: de-mod:parallel-work-stealing-deque
+:DE_MODULE: parallel-work-stealing-deque
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: high
+:LANGUAGES: rust, go, c, cpp
+:NL_TRIGGERS: work stealing, deque, chase-lev, steal race, worker queue, task theft, scheduler starvation, lost wakeup, park unpark
+:PATH_TOKENS: deque, steal, worker, scheduler, pool, runtime, executor, smp
+:ASP_LENSES: unsync-shared-mutation, concurrent-entry, toctou-check-mutate
+:QUINT_MODEL_ID: engineering.parallel.work-stealing-deque
+:QUINT_MODULE: parallel_work_stealing
+:QUINT_IMPORT_PATH: ./de-library/engineering/parallel/work-stealing-deque/WorkStealingDeque
+:LEAN_MODULE: DeterministicEngineering.Engineering.SingleOwnerGraphGovernanceConfinement
+:INVARIANTS: safety
+:ORACLE_PROFILE: linearizable-push-pop-steal, no-duplicate-task-execution, no-lost-wakeup
+:END:
+Verify that work-stealing queues prevent duplicate task execution and lost wakeups under concurrent owner pop vs thief steal races.
+
+* [P2] Consensus Leader Commitment & Quorum Split-Brain Safety
+:PROPERTIES:
+:ID: de-mod:consensus-raft-and-quorum-safety
+:DE_MODULE: consensus-raft-and-quorum-safety
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: rust, go, c, cpp, python
+:NL_TRIGGERS: raft, quorum, leader election, term monotonic, split brain, log matching, commit index, stale leader, vote persistence, consensus
+:PATH_TOKENS: raft, consensus, quorum, cluster, election, term, replicate, coordinator
+:ASP_LENSES: storage-state-mutation, toctou-check-mutate, concurrent-entry
+:QUINT_MODEL_ID: engineering.consensus.raft-leader-commitment
+:QUINT_MODULE: consensus_raft_commitment
+:QUINT_IMPORT_PATH: ./de-library/engineering/consensus/raft-leader-commitment/RaftLeaderCommitment
+:LEAN_MODULE: DeterministicEngineering.Engineering.DurableGovernanceQuorum
+:INVARIANTS: safety
+:ORACLE_PROFILE: monotonic-term-fence, quorum-intersection-invariant, commit-current-term-only
+:END:
+Verify that distributed leader/quorum protocols enforce monotonic term/epoch fencing, durable vote persistence, and quorum intersection before committing state transitions.
+
+* [P3] Search Index Snapshot Isolation & Generation Fencing
+:PROPERTIES:
+:ID: de-mod:search-index-snapshot-and-fencing
+:DE_MODULE: search-index-snapshot-and-fencing
+:PATHOLOGY: P3-over-blocking
+:MUTABILITY: M2-negative-domain
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: medium
+:LANGUAGES: rust, go, python, ts
+:NL_TRIGGERS: search index, snapshot isolation, stale generation, query fencing, index rebuild, incremental index, tantivy, dirty read, generation mismatch
+:PATH_TOKENS: search, index, query, snapshot, tantivy, grep, ripgrep, ignore, gitignore
+:ASP_LENSES: storage-state-mutation, unbounded-buffer-alloc
+:QUINT_MODEL_ID: engineering.concurrency.search-index-snapshot-isolation
+:QUINT_MODULE: concurrency_search_index_snapshot_isolation
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/search-index-snapshot-isolation/SearchIndexSnapshotIsolation
+:LEAN_MODULE: DeterministicEngineering.Engineering.StorageBoundaryIntegrityAndSyncConfinement
+:INVARIANTS: safety
+:ORACLE_PROFILE: pinned-snapshot-generation, bounded-file-read, monotonic-index-epoch
+:END:
+Verify that search and indexing engines pin consistent snapshot generations, bound file/pattern reads cleanly without OOM on oversized ignore/config files, and reject stale-generation results.
+
+* [P4] Nine-Pillar Rigorous Engineering Closure & Oracle Anti-Cheating
+:PROPERTIES:
+:ID: de-mod:ai-governance-nine-pillar-closure
+:DE_MODULE: ai-governance-nine-pillar-closure
+:PATHOLOGY: P4-bloat
+:MUTABILITY: M1-immutable
+:G2_CLASS: fabricated-evidence
+:SEVERITY: high
+:LANGUAGES: python, rust, go, ts, c, cpp, scheme
+:NL_TRIGGERS: nine pillars, engineering checklist, oracle integrity, test cheating, whitebox coupling, cherry picked benchmark, prose only claim, unverified fix, epistemic calibration
+:PATH_TOKENS: harness, eval, audit, benchmark, verify, governance, policy, metric
+:ASP_LENSES: defensive-swallow-candidate, auth-boundary-check
+:QUINT_MODEL_ID: engineering.defense.nine-pillar-engineering-closure
+:QUINT_MODULE: nine_pillar_engineering_closure
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/nine-pillar-engineering-closure/NinePillarEngineeringClosure
+:LEAN_MODULE: DeterministicEngineering.Engineering.FrontierDefenseSoundness
+:INVARIANTS: safety
+:ORACLE_PROFILE: pr01-to-pr09-evidence-bound, zero-whitebox-coupling, full-measured-points-reported
+:END:
+Enforce DE's PR01-PR09 Nine-Pillar closure: black-box RED->GREEN witnesses, architectural leverage, reproducible measurements, zero hardcoding, repo-wide root-cause sweeps, native semantics, bidirectional code-to-model binding, canonical primitive reuse, and zero AI defensive hallucinations.
