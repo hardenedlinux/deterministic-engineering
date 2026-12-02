@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 import {execFile} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync} from 'node:fs';
+import {existsSync, lstatSync, mkdirSync, readFileSync, realpathSync} from 'node:fs';
 import path from 'node:path';
 import {promisify} from 'node:util';
 import {deepFreeze} from '../immutable';
@@ -45,6 +45,62 @@ function assertValidCommit(commit: string): string {
   return commit.toLowerCase();
 }
 
+/**
+ * Fail-closed Git repoUrl validation (BUG-R38 / BUG-R40):
+ * Blocks option injection (`-...`), Git remote helper RCE (`ext::`, `fd::`, `::`),
+ * control characters, and credential-bearing HTTP(S) URLs (`https://user:pass@...`).
+ */
+export function assertSafeGalleryRepoUrl(repoUrl: string): string {
+  if (typeof repoUrl !== 'string' || repoUrl.length === 0) {
+    throw new Error('Gallery repoUrl must be a non-empty string');
+  }
+  if (/[\x00-\x1f\x7f\s]/.test(repoUrl) || repoUrl.startsWith('-')) {
+    throw new Error(`Unsafe gallery repoUrl (option injection or control chars blocked): ${repoUrl}`);
+  }
+  if (repoUrl.includes('::')) {
+    throw new Error(`Unsafe gallery repoUrl (Git remote helper protocol blocked): ${repoUrl}`);
+  }
+  if (/^https?:\/\//i.test(repoUrl)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(repoUrl);
+    } catch {
+      throw new Error(`Malformed gallery repoUrl: ${repoUrl}`);
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error('Gallery repoUrl must not embed credentials or tokens');
+    }
+    return repoUrl;
+  }
+  if (/^ssh:\/\//i.test(repoUrl) || /^git@[A-Za-z0-9._-]+:[A-Za-z0-9._/-]+$/.test(repoUrl) || /^file:\/\//i.test(repoUrl)) {
+    return repoUrl;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(repoUrl)) {
+    throw new Error(`Disallowed gallery repoUrl scheme: ${repoUrl}`);
+  }
+  return repoUrl;
+}
+
+function assertContainedRegularFile(rootDir: string, relPath: string): string {
+  if (!relPath || relPath.startsWith('-') || relPath.includes('\0') || relPath.includes('\\')) {
+    throw new Error(`Unsafe gallery relative file path: ${relPath}`);
+  }
+  const realRoot = realpathSync(rootDir);
+  const full = path.resolve(realRoot, relPath);
+  if (!full.startsWith(realRoot + path.sep)) {
+    throw new Error(`Gallery path escapes root: ${relPath}`);
+  }
+  const st = lstatSync(full);
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new Error(`Gallery file must be a regular non-symlink file: ${relPath}`);
+  }
+  const realFull = realpathSync(full);
+  if (!realFull.startsWith(realRoot + path.sep)) {
+    throw new Error(`Gallery realpath escapes root: ${relPath}`);
+  }
+  return realFull;
+}
+
 const AMBIENT_GIT_REPO_ENV_VARS = [
   'GIT_DIR',
   'GIT_WORK_TREE',
@@ -66,7 +122,7 @@ function sanitizedGitEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv 
 
 async function runGit(cwd: string, args: readonly string[]): Promise<string> {
   try {
-    const {stdout} = await execFileAsync('git', [...args], {
+    const {stdout} = await execFileAsync('git', ['-c', 'protocol.ext.allow=never', ...args], {
       cwd,
       maxBuffer: 16 * 1024 * 1024,
       env: sanitizedGitEnv(),
@@ -119,7 +175,7 @@ export interface SyncGalleryResult {
  */
 export async function syncGalleryIndex(options: SyncGalleryOptions): Promise<SyncGalleryResult> {
   const targetDir = path.resolve(options.targetDir);
-  const repoUrl = options.repoUrl ?? DEFAULT_GALLERY_SOURCE.repoUrl;
+  const repoUrl = assertSafeGalleryRepoUrl(options.repoUrl ?? DEFAULT_GALLERY_SOURCE.repoUrl);
   const commit = assertValidCommit(options.commit ?? DEFAULT_GALLERY_SOURCE.commit);
   const includeEmbeddings = options.includeEmbeddings ?? false;
   const sparsePaths = [
@@ -141,18 +197,18 @@ export async function syncGalleryIndex(options: SyncGalleryOptions): Promise<Syn
 
   if (!existsSync(path.join(targetDir, '.git'))) {
     await runGit(targetDir, ['init', '-q']);
-    await runGit(targetDir, ['remote', 'add', 'origin', repoUrl]);
+    await runGit(targetDir, ['remote', 'add', '--', 'origin', repoUrl]);
   } else {
     const remotes = (await runGit(targetDir, ['remote'])).split(/\r?\n/).filter(Boolean);
     if (remotes.includes('origin')) {
-      await runGit(targetDir, ['remote', 'set-url', 'origin', repoUrl]);
+      await runGit(targetDir, ['remote', 'set-url', '--', 'origin', repoUrl]);
     } else {
-      await runGit(targetDir, ['remote', 'add', 'origin', repoUrl]);
+      await runGit(targetDir, ['remote', 'add', '--', 'origin', repoUrl]);
     }
   }
 
   await runGit(targetDir, ['sparse-checkout', 'init', '--no-cone']);
-  await runGit(targetDir, ['sparse-checkout', 'set', '--no-cone', ...sparsePaths]);
+  await runGit(targetDir, ['sparse-checkout', 'set', '--no-cone', '--', ...sparsePaths]);
 
   const usePartialClone = options.partialClone ?? isRemotePartialCloneCapable(repoUrl);
   const fetchArgs = [
@@ -230,20 +286,23 @@ export async function loadGalleryFromDir(
     }
   }
 
-  const figures = JSON.parse(readFileSync(path.join(resolved, 'forge/data/figures.json'), 'utf8')) as unknown;
-  const ids = JSON.parse(readFileSync(path.join(resolved, 'forge/data/ids.json'), 'utf8')) as unknown;
-  const bm25 = JSON.parse(readFileSync(path.join(resolved, 'forge/data/bm25.json'), 'utf8')) as unknown;
+  const figuresPath = assertContainedRegularFile(resolved, 'forge/data/figures.json');
+  const idsPath = assertContainedRegularFile(resolved, 'forge/data/ids.json');
+  const bm25Path = assertContainedRegularFile(resolved, 'forge/data/bm25.json');
+  const figures = JSON.parse(readFileSync(figuresPath, 'utf8')) as unknown;
+  const ids = JSON.parse(readFileSync(idsPath, 'utf8')) as unknown;
+  const bm25 = JSON.parse(readFileSync(bm25Path, 'utf8')) as unknown;
 
   let imageEmbeddings: Float32Array | undefined;
   let textEmbeddings: Float32Array | undefined;
   if (options.loadEmbeddings) {
-    const imgPath = path.join(resolved, 'forge/data/image_emb.bin');
-    const txtPath = path.join(resolved, 'forge/data/text_emb.bin');
-    if (!existsSync(imgPath) || !existsSync(txtPath)) {
+    const imgRaw = path.join(resolved, 'forge/data/image_emb.bin');
+    const txtRaw = path.join(resolved, 'forge/data/text_emb.bin');
+    if (!existsSync(imgRaw) || !existsSync(txtRaw)) {
       throw new Error(`Embedding binaries missing in ${resolved}; run syncGalleryIndex({includeEmbeddings: true})`);
     }
-    imageEmbeddings = readFloat32File(imgPath);
-    textEmbeddings = readFloat32File(txtPath);
+    imageEmbeddings = readFloat32File(assertContainedRegularFile(resolved, 'forge/data/image_emb.bin'));
+    textEmbeddings = readFloat32File(assertContainedRegularFile(resolved, 'forge/data/text_emb.bin'));
   }
 
   return buildGalleryIndex({
@@ -299,6 +358,9 @@ export async function materializeReferenceImages(
   const missing: string[] = [];
   for (const item of pack.items) {
     relativeSource(item.figure.image);
+    if (item.figure.image.startsWith('-')) {
+      throw new Error(`Unsafe gallery image path starting with '-': ${item.figure.image}`);
+    }
     const full = path.resolve(resolved, item.figure.image);
     if (!full.startsWith(resolved + path.sep)) {
       throw new Error(`Gallery image escapes root: ${item.figure.image}`);
@@ -310,14 +372,15 @@ export async function materializeReferenceImages(
     if (!existsSync(path.join(resolved, '.git'))) {
       throw new Error(`Missing gallery reference image(s) in non-git directory: ${missing.join(', ')}`);
     }
-    await runGit(resolved, ['sparse-checkout', 'add', ...missing]);
+    await runGit(resolved, ['sparse-checkout', 'add', '--', ...missing]);
   }
 
   const results: MaterializedReference[] = pack.items.map(item => {
-    const absolutePath = path.resolve(resolved, item.figure.image);
-    if (!existsSync(absolutePath)) {
+    const rawPath = path.resolve(resolved, item.figure.image);
+    if (!existsSync(rawPath)) {
       throw new Error(`Failed to materialize reference image: ${item.figure.image}`);
     }
+    const absolutePath = assertContainedRegularFile(resolved, item.figure.image);
     const bytes = readFileSync(absolutePath);
     if (bytes.byteLength === 0) {
       throw new Error(`Materialized reference image is empty: ${item.figure.image}`);

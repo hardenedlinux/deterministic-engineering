@@ -4,7 +4,7 @@
 
 import * as v from 'valibot';
 import type {FigureGalleryQueryOptions} from '../gallery/retrieval';
-import {DEFAULT_GALLERY_SOURCE} from '../gallery/sync';
+import {assertSafeGalleryRepoUrl, DEFAULT_GALLERY_SOURCE} from '../gallery/sync';
 import {
   GalleryPatternSchema,
   GalleryTierSchema,
@@ -69,7 +69,19 @@ export const RenderGalleryProfileSchema = v.pipe(
     gallerySource: v.optional(
       v.pipe(
         v.strictObject({
-          repoUrl: v.optional(nonempty),
+          repoUrl: v.optional(
+            v.pipe(
+              nonempty,
+              v.check(value => {
+                try {
+                  assertSafeGalleryRepoUrl(value);
+                  return true;
+                } catch {
+                  return false;
+                }
+              }, 'Unsafe or credential-bearing gallery repoUrl'),
+            ),
+          ),
           commit: v.optional(
             v.pipe(
               nonempty,

@@ -11,11 +11,26 @@ import {getSmoothStepPath, Position} from '@xyflow/system';
 import rough from 'roughjs';
 import packageInfo from '../package.json' with {type: 'json'};
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import type { Browser } from 'playwright';
 import type {RenderObservation} from './taste';
 import type {Design} from './design';
 import type { ComposedFigure } from './figure';
 import { digest } from './source/catalog';
+
+const SAFE_FONT_PACKAGE_SPEC_RE = /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+\/[A-Za-z0-9._/-]+\.woff2$/;
+
+/** Fail-closed font specifier resolver (BUG-R40): restricts embedded fonts to bare `.woff2` package assets (blocks `file://`, `..`, and arbitrary file reads). */
+export function resolveSafeFontSourceUrl(source: string): URL {
+  if (typeof source !== 'string' || !SAFE_FONT_PACKAGE_SPEC_RE.test(source) || source.includes('..') || source.includes('\\') || source.includes('\0')) {
+    throw new Error(`Unsafe declared font source (only bare .woff2 package specifiers allowed): ${String(source)}`);
+  }
+  const resolved = new URL(import.meta.resolve(source));
+  if (resolved.protocol !== 'file:' || !fileURLToPath(resolved).endsWith('.woff2')) {
+    throw new Error(`Resolved font source must be a local .woff2 package asset: ${source}`);
+  }
+  return resolved;
+}
 export interface ArtifactAttribution {readonly copyright:readonly string[];readonly license:string;}
 // REUSE-IgnoreStart
 /** Host-supplied rights information; the renderer does not assign ownership to downstream work. */
@@ -70,7 +85,7 @@ export async function exportFigure(figure: ComposedFigure, browser: Browser, opt
     const assetSHA256: Record<string, string> = {};
     const faces = await Promise.all(figure.fonts.map(async ({family, weight, source}) => {
       if (!/^[a-zA-Z0-9 -]+$/.test(family) || !Number.isInteger(weight) || weight < 100 || weight > 900) throw new Error('Invalid declared font');
-      const font = await readFile(new URL(import.meta.resolve(source)));
+      const font = await readFile(resolveSafeFontSourceUrl(source));
       assetSHA256[source] = digest(font);
       return `@font-face{font-family:"${family}";font-style:normal;font-weight:${weight};src:url(data:font/woff2;base64,${font.toString('base64')}) format('woff2')}`;
     }));
