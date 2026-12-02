@@ -18,8 +18,13 @@
         :std/misc/ports
         :std/misc/process
         :clan/poo/object
+        (only-in :clan/poo/type validate TypeError?)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api make-adapter-result)
         :deterministic-engineering/library/verification-flow/attestation
+        (only-in :deterministic-engineering/library/verification-flow/types
+                 VerificationMethodFamilyType)
+        (only-in :deterministic-engineering/library/verification-flow/formal-catalog
+                 lookup-de-formal-library-entry)
         (only-in :deterministic-engineering/library/verification-flow/func
                  adapter-result->raw-receipt
                  compute-expired-steps
@@ -538,4 +543,73 @@
         (make-adapter-result "req-r54" 'error stale-pass-receipt #f "adapter timed out"))
       (def unwrapped-err (adapter-result->raw-receipt errored-adapter))
       (check-equal? (.get unwrapped-err exit-code) 1)
-      (check-equal? (.get unwrapped-err step) 'adapter-error))))
+      (check-equal? (.get unwrapped-err step) 'adapter-error))
+
+    (yuanxu-test-case "BUG-R60: runner cache/attestation corrupt JSON, engine-ops unknown tool/CBMC symlink/Lean trailing spoof & catalog/family bounds"
+      ;; 1. verify-lean-axioms-output rejects trailing junk after " does not depend on any axioms" & non-string theorems
+      (check-equal? (verify-lean-axioms-output "'Pkg.t' does not depend on any axioms -- spoofed\n" '("Pkg.t")) #f)
+      (check-equal? (verify-lean-axioms-output "'Pkg.t' does not depend on any axioms\n" '("")) #f)
+      (check-equal? (verify-lean-axioms-output "'Pkg.t' does not depend on any axioms\n" '(123)) #f)
+      ;; 2. dispatch-verification-operation rejects empty theorems, unknown tool, empty cbmc-files & symlinked cbmc file
+      (call-with-temporary-directory "de-r60-"
+        (lambda (work)
+          (def sub-dir (path-expand "sub" work))
+          (create-directory sub-dir)
+          (def real-c (path-expand "ok.c" sub-dir))
+          (call-with-output-file real-c (lambda (p) (display "int main(){return 0;}\n" p)))
+          (def sym-c (path-expand "sym.c" sub-dir))
+          (run-process (list "ln" "-s" real-c sym-c))
+          (check-equal?
+            (throws? (lambda ()
+                       (dispatch-verification-operation work 'lean-s 'run-lean-lake-check
+                         '((lake-root . "sub") (theorems . ())))))
+            #t)
+          (check-equal?
+            (throws? (lambda ()
+                       (dispatch-verification-operation work 'sc-s 'run-source-contract
+                         '((subject-dir . "sub") (tool . bogus-tool)))))
+            #t)
+          (check-equal?
+            (throws? (lambda ()
+                       (dispatch-verification-operation work 'sc-s 'run-source-contract
+                         '((subject-dir . "sub") (tool . cbmc) (cbmc-files . ())))))
+            #t)
+          (check-equal?
+            (throws? (lambda ()
+                       (dispatch-verification-operation work 'sc-s 'run-source-contract
+                         '((subject-dir . "sub") (tool . cbmc) (cbmc-files . ("sym.c"))))))
+            #t)
+          ;; 3. Corrupt JSON in cache, report & fleet fails closed cleanly without uncaught exceptions
+          (def corrupt-f (path-expand "corrupt.json" work))
+          (call-with-output-file corrupt-f (lambda (p) (display "{not-json" p)))
+          (def keys-dir (path-expand "keys" work))
+          (create-directory keys-dir)
+          (def k60 (gen-ed25519-pair-native keys-dir "k60"))
+          (def ts60 (make-ed25519-trust-store (list (caddr k60))))
+          (let-values (((w i tc att iss _by) (load-verification-cache corrupt-f ts60)))
+            (check-equal? w '())
+            (check-equal? att '()))
+          (check-equal? (verify-verification-report-attestation corrupt-f (caddr k60)) #f)
+          (check-equal? (verify-report-with-trust-store corrupt-f ts60) #f)
+          (check-equal? (verify-fleet-report-with-trust-store corrupt-f ts60) #f)
+          ;; Malformed fleet with non-hash subject element returns #f cleanly (no crash)
+          (def bad-fleet (path-expand "bad-fleet.json" work))
+          (write-json-file-atomic! bad-fleet
+            (hash ("schema" "deterministic-engineering.multi-method-fleet-report.v1")
+                  ("allAdmitted" #t)
+                  ("subjects" '("not-a-hash"))
+                  ("attestation" (hash ("algorithm" "Ed25519") ("keyId" (car k60))
+                                       ("payloadSha256" "aa") ("signature" "bb")))))
+          (check-equal? (verify-fleet-report-with-trust-store bad-fleet ts60) #f)
+          ;; make-ed25519-trust-store refuses malformed revoked-key-ids
+          (check-equal? (throws? (lambda () (make-ed25519-trust-store (list (caddr k60)) "bad"))) #t)
+          (check-equal? (throws? (lambda () (make-ed25519-trust-store (list (caddr k60)) '("")))) #t)))
+      ;; 4. lookup-de-formal-library-entry refuses empty/non-string keys & VerificationMethodFamilyType rejects empty claim-kinds
+      (check-equal? (lookup-de-formal-library-entry "") #f)
+      (check-equal? (lookup-de-formal-library-entry #f) #f)
+      (check-equal? (lookup-de-formal-library-entry 42) #f)
+      (check-equal? (object? (lookup-de-formal-library-entry "engineering.defense.epistemic-state-lattice")) #t)
+      (check-exception
+        (validate VerificationMethodFamilyType
+          (.o identity: 'de-quint descriptor: (.o) claim-kinds: '()))
+        TypeError?))))

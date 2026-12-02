@@ -161,6 +161,7 @@
   (and (string? out)
        (list? theorems)
        (pair? theorems)
+       (andmap (lambda (t) (and (string? t) (> (string-length t) 0))) theorems)
        (let ((verified-thms (make-hash-table))
              (bad? #f))
          (for-each
@@ -192,8 +193,10 @@
                               (hash-put! verified-thms name #t)))))))
                 ((string-contains line " does not depend on any axioms")
                  => (lambda (idx)
-                      (let* ((name-raw (substring line 0 idx))
-                             (name (if (and (>= (string-length name-raw) 2)
+                      (let* ((suffix-len 30) ;; (string-length " does not depend on any axioms")
+                             (name-raw (substring line 0 idx))
+                             (name (if (and (= (+ idx suffix-len) (string-length line))
+                                            (>= (string-length name-raw) 2)
                                             (char=? (string-ref name-raw 0) #\')
                                             (char=? (string-ref name-raw (- (string-length name-raw) 1)) #\'))
                                      (substring name-raw 1 (- (string-length name-raw) 1))
@@ -291,6 +294,8 @@
   (when (and (string? lean-mod) (> (string-length lean-mod) 0))
     (assert-safe-token! "lean-module" lean-mod))
   (def theorems (alist-ref payload 'theorems '()))
+  (unless (and (list? theorems) (pair? theorems))
+    (error "run-lean-op requires a non-empty list of Lean theorem names" theorems))
   (for-each (lambda (thm) (assert-safe-token! "lean-theorem" thm)) theorems)
   (def target-mods
     (let ((mods (unique-nonempty-strings
@@ -328,9 +333,17 @@
   (def subj-rel (assert-safe-rel-path! "subject-dir" (alist-ref payload 'subject-dir "")))
   (def subj-dir (assert-contained-repo-path! repo-root "subject-dir" subj-rel 'directory))
   (def tool (alist-ref payload 'tool 'clippy))
-  (if (eq? tool 'cbmc)
-    (let* ((files (map (lambda (f) (assert-safe-rel-path! "cbmc-file" f))
-                       (alist-ref payload 'cbmc-files '())))
+  (cond
+   ((eq? tool 'cbmc)
+    (let* ((raw-files (alist-ref payload 'cbmc-files '()))
+           (_check-nonempty
+             (unless (and (list? raw-files) (pair? raw-files))
+               (error "CBMC source-contract requires a non-empty cbmc-files list" raw-files)))
+           (files (map (lambda (f)
+                         (assert-safe-rel-path! "cbmc-file" f)
+                         (assert-contained-repo-path! subj-dir "cbmc-file" f 'regular)
+                         f)
+                       raw-files))
            (files-arg (apply string-append (map (lambda (f) (string-append " " (posix-shell-quote f))) files)))
            (script
             (string-append
@@ -347,7 +360,8 @@
               summary: (if ok?
                          "CBMC C source-memory-ub proof (bounds/pointer/unsigned-overflow) VERIFICATION SUCCESSFUL"
                          (string-append "CBMC source-contract failed: "
-                                        (last-nonempty-line out "cbmc error")))))))
+                                        (last-nonempty-line out "cbmc error"))))))))
+   ((eq? tool 'clippy)
     (let* ((offline-flag (if (alist-ref payload 'offline? #f) "--offline " ""))
            (script
             (string-append
@@ -363,11 +377,14 @@
               summary: (if ok?
                          "Rust Clippy source-contract (-D warnings) passed"
                          (string-append "Clippy source-contract failed: "
-                                        (last-nonempty-line out "clippy error")))))))))
+                                        (last-nonempty-line out "clippy error"))))))))
+   (else
+    (error "Unsupported source-contract tool (expected 'cbmc or 'clippy)" tool))))
 
 (def (verify-lifecycle-json-zero-leak json-path)
   (and (regular-non-symlink-file? json-path)
-       (let* ((doc (call-with-input-file json-path (cut read-json <> object-as-hash: #t)))
+       (let* ((doc (with-catch (lambda (_) #f)
+                     (lambda () (call-with-input-file json-path (cut read-json <> object-as-hash: #t)))))
               (cases (and (hash-table? doc) (hash-get doc "cases"))))
          (and (list? cases)
               (= (length cases) 6)
@@ -380,8 +397,8 @@
                                                      (equal? (hash-get ev "event") "final")))
                                               events))))
                     (and (pair? finals)
-                         (= (hash-get (car finals) "live") 0)
-                         (= (hash-get (car finals) "available") 1))))
+                         (equal? (hash-get (car finals) "live") 0)
+                         (equal? (hash-get (car finals) "available") 1))))
                 cases)))))
 
 (def (run-contained-oracle-op repo-root step-name payload)

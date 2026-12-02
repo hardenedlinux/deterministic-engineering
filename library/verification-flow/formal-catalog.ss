@@ -415,15 +415,17 @@
 
 (def (lookup-de-formal-library-entry key)
   (def target (tok->str key))
-  (let loop ((xs DeFormalLibraryCatalog))
-    (cond
-     ((null? xs) #f)
-     ((or (equal? (.get (car xs) model-id) target)
-          (equal? (.get (car xs) quint-module) target)
-          (equal? (.get (car xs) lean-module) target)
-          (equal? (.get (car xs) domain-module) target))
-      (car xs))
-     (else (loop (cdr xs))))))
+  (if (not (non-empty-str? target))
+    #f
+    (let loop ((xs DeFormalLibraryCatalog))
+      (cond
+       ((null? xs) #f)
+       ((or (equal? (.get (car xs) model-id) target)
+            (equal? (.get (car xs) quint-module) target)
+            (equal? (.get (car xs) lean-module) target)
+            (equal? (.get (car xs) domain-module) target))
+        (car xs))
+       (else (loop (cdr xs)))))))
 
 (def (project-formal-library-catalog-for-modules active-modules)
   (def mods (normalize-str-list active-modules))

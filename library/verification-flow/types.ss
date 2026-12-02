@@ -53,11 +53,18 @@
       (Exactly 'pending)))
 
 (define-type
-  (VerificationMethodFamilyType @
+  (VerificationMethodFamilyShape @
    (Record identity: [VerificationMethodFamilyId]
            descriptor: [Object]
            claim-kinds: [(List VerificationClaimKind)]))
   sealed: #t)
+
+(define-type (VerificationMethodFamilyType @ VerificationMethodFamilyShape)
+  identity: 'verification-flow/method-family
+  .element?:
+  (lambda (fam)
+    (and (element? VerificationMethodFamilyShape fam)
+         (pair? (.get fam claim-kinds)))))
 
 (define-type
   (VerificationStepType @
