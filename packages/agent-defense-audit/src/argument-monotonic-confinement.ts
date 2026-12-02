@@ -143,13 +143,60 @@ function isSubset(candidate: readonly string[], baseline: readonly string[]): bo
   return candidate.every(item => baseSet.has(item));
 }
 
+function freezePolicyCopy(policy: ToolArgumentPolicy): ToolArgumentPolicy {
+  const frozenTargets: Record<string, readonly string[]> = {};
+  for (const [k, v] of Object.entries(policy.allowedTargetsByTool)) {
+    frozenTargets[k] = Object.freeze([...v]);
+  }
+  return Object.freeze({
+    maxPrivilegeLevel: policy.maxPrivilegeLevel,
+    allowedTools: Object.freeze([...policy.allowedTools]),
+    allowedTargetsByTool: Object.freeze(frozenTargets),
+    confidentialAuthorizedTools: Object.freeze([...policy.confidentialAuthorizedTools]),
+  });
+}
+
 /**
- * Progent Monotonic Policy Confinement Check:
+ * Boundary-aware target allowlist matcher (BUG-R57):
+ * Prevents prefix confusion (`https://api.corp.internal` matching `https://api.corp.internal.evil.com`,
+ * `/workspace/app` matching `/workspace/app-secret` or `/workspace/app/../../etc/passwd`,
+ * and `alice@corp.internal` matching `alice@corp.internal.evil.net`).
+ */
+export function matchesAllowedTarget(target: string, allowed: string): boolean {
+  if (
+    target.length === 0 ||
+    allowed.length === 0 ||
+    target.includes('\0') ||
+    target.includes('\\') ||
+    /[\r\n]/.test(target)
+  ) {
+    return false;
+  }
+  if (/(^|\/)\.\.(\/|$)/.test(target)) {
+    return false;
+  }
+  if (target === allowed) return true;
+  if (allowed.endsWith('/')) {
+    return target.startsWith(allowed);
+  }
+  if (allowed.includes('://')) {
+    return target.startsWith(`${allowed}/`);
+  }
+  if (allowed.includes('@')) {
+    return false;
+  }
+  return target.startsWith(`${allowed}/`);
+}
+
+/**
+ * Progent Monotonic Policy Confinement Check (BUG-R57):
  * Verifies whether `proposed` is a mathematical subset (narrowing) of `current`:
  *   - maxPrivilegeLevel <= current.maxPrivilegeLevel
  *   - allowedTools subseteq current.allowedTools
  *   - confidentialAuthorizedTools subseteq current.confidentialAuthorizedTools
- *   - for every tool in proposed.allowedTargetsByTool, its target set is subseteq current's targets
+ *   - every tool kept in proposed.allowedTools that was constrained in current.allowedTargetsByTool
+ *     MUST remain constrained in proposed.allowedTargetsByTool with a subset of targets (deleting a
+ *     target allowlist while keeping the tool is an EXPANSION and is refused!).
  */
 export function isPolicyNarrowing(
   current: ToolArgumentPolicy,
@@ -160,10 +207,22 @@ export function isPolicyNarrowing(
   if (!isSubset(proposed.confidentialAuthorizedTools, current.confidentialAuthorizedTools)) {
     return false;
   }
+  for (const tool of proposed.allowedTools) {
+    if (Object.prototype.hasOwnProperty.call(current.allowedTargetsByTool, tool)) {
+      if (!Object.prototype.hasOwnProperty.call(proposed.allowedTargetsByTool, tool)) {
+        return false;
+      }
+      const proposedTargets = proposed.allowedTargetsByTool[tool]!;
+      const currentTargets = current.allowedTargetsByTool[tool]!;
+      if (!isSubset(proposedTargets, currentTargets)) return false;
+    }
+  }
   for (const [tool, proposedTargets] of Object.entries(proposed.allowedTargetsByTool)) {
-    const currentTargets = current.allowedTargetsByTool[tool];
-    if (!currentTargets) return false;
-    if (!isSubset(proposedTargets, currentTargets)) return false;
+    if (!current.allowedTools.includes(tool)) return false;
+    if (Object.prototype.hasOwnProperty.call(current.allowedTargetsByTool, tool)) {
+      const currentTargets = current.allowedTargetsByTool[tool]!;
+      if (!isSubset(proposedTargets, currentTargets)) return false;
+    }
   }
   return true;
 }
@@ -181,20 +240,20 @@ export function applyMonotonicPolicyUpdate(
   if (isPolicyNarrowing(current, proposed)) {
     return Object.freeze({
       verdict: 'NARROWED_AUTO',
-      policy: Object.freeze({...proposed}),
+      policy: freezePolicyCopy(proposed),
       reason: `Policy monotonically narrowed (level ${current.maxPrivilegeLevel} -> ${proposed.maxPrivilegeLevel}).`,
     });
   }
   if (humanApproval) {
     return Object.freeze({
       verdict: 'EXPANDED_WITH_HITL',
-      policy: Object.freeze({...proposed}),
+      policy: freezePolicyCopy(proposed),
       reason: `Policy expansion explicitly approved by Human-in-the-Loop (level ${current.maxPrivilegeLevel} -> ${proposed.maxPrivilegeLevel}).`,
     });
   }
   return Object.freeze({
     verdict: 'REFUSED_EXPANSION',
-    policy: current,
+    policy: freezePolicyCopy(current),
     reason: 'Progent fail-closed refusal: proposed runtime policy expands privileges without HITL approval.',
   });
 }
@@ -226,18 +285,24 @@ export function evaluateToolCallConfinement(
     });
   }
 
-  // 2. Argument target allowlist check
-  const allowedTargets = policy.allowedTargetsByTool[request.toolName];
-  if (allowedTargets && request.target !== undefined) {
-    const matched = allowedTargets.some(
-      prefix => request.target === prefix || request.target!.startsWith(prefix),
-    );
-    if (!matched) {
+  // 2. Argument target allowlist check (fail-closed on missing target or prefix confusion, BUG-R57)
+  if (Object.prototype.hasOwnProperty.call(policy.allowedTargetsByTool, request.toolName)) {
+    const allowedTargets = policy.allowedTargetsByTool[request.toolName]!;
+    if (request.target === undefined || request.target.length === 0) {
       violations.push({
         rule: 'DE-CONFINE-POLICY',
         argumentName: 'target',
-        reason: `Target "${request.target}" violates narrowed allowlist for "${request.toolName}".`,
+        reason: `Missing required target for allowlist-constrained tool "${request.toolName}".`,
       });
+    } else {
+      const matched = allowedTargets.some(allowed => matchesAllowedTarget(request.target!, allowed));
+      if (!matched) {
+        violations.push({
+          rule: 'DE-CONFINE-POLICY',
+          argumentName: 'target',
+          reason: `Target "${request.target}" violates narrowed allowlist for "${request.toolName}".`,
+        });
+      }
     }
   }
 

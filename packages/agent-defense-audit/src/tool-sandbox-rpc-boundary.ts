@@ -33,8 +33,11 @@ export class ToolSandboxCapability {
     allowedScopes: readonly string[],
     readonly revocationEpoch: number,
   ) {
+    if (!Number.isInteger(revocationEpoch) || revocationEpoch < 1) {
+      throw new Error(`Invalid ToolSandboxCapability revocationEpoch: ${String(revocationEpoch)}`);
+    }
     this.capabilityId = `tool-sandbox:${agentId}:ep${revocationEpoch}`;
-    this.allowedScopes = [...allowedScopes].sort();
+    this.allowedScopes = Object.freeze([...allowedScopes].sort());
   }
 
   toJSON(): never {
@@ -85,14 +88,21 @@ export type ToolInvocationVerdict =
       detail?: string;
     };
 
+function timeoutMapKey(toolId: string, idempotencyKey: string): string {
+  return `${toolId.length}:${toolId}|${idempotencyKey.length}:${idempotencyKey}`;
+}
+
 export class DeterministicToolSandboxEngine {
   private readonly pinnedTools = new Map<string, PinnedMcpToolEntry>();
-  private readonly unreconciledTimeouts = new Map<string, string>(); // key: toolId::idempotencyKey
+  private readonly unreconciledTimeouts = new Map<string, string>();
   private minActiveLeaseEpoch = 1;
 
   constructor(private readonly kv: ContentAddressedKvStore) {}
 
   advanceMinLeaseEpoch(nextEpoch: number): void {
+    if (!Number.isInteger(nextEpoch) || nextEpoch < 1) {
+      throw new Error(`Invalid minActiveLeaseEpoch: ${String(nextEpoch)}`);
+    }
     if (nextEpoch > this.minActiveLeaseEpoch) {
       this.minActiveLeaseEpoch = nextEpoch;
     }
@@ -105,12 +115,33 @@ export class DeterministicToolSandboxEngine {
     maxOutputBytes: number;
     isSideEffecting: boolean;
   }): PinnedMcpToolEntry {
+    if (params.toolId.trim().length === 0) {
+      throw new Error('Tool manifest toolId must be non-empty');
+    }
+    if (!Number.isInteger(params.maxOutputBytes) || params.maxOutputBytes < 0) {
+      throw new Error(`Invalid maxOutputBytes for ${params.toolId}: ${String(params.maxOutputBytes)}`);
+    }
     assertM1Persistable(params.schemaDefinition, `mcp-schema(${params.toolId})`);
     const pinnedSchemaHash = sha256Digest({
       toolId: params.toolId,
       schemaDefinition: params.schemaDefinition,
     });
     const allowedScopes = [...params.allowedScopes].sort();
+    const existing = this.pinnedTools.get(params.toolId);
+    if (existing) {
+      const identical =
+        existing.pinnedSchemaHash === pinnedSchemaHash &&
+        existing.maxOutputBytes === params.maxOutputBytes &&
+        existing.isSideEffecting === params.isSideEffecting &&
+        existing.allowedScopes.length === allowedScopes.length &&
+        existing.allowedScopes.every((s, idx) => s === allowedScopes[idx]);
+      if (!identical) {
+        throw new Error(
+          `Refusing silent manifest overwrite for already-pinned tool '${params.toolId}' (rug-pull guard)`,
+        );
+      }
+      return {...existing};
+    }
     const manifestMerkleHash = this.kv.putBlob(
       'pinned-mcp-tool-manifest',
       {
@@ -141,7 +172,10 @@ export class DeterministicToolSandboxEngine {
     idempotencyKey: string;
     reconciliationEvidenceDigest: string;
   }): {reconciled: boolean; receiptMerkleHash: string} {
-    const key = `${params.toolId}::${params.idempotencyKey}`;
+    if (params.reconciliationEvidenceDigest.trim().length === 0) {
+      throw new Error('reconcileTimedOutCall requires a non-empty reconciliationEvidenceDigest');
+    }
+    const key = timeoutMapKey(params.toolId, params.idempotencyKey);
     const existed = this.unreconciledTimeouts.delete(key);
     const receiptMerkleHash = this.kv.putBlob(
       'rpc-timeout-reconciliation',
@@ -182,7 +216,10 @@ export class DeterministicToolSandboxEngine {
       };
     }
 
-    if (params.sandboxCap.revocationEpoch < this.minActiveLeaseEpoch) {
+    if (
+      !Number.isInteger(params.sandboxCap.revocationEpoch) ||
+      params.sandboxCap.revocationEpoch < this.minActiveLeaseEpoch
+    ) {
       return {kind: 'Refuted', reason: 'sandbox-capability-revoked'};
     }
 
@@ -193,12 +230,12 @@ export class DeterministicToolSandboxEngine {
       }
     }
 
-    if (pinned.isSideEffecting && !params.idempotencyKey) {
+    if (pinned.isSideEffecting && (!params.idempotencyKey || params.idempotencyKey.trim().length === 0)) {
       return {kind: 'Refuted', reason: 'missing-idempotency-key-for-side-effect'};
     }
 
     const effectiveKey = params.idempotencyKey ?? 'read-only';
-    const timeoutKey = `${params.toolId}::${effectiveKey}`;
+    const timeoutKey = timeoutMapKey(params.toolId, effectiveKey);
     if (this.unreconciledTimeouts.has(timeoutKey)) {
       return {
         kind: 'PendingUnknownEffect',

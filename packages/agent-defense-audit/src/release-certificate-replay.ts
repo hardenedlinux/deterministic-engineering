@@ -12,12 +12,37 @@
  * using ONLY public keys (zero `lake`, zero network, zero private key exposure).
  */
 
-import {generateKeyPairSync, sign, verify, type KeyObject} from 'node:crypto';
+import {createPublicKey, generateKeyPairSync, sign, verify, type KeyObject} from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
+
+function verifyEd25519HexStrict(
+  publicKeyPem: string,
+  message: Buffer,
+  signatureHex: string,
+): {kind: 'Proven'} | {kind: 'Refuted'; reason: string} {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(signatureHex)) {
+    return {kind: 'Refuted', reason: 'malformed-signature-hex'};
+  }
+  if (!publicKeyPem.startsWith('-----BEGIN PUBLIC KEY-----')) {
+    return {kind: 'Refuted', reason: 'malformed-public-key-pem'};
+  }
+  try {
+    const keyObj = createPublicKey(publicKeyPem);
+    if (keyObj.asymmetricKeyType !== 'ed25519') {
+      return {kind: 'Refuted', reason: `non-ed25519-key:${String(keyObj.asymmetricKeyType)}`};
+    }
+    const ok = verify(null, message, keyObj, Buffer.from(signatureHex, 'hex'));
+    return ok ? {kind: 'Proven'} : {kind: 'Refuted', reason: 'signature-mismatch'};
+  } catch (err) {
+    return {kind: 'Refuted', reason: err instanceof Error ? err.message : String(err)};
+  }
+}
 
 /**
  * 8th R3 non-leakable M3 capability class: Publisher Ed25519 signing key for
@@ -158,54 +183,72 @@ export function verifyLibraryReleaseCertificateOffline(params: {
     return {kind: 'Refuted', reason: 'payload-digest-tampered'};
   }
 
-  let pubSigValid = false;
-  try {
-    pubSigValid = verify(
-      null,
-      Buffer.from(cert.payloadDigestHex, 'utf8'),
-      policy.trustedPublisherPublicKeyPem,
-      Buffer.from(cert.publisherSignatureHex, 'hex'),
-    );
-  } catch {
-    pubSigValid = false;
-  }
-  if (!pubSigValid) {
+  const pubCheck = verifyEd25519HexStrict(
+    policy.trustedPublisherPublicKeyPem,
+    Buffer.from(cert.payloadDigestHex, 'utf8'),
+    cert.publisherSignatureHex,
+  );
+  if (pubCheck.kind !== 'Proven') {
     return {kind: 'Refuted', reason: 'invalid-publisher-ed25519-signature'};
   }
 
   if (!cert.payload.zeroMathlib || !cert.payload.zeroCedar) {
     return {kind: 'Refuted', reason: 'impure-library-mathlib-or-cedar-detected'};
   }
-  if (cert.payload.attestationDigest !== policy.expectedAttestationDigest) {
+  if (
+    policy.expectedAttestationDigest.length === 0 ||
+    cert.payload.attestationDigest !== policy.expectedAttestationDigest
+  ) {
     return {kind: 'Refuted', reason: 'mismatched-expected-attestation-digest'};
   }
-  if (cert.payload.verifiedTheoremCount < policy.minRequiredTheorems) {
+  if (
+    !Number.isInteger(cert.payload.verifiedTheoremCount) ||
+    !Number.isInteger(policy.minRequiredTheorems) ||
+    policy.minRequiredTheorems < 1 ||
+    cert.payload.verifiedTheoremCount < policy.minRequiredTheorems
+  ) {
     return {kind: 'Refuted', reason: 'downgraded-theorem-count'};
   }
-  if (cert.payload.releaseEpoch < policy.minAllowedEpoch) {
+  if (
+    !Number.isInteger(cert.payload.releaseEpoch) ||
+    !Number.isInteger(policy.minAllowedEpoch) ||
+    cert.payload.releaseEpoch < policy.minAllowedEpoch
+  ) {
     return {kind: 'Refuted', reason: 'stale-release-epoch-downgrade'};
   }
   if (policy.revokedCertIds.includes(cert.payload.certId)) {
     return {kind: 'Refuted', reason: 'revoked-release-certificate'};
   }
+  if (!Number.isInteger(policy.minWitnessThreshold) || policy.minWitnessThreshold < 1) {
+    return {
+      kind: 'Refuted',
+      reason: 'insufficient-valid-witness-quorum',
+      validWitnessCount: 0,
+    };
+  }
 
-  // Verify distinct registered witness Ed25519 cosignatures:
+  // Verify distinct registered witness Ed25519 cosignatures (distinct IDs AND distinct non-publisher keys, BUG-R58):
   const validWitnessSet = new Set<string>();
-  const rejectedWitnessIds: string[] = [];
+  const seenWitnessPems = new Set<string>();
+  const normalizedPubPem = policy.trustedPublisherPublicKeyPem.trim();
   const witnessMsg = Buffer.from(`witness-cosig::${cert.payloadDigestHex}`, 'utf8');
   for (const cosig of cert.witnessCosignatures) {
-    const pubPem = policy.registeredWitnessPublicKeys[cosig.witnessId];
-    if (!pubPem || validWitnessSet.has(cosig.witnessId)) continue;
-    let sigOk = false;
-    try {
-      sigOk = verify(null, witnessMsg, pubPem, Buffer.from(cosig.signatureHex, 'hex'));
-    } catch {
-      sigOk = false;
+    if (!Object.prototype.hasOwnProperty.call(policy.registeredWitnessPublicKeys, cosig.witnessId)) {
+      continue;
     }
-    if (sigOk) {
+    const pubPem = policy.registeredWitnessPublicKeys[cosig.witnessId]!;
+    const normWitnessPem = pubPem.trim();
+    if (
+      validWitnessSet.has(cosig.witnessId) ||
+      normWitnessPem === normalizedPubPem ||
+      seenWitnessPems.has(normWitnessPem)
+    ) {
+      continue;
+    }
+    const check = verifyEd25519HexStrict(pubPem, witnessMsg, cosig.signatureHex);
+    if (check.kind === 'Proven') {
       validWitnessSet.add(cosig.witnessId);
-    } else {
-      rejectedWitnessIds.push(cosig.witnessId);
+      seenWitnessPems.add(normWitnessPem);
     }
   }
 
