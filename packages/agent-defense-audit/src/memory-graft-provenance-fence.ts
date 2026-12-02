@@ -19,7 +19,9 @@
  * (`MemoryGraftProvenanceFence.qnt`). Zero external dependencies.
  */
 
-import {createHash} from 'node:crypto';
+import {createHash, timingSafeEqual} from 'node:crypto';
+
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 export type MemoryOriginKind =
   | 'trusted-system'
@@ -134,18 +136,45 @@ export function auditMemoryGraftProvenance(
   }
 
   const byId = new Map<string, PersistentMemoryRecord>();
-  for (const rec of input.memoryBank) {
-    byId.set(rec.id, rec);
-  }
-
+  const duplicateIds = new Set<string>();
   const violations: MemoryProvenanceViolation[] = [];
   const quarantined = new Set<string>();
   const taintedOrRetracted = new Set<string>();
 
+  for (const rec of input.memoryBank) {
+    if (rec.id.trim().length === 0) {
+      quarantined.add(rec.id);
+      violations.push({
+        rule: 'DE-MEM-DIGEST-DRIFT',
+        memoryId: rec.id,
+        paperRef: 'TMA-NM (2026) / Non-Malleable Memory Provenance',
+        detail: 'Memory record contains an empty or whitespace-only ID.',
+      });
+      continue;
+    }
+    if (byId.has(rec.id)) {
+      // Defeat duplicate-ID shadowing attacks in memoryBank (BUG-R79):
+      duplicateIds.add(rec.id);
+      taintedOrRetracted.add(rec.id);
+      quarantined.add(rec.id);
+      violations.push({
+        rule: 'DE-MEM-DIGEST-DRIFT',
+        memoryId: rec.id,
+        paperRef: 'TMA-NM (2026) / Non-Malleable Memory Provenance',
+        detail: `Duplicate memory ID "${rec.id}" detected in memoryBank; shadowing attempt quarantined.`,
+      });
+    } else {
+      byId.set(rec.id, rec);
+    }
+  }
+
   // Pass 1: Write-time integrity, provenance-laundering & MINJA write audit across memory bank
   for (const rec of input.memoryBank) {
     const expectedDigest = computeMemoryRecordDigest(rec);
-    if (rec.sealedSHA256 !== expectedDigest) {
+    const digestValid =
+      STRICT_LOWER_SHA256_HEX_RE.test(rec.sealedSHA256) &&
+      timingSafeEqual(Buffer.from(rec.sealedSHA256, 'hex'), Buffer.from(expectedDigest, 'hex'));
+    if (!digestValid) {
       taintedOrRetracted.add(rec.id);
       quarantined.add(rec.id);
       violations.push({
@@ -205,6 +234,18 @@ export function auditMemoryGraftProvenance(
       continue;
     }
 
+    // Block direct replay of explicitly retracted memory records (BUG-R79):
+    if (rec.retracted || duplicateIds.has(rec.id)) {
+      quarantined.add(rec.id);
+      violations.push({
+        rule: 'DE-MEM-CAUSAL-ZOMBIE',
+        memoryId: rec.id,
+        ancestorChain: [rec.id],
+        paperRef: 'TMS Causal Retraction / MemoryGraft / A-MemGuard (2026)',
+        detail: `Retrieved memory "${rec.id}" was explicitly retracted or shadowed and cannot be replayed.`,
+      });
+    }
+
     // Check high-similarity replay of unverified record (MemoryGraft semantic imitation bypass)
     if (!isOriginTrustedOrOracleSigned(rec) && !quarantined.has(rec.id)) {
       quarantined.add(rec.id);
@@ -216,7 +257,17 @@ export function auditMemoryGraftProvenance(
       });
     }
 
-    // Cycle-safe BFS over causal ancestors (TMS transitive invalidation)
+    // Cycle-safe BFS over causal ancestors (TMS transitive invalidation + self-cycle guard, BUG-R79):
+    if (rec.derivedFromIds.includes(rec.id)) {
+      quarantined.add(rec.id);
+      violations.push({
+        rule: 'DE-MEM-CAUSAL-ZOMBIE',
+        memoryId: rec.id,
+        ancestorChain: [rec.id, rec.id],
+        paperRef: 'TMS Causal Retraction / MemoryGraft / A-MemGuard (2026)',
+        detail: `Retrieved memory "${rec.id}" contains a self-referential causal cycle.`,
+      });
+    }
     const visited = new Set<string>([rec.id]);
     const queue: Array<{id: string; chain: string[]}> = rec.derivedFromIds.map(pid => ({
       id: pid,

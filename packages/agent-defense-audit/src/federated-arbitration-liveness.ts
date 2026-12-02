@@ -39,7 +39,10 @@ export interface ArbitrationSessionState {
 
 export type ArbitrationStartVerdict =
   | {kind: 'Started'; session: ArbitrationSessionState}
-  | {kind: 'Refuted'; reason: 'missing-pinned-rollback-cut' | 'invalid-retry-budget'};
+  | {
+      kind: 'Refuted';
+      reason: 'missing-pinned-rollback-cut' | 'invalid-retry-budget' | 'session-already-exists';
+    };
 
 export type ArbitrationStepVerdict =
   | {
@@ -67,7 +70,7 @@ export type ArbitrationStepVerdict =
     }
   | {
       kind: 'Refuted';
-      reason: 'unknown-session' | 'terminal-phase-absorbing';
+      reason: 'unknown-session' | 'terminal-phase-absorbing' | 'empty-resolution-evidence';
       currentPhase?: ArbitrationPhase;
     };
 
@@ -128,19 +131,29 @@ export class FederatedSwarmArbitrator {
     rollbackCutHash: string;
     humanEscalationTarget?: string | null;
   }): ArbitrationStartVerdict {
+    if (params.sessionId.trim().length === 0) {
+      return {kind: 'Refuted', reason: 'invalid-retry-budget'};
+    }
+    // Prevent overwriting an active or terminal (absorbing) session to defeat zombie resurrection (BUG-R78):
+    if (this.sessions.has(params.sessionId)) {
+      return {kind: 'Refuted', reason: 'session-already-exists'};
+    }
     if (!params.rollbackCutHash || !this.kv.hasBlob(params.rollbackCutHash)) {
       return {kind: 'Refuted', reason: 'missing-pinned-rollback-cut'};
     }
-    if (!Number.isInteger(params.maxAttempts) || params.maxAttempts < 1) {
+    if (!Number.isSafeInteger(params.maxAttempts) || params.maxAttempts < 1) {
       return {kind: 'Refuted', reason: 'invalid-retry-budget'};
     }
+    // Pin rollback cut immediately so GC can never evict an active session's rollback cut (BUG-R78):
+    this.kv.pinHistoricalCut(params.rollbackCutHash);
+    const trimmedTarget = params.humanEscalationTarget?.trim() ?? '';
     const session: ArbitrationSessionState = {
       sessionId: params.sessionId,
       phase: 'Active',
       attemptsUsed: 0,
       maxAttempts: params.maxAttempts,
       rollbackCutHash: params.rollbackCutHash,
-      humanEscalationTarget: params.humanEscalationTarget ?? null,
+      humanEscalationTarget: trimmedTarget.length > 0 ? trimmedTarget : null,
       deadlockCycle: null,
       terminalReceiptHash: null,
     };
@@ -150,7 +163,7 @@ export class FederatedSwarmArbitrator {
 
   getSession(sessionId: string): ArbitrationSessionState | null {
     const s = this.sessions.get(sessionId);
-    return s ? {...s} : null;
+    return s ? {...s, deadlockCycle: s.deadlockCycle ? [...s.deadlockCycle] : null} : null;
   }
 
   recordConflictAttempt(params: {
@@ -175,7 +188,10 @@ export class FederatedSwarmArbitrator {
       return this.terminateNonBlocking(s, 'retry-budget-exhausted', params.conflictReason);
     }
 
-    return {kind: 'RetryPermitted', session: {...s}};
+    return {
+      kind: 'RetryPermitted',
+      session: {...s, deadlockCycle: s.deadlockCycle ? [...s.deadlockCycle] : null},
+    };
   }
 
   admitCleanResolution(params: {
@@ -186,6 +202,9 @@ export class FederatedSwarmArbitrator {
     if (!s) return {kind: 'Refuted', reason: 'unknown-session'};
     if (s.phase !== 'Active') {
       return {kind: 'Refuted', reason: 'terminal-phase-absorbing', currentPhase: s.phase};
+    }
+    if (params.resolutionEvidenceDigest.trim().length === 0) {
+      return {kind: 'Refuted', reason: 'empty-resolution-evidence'};
     }
 
     s.phase = 'Admitted';

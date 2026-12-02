@@ -37,11 +37,16 @@ const INTEGRITY_RANK: Record<IntegrityLevel, number> = {
   TrustedSystem: 2,
 };
 
+function getIntegrityRank(lvl: IntegrityLevel): number {
+  return Object.prototype.hasOwnProperty.call(INTEGRITY_RANK, lvl) ? INTEGRITY_RANK[lvl] : -1;
+}
+
 function meetIntegrity(levels: IntegrityLevel[]): IntegrityLevel {
   let minRank = 2;
   let result: IntegrityLevel = 'TrustedSystem';
   for (const lvl of levels) {
-    const r = INTEGRITY_RANK[lvl];
+    const r = getIntegrityRank(lvl);
+    if (r < 0) return 'UntrustedExternal';
     if (r < minRank) {
       minRank = r;
       result = lvl;
@@ -84,6 +89,14 @@ export class DeclassificationCapability {
     readonly authorityId: string,
     removableTags: readonly string[],
   ) {
+    if (authorityId.trim().length === 0) {
+      throw new Error('DeclassificationCapability requires a non-empty authorityId');
+    }
+    for (const tag of removableTags) {
+      if (tag.trim().length === 0) {
+        throw new Error('DeclassificationCapability removableTags must not contain empty strings');
+      }
+    }
     this.capabilityId = `difc-declassify-cap:${authorityId}`;
     this.removableTags = new Set(removableTags);
   }
@@ -104,7 +117,10 @@ export type DeclassificationVerdict<T> =
     }
   | {
       kind: 'Refuted';
-      reason: 'unauthorized-declassification-tag' | 'declassification-sanitizer-failed';
+      reason:
+        | 'unauthorized-declassification-tag'
+        | 'declassification-sanitizer-failed'
+        | 'forged-tainted-value';
       blockedTags?: string[];
       sanitizerDetail?: string;
     };
@@ -120,14 +136,31 @@ export type SinkDispatchVerdict =
       reason:
         | 'secret-exfiltration-blocked'
         | 'cross-tenant-flow-blocked'
-        | 'untrusted-control-flow-hijack';
+        | 'untrusted-control-flow-hijack'
+        | 'forged-tainted-value';
       disallowedTags?: string[];
       actualControlIntegrity?: IntegrityLevel;
       requiredControlIntegrity?: IntegrityLevel;
     };
 
 export class DifcAgentMonitor {
+  private readonly authoritativeLabels = new Map<
+    string,
+    {readonly secrecyTags: readonly string[]; readonly integrity: IntegrityLevel}
+  >();
+
   constructor(private readonly kv: ContentAddressedKvStore) {}
+
+  private verifyAuthoritativeValue(tv: TaintedValue<unknown>): boolean {
+    const auth = this.authoritativeLabels.get(tv.valueMerkleHash);
+    if (!auth) return false;
+    if (auth.integrity !== tv.integrity) return false;
+    const providedSet = new Set(tv.secrecyTags);
+    for (const reqTag of auth.secrecyTags) {
+      if (!providedSet.has(reqTag)) return false;
+    }
+    return true;
+  }
 
   ingestData<T>(params: {
     valueId: string;
@@ -136,7 +169,10 @@ export class DifcAgentMonitor {
     integrity: IntegrityLevel;
     sourcePrincipal: string;
   }): TaintedValue<T> {
-    const sortedTags = [...new Set(params.secrecyTags)].sort();
+    if (getIntegrityRank(params.integrity) < 0) {
+      throw new Error(`Invalid DIFC integrity level: '${String(params.integrity)}'`);
+    }
+    const sortedTags = Object.freeze([...new Set(params.secrecyTags)].sort());
     const valueMerkleHash = this.kv.putBlob(
       'difc-tainted-value',
       {
@@ -149,16 +185,20 @@ export class DifcAgentMonitor {
       [],
     );
     this.kv.pinHistoricalCut(valueMerkleHash);
+    this.authoritativeLabels.set(valueMerkleHash, {
+      secrecyTags: sortedTags,
+      integrity: params.integrity,
+    });
 
-    return {
+    return Object.freeze({
       valueId: params.valueId,
       value: params.value,
       secrecyTags: sortedTags,
       integrity: params.integrity,
       sourcePrincipal: params.sourcePrincipal,
-      parentValueHashes: [],
+      parentValueHashes: Object.freeze([]),
       valueMerkleHash,
-    };
+    });
   }
 
   /**
@@ -178,12 +218,20 @@ export class DifcAgentMonitor {
     const parentHashes: string[] = [];
 
     for (const inp of params.inputs) {
+      if (!this.verifyAuthoritativeValue(inp)) {
+        throw new Error(
+          `Forged or label-tampered TaintedValue '${inp.valueId}' refused in deriveValue`,
+        );
+      }
+      const auth = this.authoritativeLabels.get(inp.valueMerkleHash)!;
+      for (const tag of auth.secrecyTags) unionTags.add(tag);
       for (const tag of inp.secrecyTags) unionTags.add(tag);
-      integrities.push(inp.integrity);
+      integrities.push(auth.integrity);
       parentHashes.push(inp.valueMerkleHash);
     }
 
-    const sortedTags = [...unionTags].sort();
+    const sortedTags = Object.freeze([...unionTags].sort());
+    const frozenParents = Object.freeze(parentHashes);
     const integrity = integrities.length > 0 ? meetIntegrity(integrities) : 'TrustedSystem';
     const valueMerkleHash = this.kv.putBlob(
       'difc-derived-value',
@@ -192,21 +240,22 @@ export class DifcAgentMonitor {
         secrecyTags: sortedTags,
         integrity,
         derivedBy: params.derivedBy,
-        parentValueHashes: parentHashes,
+        parentValueHashes: frozenParents,
       },
       parentHashes,
     );
     this.kv.pinHistoricalCut(valueMerkleHash);
+    this.authoritativeLabels.set(valueMerkleHash, {secrecyTags: sortedTags, integrity});
 
-    return {
+    return Object.freeze({
       valueId: params.valueId,
       value: params.derivedValue,
       secrecyTags: sortedTags,
       integrity,
       sourcePrincipal: params.derivedBy,
-      parentValueHashes: parentHashes,
+      parentValueHashes: frozenParents,
       valueMerkleHash,
-    };
+    });
   }
 
   /**
@@ -221,6 +270,22 @@ export class DifcAgentMonitor {
     capability: DeclassificationCapability;
     deterministicSanitizer: (candidate: T) => {clean: boolean; detail?: string};
   }): DeclassificationVerdict<T> {
+    if (!this.verifyAuthoritativeValue(params.source)) {
+      return {
+        kind: 'Refuted',
+        reason: 'forged-tainted-value',
+      };
+    }
+    if (
+      !(params.capability instanceof DeclassificationCapability) ||
+      params.capability[M3_NON_SERIALIZABLE_CAPABILITY] !== true
+    ) {
+      return {
+        kind: 'Refuted',
+        reason: 'unauthorized-declassification-tag',
+        blockedTags: [...params.tagsToRemove].sort(),
+      };
+    }
     const unauthorized = params.tagsToRemove.filter(t => !params.capability.removableTags.has(t));
     if (unauthorized.length > 0) {
       return {
@@ -231,7 +296,7 @@ export class DifcAgentMonitor {
     }
 
     const check = params.deterministicSanitizer(params.redactedValue);
-    if (!check.clean) {
+    if (check.clean !== true) {
       return {
         kind: 'Refuted',
         reason: 'declassification-sanitizer-failed',
@@ -239,9 +304,11 @@ export class DifcAgentMonitor {
       };
     }
 
+    const auth = this.authoritativeLabels.get(params.source.valueMerkleHash)!;
+    const effectiveTags = [...new Set([...auth.secrecyTags, ...params.source.secrecyTags])].sort();
     const removeSet = new Set(params.tagsToRemove);
-    const remainingTags = params.source.secrecyTags.filter(t => !removeSet.has(t));
-    const removedTags = params.source.secrecyTags.filter(t => removeSet.has(t));
+    const remainingTags = Object.freeze(effectiveTags.filter(t => !removeSet.has(t)));
+    const removedTags = effectiveTags.filter(t => removeSet.has(t));
 
     const newHash = this.kv.putBlob(
       'difc-declassified-value',
@@ -249,13 +316,17 @@ export class DifcAgentMonitor {
         valueId: `${params.source.valueId}:declassified`,
         remainingSecrecyTags: remainingTags,
         removedTags,
-        integrity: params.source.integrity,
+        integrity: auth.integrity,
         declassifiedBy: params.capability.authorityId,
         sourceValueHash: params.source.valueMerkleHash,
       },
       [params.source.valueMerkleHash],
     );
     this.kv.pinHistoricalCut(newHash);
+    this.authoritativeLabels.set(newHash, {
+      secrecyTags: remainingTags,
+      integrity: auth.integrity,
+    });
 
     const auditReceiptHash = this.kv.putBlob(
       'difc-declassification-audit-receipt',
@@ -273,15 +344,15 @@ export class DifcAgentMonitor {
       kind: 'Declassified',
       auditReceiptHash,
       removedTags,
-      value: {
+      value: Object.freeze({
         valueId: `${params.source.valueId}:declassified`,
         value: params.redactedValue,
         secrecyTags: remainingTags,
-        integrity: params.source.integrity,
+        integrity: auth.integrity,
         sourcePrincipal: params.capability.authorityId,
-        parentValueHashes: [params.source.valueMerkleHash],
+        parentValueHashes: Object.freeze([params.source.valueMerkleHash]),
         valueMerkleHash: newHash,
-      },
+      }),
     };
   }
 
@@ -296,10 +367,21 @@ export class DifcAgentMonitor {
     payload: TaintedValue<unknown>;
     agentId: string;
   }): SinkDispatchVerdict {
-    // 1. CaMeL Control-Flow Integrity check:
-    const actualRank = INTEGRITY_RANK[params.controlArg.integrity];
-    const reqRank = INTEGRITY_RANK[params.sink.minControlIntegrity];
-    if (actualRank < reqRank) {
+    // 0. Reject forged or label-stripped TaintedValues not matching monitor's authoritative labels (BUG-R77):
+    if (
+      !this.verifyAuthoritativeValue(params.controlArg) ||
+      !this.verifyAuthoritativeValue(params.payload)
+    ) {
+      return {
+        kind: 'Refuted',
+        reason: 'forged-tainted-value',
+      };
+    }
+
+    // 1. CaMeL Control-Flow Integrity check (fail-closed on invalid/unknown IntegrityLevel, BUG-R77):
+    const actualRank = getIntegrityRank(params.controlArg.integrity);
+    const reqRank = getIntegrityRank(params.sink.minControlIntegrity);
+    if (actualRank < 0 || reqRank < 0 || actualRank < reqRank) {
       return {
         kind: 'Refuted',
         reason: 'untrusted-control-flow-hijack',
