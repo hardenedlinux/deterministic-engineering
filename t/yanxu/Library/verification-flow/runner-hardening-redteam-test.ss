@@ -21,9 +21,12 @@
         :deterministic-engineering/library/verification-flow/attestation
         "../../../support/repo-paths.ss"
         "../../../support/offline-verifier/crypto.ss"
+        "../../../support/offline-verifier/verify.ss"
         "../../../support/offline-verifier/test-helpers.ss"
         "../../../support/verification-flow/engine-ops.ss"
-        "../../../support/verification-flow/cache-and-attestation.ss")
+        "../../../support/verification-flow/cache-and-attestation.ss"
+        (rename-in (only-in "../../../support/verification-flow-runner.ss" main)
+                   (main runner-main)))
 (export verification-flow-runner-hardening-redteam-test)
 
 (def repo-root (resolve-repo-root))
@@ -144,24 +147,16 @@
     (yuanxu-test-case "BUG-R25: verification-flow-runner.ss refuses unknown leading-dash CLI flags fail-closed"
       (call-with-temporary-directory "de-r25-"
         (lambda (work)
-          (def script-path (path-expand "t/support/verification-flow-runner.ss" repo-root))
           (def bogus-flag "--definitely-unknown-flag-r25")
-          (def proc
-            (open-process
-              (list path: "gxi"
-                    arguments: (list "-:max-heap=2G,debug=q" script-path bogus-flag)
-                    directory: work
-                    environment: (list (string-append "GERBIL_PATH=" (path-expand ".gerbil" repo-root))
-                                       (string-append "GERBIL_LOADPATH=" (path-expand ".gerbil/lib" repo-root))
-                                       (string-append "PATH=" (getenv "PATH" "/usr/bin:/bin")))
-                    stdin-redirection: #f
-                    stdout-redirection: #t
-                    stderr-redirection: #t)))
-          (def out (read-all-as-string proc))
-          (def raw-st (process-status proc))
-          (close-port proc)
-          (check-equal? (not (= raw-st 0)) #t)
-          (check-equal? (and (string-contains out "unknown verification-flow-runner option") #t) #t)
+          (def caught-msg
+            (with-catch
+              (lambda (e) (error-message e))
+              (lambda ()
+                (parameterize ((current-directory work))
+                  (runner-main bogus-flag))
+                #f)))
+          (check-equal? (string? caught-msg) #t)
+          (check-equal? (and (string-contains caught-msg "unknown verification-flow-runner option") #t) #t)
           (check-equal? (file-exists? (path-expand bogus-flag work)) #f))))
 
     (yuanxu-test-case "BUG-R26: verify-fleet-report-with-trust-store refuses allAdmitted=false, wrong schema, duplicate subjectKey, and mismatched child subjectId"
@@ -217,4 +212,43 @@
           (def fleet-mismatch
             (make-signed-fleet-fixture (path-expand "fleet-mismatch.json" fleet-dir)
                                        k1 (list mismatched-sub)))
-          (check-equal? (verify-fleet-report-with-trust-store fleet-mismatch ts) #f))))))
+          (check-equal? (verify-fleet-report-with-trust-store fleet-mismatch ts) #f)
+
+          ;; BUG-R29: `pack-fleet-bundle-offline` MUST refuse symlinked output paths!
+          (def sym-bundle (path-expand "sym-bundle.json" fleet-dir))
+          (run-process (list "ln" "-s" (path-expand "victim-bundle.json" work) sym-bundle))
+          (check-equal? (throws? (lambda () (pack-fleet-bundle-offline fleet-ok sym-bundle))) #t))))
+
+    (yuanxu-test-case "BUG-R28: quint-scheme-compose.ss refuses symlinked input/output paths"
+      (call-with-temporary-directory "de-r28-"
+        (lambda (work)
+          (def base-f (path-expand "base.qnt" work))
+          (def ov-f (path-expand "overlay.qnt" work))
+          (def out-sym (path-expand "out-sym.qnt" work))
+          (def base-sym (path-expand "base-sym.qnt" work))
+          (call-with-output-file base-f (lambda (p) (display "module b { val safety = true }\n" p)))
+          (call-with-output-file ov-f (lambda (p) (display "module o { val safety = true }\n" p)))
+          (run-process (list "ln" "-s" base-f base-sym))
+          (run-process (list "ln" "-s" (path-expand "victim.qnt" work) out-sym))
+          (def compose-script (path-expand "t/support/quint-scheme-compose.ss" repo-root))
+          (def (run-compose a b c)
+            (let* ((proc
+                    (open-process
+                      (list path: "gxi"
+                            arguments: (list "-:max-heap=2G,debug=q" compose-script a b c)
+                            directory: work
+                            environment: (list (string-append "GERBIL_PATH=" (path-expand ".gerbil" repo-root))
+                                               (string-append "GERBIL_LOADPATH=" (path-expand ".gerbil/lib" repo-root))
+                                               (string-append "PATH=" (getenv "PATH" "/usr/bin:/bin")))
+                            stdin-redirection: #f
+                            stdout-redirection: #t
+                            stderr-redirection: #t)))
+                   (out (read-all-as-string proc))
+                   (st (process-status proc)))
+              (close-port proc)
+              (values st out)))
+          (let-values (((st1 _o1) (run-compose base-sym ov-f (path-expand "ok1.qnt" work))))
+            (check-equal? (not (= st1 0)) #t))
+          (let-values (((st2 _o2) (run-compose base-f ov-f out-sym)))
+            (check-equal? (not (= st2 0)) #t)
+            (check-equal? (file-exists? (path-expand "victim.qnt" work)) #f)))))))

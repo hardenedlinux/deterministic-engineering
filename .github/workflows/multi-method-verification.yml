@@ -7,13 +7,17 @@ on:
     paths:
       - 'docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml'
       - 'library/verification-flow/**'
+      - 'library/defensive-governance/**'
+      - 'library/quint-methods/**'
       - 'packages/lean-models/**'
       - 'packages/quint-models/threat/**'
       - 'languages-engineering/rust/lifecycle/process-tree-guard/**'
       - 'languages-engineering/c/defense/silent-fallback-contrast/**'
       - 'languages-engineering/c/stability/aging-contrast/**'
       - 't/support/verification-flow-runner.ss'
+      - 't/support/verification-flow/**'
       - 't/support/offline-attestation-verifier.ss'
+      - 't/support/offline-verifier/**'
       - 't/yanxu/Library/verification-flow/**'
       - 't/harness/**'
       - 'Justfile'
@@ -24,13 +28,17 @@ on:
     paths:
       - 'docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml'
       - 'library/verification-flow/**'
+      - 'library/defensive-governance/**'
+      - 'library/quint-methods/**'
       - 'packages/lean-models/**'
       - 'packages/quint-models/threat/**'
       - 'languages-engineering/rust/lifecycle/process-tree-guard/**'
       - 'languages-engineering/c/defense/silent-fallback-contrast/**'
       - 'languages-engineering/c/stability/aging-contrast/**'
       - 't/support/verification-flow-runner.ss'
+      - 't/support/verification-flow/**'
       - 't/support/offline-attestation-verifier.ss'
+      - 't/support/offline-verifier/**'
       - 't/yanxu/Library/verification-flow/**'
       - 't/harness/**'
       - 'Justfile'
@@ -69,9 +77,9 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .data/ci-cache/rust-lifecycle
-          key: de-rust-lifecycle-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 'languages-engineering/rust/lifecycle/process-tree-guard/Cargo.lock') }}-${{ github.sha }}
+          key: de-rust-lifecycle-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**', 'languages-engineering/rust/lifecycle/process-tree-guard/Cargo.lock') }}-${{ github.sha }}
           restore-keys: |
-            de-rust-lifecycle-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 'languages-engineering/rust/lifecycle/process-tree-guard/Cargo.lock') }}-
+            de-rust-lifecycle-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 't/harness/verify-framework.ts', 't/harness/verify-framework/**', 'languages-engineering/rust/lifecycle/process-tree-guard/Cargo.lock') }}-
       - name: Expose workspace Quint CLI for live ITF MBT replay
         run: |
           echo "$PWD/packages/quint-modules-resolver/node_modules/.bin" >> "$GITHUB_PATH"
@@ -94,9 +102,9 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .data/ci-cache/c-cbmc
-          key: de-cbmc-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t/harness/verify-framework.ts') }}-${{ github.sha }}
+          key: de-cbmc-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-${{ github.sha }}
           restore-keys: |
-            de-cbmc-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t/harness/verify-framework.ts') }}-
+            de-cbmc-cas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-
       - name: Install CBMC & run auto-discovered C/CBMC proofs (defense + stability)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq cbmc
@@ -143,9 +151,9 @@ jobs:
             packages/lean-models/.lake/build
             ${{ steps.leanpoo.outputs.dir }}/.lake/build
             .data/ci-cache/lean
-          key: de-lean-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/lean-models/lean-toolchain', 'packages/lean-models/lakefile.toml', 't/harness/verify-framework.ts') }}-${{ steps.leanpoo.outputs.sha }}-${{ hashFiles('packages/lean-models/**/*.lean') }}
+          key: de-lean-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/lean-models/lean-toolchain', 'packages/lean-models/lakefile.toml', 't/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-${{ steps.leanpoo.outputs.sha }}-${{ hashFiles('packages/lean-models/**/*.lean') }}
           restore-keys: |
-            de-lean-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/lean-models/lean-toolchain', 'packages/lean-models/lakefile.toml', 't/harness/verify-framework.ts') }}-${{ steps.leanpoo.outputs.sha }}-
+            de-lean-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/lean-models/lean-toolchain', 'packages/lean-models/lakefile.toml', 't/harness/verify-framework.ts', 't/harness/verify-framework/**') }}-${{ steps.leanpoo.outputs.sha }}-
       - name: Auto-discovered Lean 4 build & dynamic #print axioms audit
         run: just check-lean --cache=.data/ci-cache/lean
       - name: Enforce strictly zero-axiom Core.AiGovernance kernel gate (22/22 AR01-AR05, AI-SE, Strict Role-SoD & Changeset theorems)
@@ -200,19 +208,22 @@ jobs:
       - name: Run 76-control adversarial, Gerbil<->TS golden-vector, DSSE v1, AI Role-SoD, Self-Mod Guard & Anti-Rollback Policy gate
         run: just check-offline-verifier
       - name: Audit changed files against AI Governance Self-Modification Guard (Core.AiGovernance T16)
+        env:
+          GH_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            CHANGED="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD || true)"
-          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-            CHANGED="$(git diff --name-only HEAD~1 HEAD || true)"
-          else
-            CHANGED=""
-          fi
           ARGS=()
-          while IFS= read -r f; do
-            [ -n "$f" ] && ARGS+=(--file "$f")
-          done <<< "$CHANGED"
+          if [ "$GH_EVENT_NAME" = "pull_request" ]; then
+            test -n "$PR_BASE_SHA"
+            while IFS= read -r -d '' f; do
+              [ -n "$f" ] && ARGS+=(--file "$f")
+            done < <(git -c core.quotepath=false diff --name-only -z "$PR_BASE_SHA" HEAD)
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            while IFS= read -r -d '' f; do
+              [ -n "$f" ] && ARGS+=(--file "$f")
+            done < <(git -c core.quotepath=false diff --name-only -z HEAD~1 HEAD)
+          fi
           AUDIT_JSON="$(bun t/harness/offline-attestation-verifier.ts --json --check-governance-core-diff "${ARGS[@]}")"
           echo "$AUDIT_JSON"
           TOUCHED="$(echo "$AUDIT_JSON" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); console.log(d.touchedGovernanceCore ? "true" : "false");')"

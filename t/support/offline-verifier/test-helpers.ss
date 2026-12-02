@@ -48,8 +48,7 @@
 (def (run-scheme-offline-cli repo-root cli-args-str)
   (let* ((cmd (string-append
                 "cd \"" repo-root "\" && "
-                "GERBIL_PATH=\"$PWD/.gerbil\" gxi -:max-heap=2G,debug=q "
-                "t/support/offline-attestation-verifier.ss " cli-args-str))
+                "t/harness/run-offline-verifier.sh " cli-args-str))
          (proc (open-process
                  (list path: "/bin/bash"
                        arguments: (list "-euo" "pipefail" "-c" cmd)

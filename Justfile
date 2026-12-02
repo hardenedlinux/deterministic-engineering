@@ -243,42 +243,42 @@ approve-ai-diff diff_dir human_priv human_pub trust_bundle signed_policy="" min_
     set -euo pipefail
     IN_DSSE="{{diff_dir}}/verification-summary.intoto.dsse.json"
     OUT_DSSE="{{diff_dir}}/verification-summary.approved.intoto.dsse.json"
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --cosign-dsse-statement "$IN_DSSE" "{{human_priv}}" "{{human_pub}}" "{{trust_bundle}}" "$OUT_DSSE"
+    t/harness/run-offline-verifier.sh --json --cosign-dsse-statement "$IN_DSSE" "{{human_priv}}" "{{human_pub}}" "{{trust_bundle}}" "$OUT_DSSE"
     if [ -n "{{signed_policy}}" ]; then
-        t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-dsse-statement --signed-policy "{{signed_policy}}" --require-policy-role policy-admin --min-policy-version "{{min_policy_version}}" "$OUT_DSSE" "{{trust_bundle}}"
+        t/harness/run-offline-verifier.sh --json --verify-dsse-statement --signed-policy "{{signed_policy}}" --require-policy-role policy-admin --min-policy-version "{{min_policy_version}}" "$OUT_DSSE" "{{trust_bundle}}"
     else
-        t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-dsse-statement --min-signatures 2 --require-role ai-agent --require-role human-approver "$OUT_DSSE" "{{trust_bundle}}"
+        t/harness/run-offline-verifier.sh --json --verify-dsse-statement --min-signatures 2 --require-role ai-agent --require-role human-approver "$OUT_DSSE" "{{trust_bundle}}"
     fi
 
 verify-multi-method-report report trust_store:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --verify-report "{{report}}" "{{trust_store}}"
+    t/harness/run-offline-verifier.sh --verify-report "{{report}}" "{{trust_store}}"
 
 verify-multi-method-fleet fleet_report trust_store *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-fleet "{{fleet_report}}" "{{trust_store}}"
+    t/harness/run-offline-verifier.sh {{flags}} --verify-fleet "{{fleet_report}}" "{{trust_store}}"
 
 verify-multi-method-cache cache_file trust_store *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-cache "{{cache_file}}" "{{trust_store}}"
+    t/harness/run-offline-verifier.sh {{flags}} --verify-cache "{{cache_file}}" "{{trust_store}}"
 
 verify-multi-method-trust-store trust_store *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-trust-store "{{trust_store}}"
+    t/harness/run-offline-verifier.sh {{flags}} --verify-trust-store "{{trust_store}}"
 
 export-multi-method-trust-bundle out *args:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --export-trust-bundle "{{out}}" {{args}}
+    t/harness/run-offline-verifier.sh --export-trust-bundle "{{out}}" {{args}}
 
 pack-multi-method-fleet-bundle fleet_report out:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --pack-fleet-bundle "{{fleet_report}}" "{{out}}"
+    t/harness/run-offline-verifier.sh --pack-fleet-bundle "{{fleet_report}}" "{{out}}"
 
 verify-multi-method-fleet-bundle fleet_bundle trust_store *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-fleet-bundle "{{fleet_bundle}}" "{{trust_store}}"
+    t/harness/run-offline-verifier.sh {{flags}} --verify-fleet-bundle "{{fleet_bundle}}" "{{trust_store}}"
 
 verify-multi-method-dsse dsse_env trust_store *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --verify-dsse-statement "{{dsse_env}}" "{{trust_store}}"
+    t/harness/run-offline-verifier.sh {{flags}} --verify-dsse-statement "{{dsse_env}}" "{{trust_store}}"
 
 cosign-multi-method-dsse in_dsse priv_pem pub_pem trust_store out_dsse *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --cosign-dsse-statement "{{in_dsse}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
+    t/harness/run-offline-verifier.sh {{flags}} --cosign-dsse-statement "{{in_dsse}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
 
 sign-multi-method-policy in_policy priv_pem pub_pem trust_store out_dsse *flags:
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss {{flags}} --sign-policy "{{in_policy}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
+    t/harness/run-offline-verifier.sh {{flags}} --sign-policy "{{in_policy}}" "{{priv_pem}}" "{{pub_pem}}" "{{trust_store}}" "{{out_dsse}}"
 
 # One-command 2-file air-gapped release bundle pipeline: execute Fleet, emit
 # `fleet-evidence-bundle.v1.json` + inline-PEM `trust-bundle.v1.json` + DSSE v1 signed
@@ -291,13 +291,13 @@ release-multi-method-bundle output cache_dir="" subjects="":
     t/harness/run-gxtest.sh script 600s t/support/verification-flow-runner.ss --fleet-bundle "{{output}}" "{{cache_dir}}" "{{subjects}}"
     SYSML_SHA="$(shasum -a 256 docs/10-19-design/10-architecture/10.154-multi-method-funflow-runnable-and-leanpoo-architecture.sysml | cut -d' ' -f1)"
     EXPECTED_COUNT="$(GERBIL_PATH="$PWD/.gerbil" gxi -:max-heap=2G,debug=q -e '(import :std/encoding/json) (let ((d (call-with-input-file "'"{{output}}/fleet-evidence-bundle.v1.json"'" (cut read-json <> object-as-hash: #t)))) (displayln (length (hash-get (hash-get d "fleetReport") "subjects"))))')"
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-fleet-bundle \
+    t/harness/run-offline-verifier.sh --json --verify-fleet-bundle \
       --expected-sysml-sha256 "$SYSML_SHA" \
       --expected-subject-count "$EXPECTED_COUNT" \
       --emit-statement "{{output}}/verification-summary.intoto.json" \
       "{{output}}/fleet-evidence-bundle.v1.json" \
       "{{output}}/trust-bundle.v1.json"
-    t/harness/run-gxtest.sh script none t/support/offline-attestation-verifier.ss --json --verify-dsse-statement \
+    t/harness/run-offline-verifier.sh --json --verify-dsse-statement \
       --expected-sysml-sha256 "$SYSML_SHA" \
       --expected-subject-count "$EXPECTED_COUNT" \
       "{{output}}/verification-summary.intoto.dsse.json" \

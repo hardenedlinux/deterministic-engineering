@@ -219,17 +219,11 @@
             (error "Child report Merkle payloadSha256 mismatch while packing" rel))
           (hash-put! child-reports rel cdoc))))
     subjects)
-  (def parent-dir (path-directory out-path))
-  (when (and (> (string-length parent-dir) 0) (not (file-exists? parent-dir)))
-    (create-directory* parent-dir))
   (def bundle
     (hash ("schema" "de.attestation.fleet-evidence-bundle.v1")
           ("fleetReport" fleet-doc)
           ("childReports" child-reports)))
-  (call-with-output-file out-path
-    (lambda (port)
-      (write-json port bundle)
-      (newline port)))
+  (write-json-file-atomic! out-path bundle)
   (length subjects))
 
 (def (inspect-fleet-bundle-verified
@@ -342,15 +336,8 @@
 (def (emit-intoto-verification-statement! out-path summary)
   (unless (hash-table? summary)
     (error "Refusing to emit in-toto statement without verified fleet summary"))
-  (assert-safe-statement-output-path! out-path)
-  (def parent-dir (path-directory out-path))
-  (when (and (> (string-length parent-dir) 0) (not (file-exists? parent-dir)))
-    (create-directory* parent-dir))
   (def stmt (build-intoto-verification-statement summary))
-  (call-with-output-file out-path
-    (lambda (port)
-      (write-json port stmt)
-      (newline port)))
+  (write-json-file-atomic! out-path stmt)
   stmt)
 
 (def (verify-fleet-bundle-offline
@@ -542,13 +529,7 @@
     (hash ("payloadType" ptype)
           ("payload" payload-b64)
           ("signatures" next-sigs)))
-  (def parent-dir (path-directory out-path))
-  (when (and (> (string-length parent-dir) 0) (not (file-exists? parent-dir)))
-    (create-directory* parent-dir))
-  (call-with-output-file out-path
-    (lambda (port)
-      (write-json port next-env)
-      (newline port)))
+  (write-json-file-atomic! out-path next-env)
   (def post-summary
     (inspect-dsse-statement-verified out-path trust-pair
       expected-sysml-sha256: expected-sysml-sha256

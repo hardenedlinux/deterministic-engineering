@@ -6,8 +6,13 @@
 ;;; packages/quint-modules-resolver/src/compose.ts. All I/O stays here;
 ;;; library/quint-methods/grammar.ss remains pure.
 (import :clan/poo/object
+        :std/crypto/random
+        :std/encoding/hex
         :std/misc/ports
-        :deterministic-engineering/library/quint-methods/grammar)
+        :deterministic-engineering/library/quint-methods/grammar
+        (only-in "./offline-verifier/crypto.ss"
+                 regular-non-symlink-file?
+                 assert-safe-statement-output-path!))
 (export main)
 
 (def (strip-qnt-ext p)
@@ -42,9 +47,15 @@
 
 (def (main base-path overlay-path out-path)
   (def base-abs (path-normalize (path-expand base-path)))
+  (def overlay-abs (path-normalize (path-expand overlay-path)))
   (def out-abs (path-normalize (path-expand out-path)))
+  (unless (regular-non-symlink-file? base-abs)
+    (error "Refusing missing or symlinked base .qnt file" base-abs))
+  (unless (regular-non-symlink-file? overlay-abs)
+    (error "Refusing missing or symlinked overlay .qnt file" overlay-abs))
+  (assert-safe-statement-output-path! out-abs)
   (def base-src (read-file-string base-abs))
-  (def overlay-src (read-file-string overlay-path))
+  (def overlay-src (read-file-string overlay-abs))
   (def res (quint-span-compose-overlay
              base-src overlay-src
              import-rewriter: (make-relative-import-rewriter
@@ -52,5 +63,14 @@
                                 (path-directory out-abs))))
   (unless (and (.get res verified?) (quint-source-qualified? (.get res source)))
     (error "Scheme gerbil-parser compose failed post-edit qualification"))
-  (call-with-output-file out-abs (lambda (p) (display (.get res source) p)))
+  (let* ((tmp-path (string-append out-abs ".tmp-" (hex-encode (random-bytes 8)))))
+    (with-catch
+      (lambda (e)
+        (with-catch (lambda (_) #f) (lambda () (delete-file tmp-path)))
+        (raise e))
+      (lambda ()
+        (call-with-output-file
+          (list path: tmp-path create: 'maybe truncate: #t)
+          (lambda (p) (display (.get res source) p)))
+        (rename-file tmp-path out-abs))))
   (displayln "SCHEME-COMPOSE-OK " out-abs))
