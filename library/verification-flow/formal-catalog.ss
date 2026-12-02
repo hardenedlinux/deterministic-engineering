@@ -167,6 +167,14 @@
       invariants: '("safety")
       summary: "AR01/AR05 defense: AI patch admission, non-self-certification, and human SoD.")
     (make-formal-entry
+      model-id: "engineering.defense.nine-pillar-engineering-closure"
+      domain-module: "verification-flow"
+      quint-module: "nine_pillar_engineering_closure"
+      quint-import-path: "./de-library/engineering/defense/nine-pillar-engineering-closure/NinePillarEngineeringClosure"
+      lean-module: "DeterministicEngineering.Core.AiGovernance"
+      invariants: '("safety")
+      summary: "PR01-PR09 nine-pillar engineering closure: scientific baseline parity, repo-wide root-cause sweep, bidirectional code-model static binding & G2 anti-AI defense.")
+    (make-formal-entry
       model-id: "engineering.defense.capability-attenuation"
       domain-module: "defensive-governance"
       quint-module: "capability_attenuation"

@@ -1,0 +1,190 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Nine-Pillar Engineering Verification Framework (Fun-Flow Library & Org Context SSOT)
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+#+FILETAGS: :verification:nine-pillars:funflow:context-system:ascent:org-ssot:
+
+* Architecture Role & Ecosystem Placement
+:PROPERTIES:
+:CUSTOM_ID: nine-pillars-role
+:STATUS: implemented-verified
+:END:
+
+This Org document is the *Structured Natural Language Single Source of Truth
+(SSOT)* paired 1:1 with [[file:nine-pillars.ss][nine-pillars.ss]] (pure zero-I/O
+Scheme POO + stratified =:gerbil-ascent= rules =PR01=–=PR09=) and the
+self-bootstrapping formal model
+[[file:../../packages/quint-models/engineering/defense/nine-pillar-engineering-closure/NinePillarEngineeringClosure.qnt][NinePillarEngineeringClosure.qnt]].
+
+- *Upstream Control Plane (=agentic-ai-lab=)*: =graph-engine= + =context-system=
+  -> =funflow= consumes the trimmed Org subtrees projected by
+  =project-nine-pillar-context-org= into Zone-1 frozen context prefixes and
+  runs =PR01=–=PR09= alongside =MR01=–=MR09= and =AR01=–=AR05=.
+- *Middle Library (=deterministic-engineering=)*: maintains formal models
+  (Quint/LeanPoo), pure Scheme engineering contracts (=VerificationFlow=), and
+  this Org structured natural-language specification with zero I/O, zero =eval=,
+  and zero heavy runtime dependencies.
+- *Downstream Consumers (=lambda-aitia=, =marlin-agent-core=, SMP runtimes)*:
+  import =:deterministic-engineering/library/verification-flow/interface= directly
+  as a Yuanxu/Gerbil Library with zero duplicated checklists or host-path glue.
+
+* Nine Verification Pillars (=PR01=–=PR09=)
+:PROPERTIES:
+:CUSTOM_ID: nine-pillars-catalog
+:END:
+
+** PR01 Adversarial Reflection & Black-Box Boundary Stress
+:PROPERTIES:
+:CUSTOM_ID: PR01
+:PILLAR_ID: adversarial-reflection
+:APPLIES_TO_FACTORS: concurrency-or-protocol security-boundary adversarial-surface all-pillars
+:REQUIRED_WITNESS: adv-tier>=ADV-L3 live-red-captured? live-green-verified? whitebox-coupling?=#f
+:REFUSAL_CONDITION: gentle-only-tests(<ADV-L3) OR missing-live-red-green OR whitebox-private-field-coupling
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Construct hostile black-box boundary stress tests (such as same-second overwrite
+storms, 1/2/3/5/7-byte framing splits, symlink/traversal attacks, and
+concurrency races) that expose real live RED defects before fixing, and refuse
+white-box tests coupled to private lock/struct internals (e.g. =lock.wcv=/=lock.mx=).
+
+** PR02 Architectural Leverage Over Local Patching
+:PROPERTIES:
+:CUSTOM_ID: PR02
+:PILLAR_ID: architectural-leverage
+:APPLIES_TO_FACTORS: perf-critical architecture-refactor all-pillars
+:REQUIRED_WITNESS: leverage-kind(data-structure|hot-path|protocol-invariant|shared-abstraction) affected-surfaces>=2
+:REFUSAL_CONDITION: local-patch-without-root-cause-justification OR zero-affected-surfaces
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Solve defects and performance bottlenecks at the shared data-structure, hot-path,
+or protocol-invariant level so a single structural improvement benefits every
+dependent subsystem (e.g. lazy =RWLock.sync= lifting all socket/file/locked-table
+callers, lock-free CoW tables, direct buffered I/O) rather than accumulating
+fragile 1:1 local patches.
+
+** PR03 Scientific Grounding & Reproducible Measurement
+:PROPERTIES:
+:CUSTOM_ID: PR03
+:PILLAR_ID: scientific-measurement
+:APPLIES_TO_FACTORS: perf-critical benchmark-claim all-pillars
+:REQUIRED_WITNESS: baseline-untouched?=#t build-flags-matched?=#t sample-rounds>=3 stat-kind(median|p95|p99|trimmed-mean) reported-points>=measured-points
+:REFUSAL_CONDITION: modified-baseline OR build-flag-mismatch(-O-vs-debug) OR rounds<3 OR cherry-picked-subset
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Lock an untouched baseline installation before making edits, enforce identical
+compiler/runtime flags (such as =gxc -O -exe= across baseline and candidate to
+eliminate optimization-flag bias), run at least 3 rounds using median or tail
+percentiles, and report 100% of measured data points with zero cherry-picking.
+
+** PR04 Zero-Hardcoding Design & Parameterized Relative Resolution
+:PROPERTIES:
+:CUSTOM_ID: PR04
+:PILLAR_ID: zero-hardcoding
+:APPLIES_TO_FACTORS: always
+:REQUIRED_WITNESS: parameterized-model-consts?=#t relative-path-resolution?=#t hardcoded-host-paths?=#f
+:REFUSAL_CONDITION: hardcoded-model-bounds OR hardcoded-host-absolute-paths
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Parameterize all formal model bounds via Quint =const= declarations for clean
+scaling, and resolve all verifier/checker workspace paths relatively (via
+=this-source-file= or =Path(__file__).resolve()=) with zero host-specific
+hardcoded absolute paths.
+
+** PR05 Repo-Wide Root-Cause & Sibling Defect Sweep
+:PROPERTIES:
+:CUSTOM_ID: PR05
+:PILLAR_ID: repo-wide-root-cause-audit
+:APPLIES_TO_FACTORS: always
+:REQUIRED_WITNESS: sweep-scope=repo-wide defects-remediated>=defects-found
+:REFUSAL_CONDITION: single-file-sweep-when-defects-found OR unremediated-sibling-sites
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Whenever a root-cause defect class is discovered (e.g. C strict-aliasing UB,
+wrong buffer type annotations, lock-bypassing reads, legacy private-field
+coupling), sweep the entire repository for all sibling instances and close every
+site instead of stopping at the first symptom.
+
+** PR06 Native-Semantics Extension Without Alien Wrappers
+:PROPERTIES:
+:CUSTOM_ID: PR06
+:PILLAR_ID: native-semantics-extension
+:APPLIES_TO_FACTORS: concurrency-or-protocol perf-critical runtime-extension all-pillars
+:REQUIRED_WITNESS: native-primitives(non-empty) alien-wrapper-introduced?=#f rfc-semantics-broken?=#f
+:REFUSAL_CONDITION: missing-native-primitive-grounding OR alien-wrapper-layer OR rfc-semantic-drift
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Extend along native platform, runtime, and OS semantics (e.g. standard POSIX
+=stat(2)= =st_mtimespec=/=st_mtim=, native Gambit =___BODY_AS(..., ___tS64VECTOR)=,
+native =HashTable= interface views, =:std/sync/atomic= memory-ordering primitives,
+Rust RAII ownership) rather than inventing leaky parallel wrapper layers.
+
+** PR07 Mathematical Formalization & Bidirectional Code-to-Model Static Binding
+:PROPERTIES:
+:CUSTOM_ID: PR07
+:PILLAR_ID: formal-model-code-binding
+:APPLIES_TO_FACTORS: concurrency-or-protocol security-boundary formal-state-machine all-pillars
+:REQUIRED_WITNESS: formal-safety-proved?=#t formal-liveness-proved?=#t binding-direction=bidirectional model-binding-gate(non-empty)
+:REFUSAL_CONDITION: missing-safety-proof OR missing-liveness-or-termination-proof OR missing-or-unidirectional-code-model-gate
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Prove both safety and weak-fairness liveness (or bounded termination) in formal
+models AND enforce a bidirectional static gate (such as =Rule 3m/3t= or
+Org/Scheme/Quint bijection tests) tying production code symbols directly to the
+formal model directory so code and model can never silently drift apart.
+
+** PR08 Zero Reinvention & Canonical Primitive Reuse
+:PROPERTIES:
+:CUSTOM_ID: PR08
+:PILLAR_ID: zero-reinvention
+:APPLIES_TO_FACTORS: always
+:REQUIRED_WITNESS: reused-primitives(non-empty-or-justified-waiver) duplicate-primitive-introduced?=#f
+:REFUSAL_CONDITION: duplicate-wheel-without-justification OR missing-reuse-accounting
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Explicitly reuse maintained canonical primitives (e.g. =bio-output-reserve!=,
+=make-hash-table-string=, =with-owned-mutex-wait=, =struct-atomic-*=, existing
+=HashTable= interfaces, upstream DE/Yuanxu contracts) instead of duplicating
+parallel helper implementations.
+
+** PR09 Anti-AI Defensive Programming & Semantic Fidelity Audit
+:PROPERTIES:
+:CUSTOM_ID: PR09
+:PILLAR_ID: anti-ai-defensive-audit
+:APPLIES_TO_FACTORS: always
+:REQUIRED_WITNESS: g2-audit-clean?=#t silent-swallow?=#f fake-retry?=#f redundant-lock-wrapper?=#f dead-code-left?=#f prose-only-claim?=#f
+:REFUSAL_CONDITION: g2-defensive-hallucination OR dead-code-retained OR rfc-exception-drift OR prose-only-self-certification
+:FORMAL_MODEL: engineering.defense.nine-pillar-engineering-closure
+:END:
+
+Audit every change against DE's =G2= anti-AI defensive-programming controls
+(=defensive-governance=): zero silent exception swallowing, zero fake retries,
+zero redundant lock wrappers, removal of dead code (e.g. unused =try-file-info=),
+and exact preservation of RFC/protocol exception semantics (e.g. RFC 9110/9112).
+
+* Reference Gold Case (SMP Runtime Empirical Closure)
+:PROPERTIES:
+:CUSTOM_ID: nine-pillars-gold-case
+:END:
+
+| Pillar | Rule | Empirical Evidence (Gerbil/Gambit SMP Reference Dossier) |
+|--------+------+----------------------------------------------------------|
+| Adversarial Reflection | =PR01= | Same-second overwrite storm + 1/2/3/5/7B split boundary tests caught permanent stale cache from 1s =file-info= truncation & removed white-box =lock.wcv=/=lock.mx= coupling |
+| Architectural Leverage | =PR02= | Lazy =RWLock.sync= lifted all socket/file/locked-table paths; lock-free CoW =file.ss=/=mime= & direct buffered HTTP/bio refactored root data structures and hot paths |
+| Scientific Measurement | =PR03= | Untouched M15 baseline locked with =gxc -O -exe= 3-round median; corrected unoptimized flag bias; 18/18 data points showed 2.38x–11.66x speedup |
+| Zero Hardcoding | =PR04= | All Quint models scale via =const= parameters; checker locates worktree via =Path(__file__).resolve()= with zero host paths |
+| Repo-Wide Root-Cause Audit | =PR05= | Full-repo sweep closed 4 C strict-aliasing UB sites, 2 wrong =writer.ss= buffer annotations, 1 =mime/types.ss= unlocked read race, 1 =connection-transport-test.ss= =.wcv=/=.mx= site |
+| Native-Semantics Extension | =PR06= | Standard POSIX =stat(2)= =st_mtimespec=/=st_mtim=, Gambit =___BODY_AS(..., ___tS64VECTOR)=, native =HashTable= interface views, =:std/sync/atomic= |
+| Formalization + Static Binding | =PR07= | Model 31 + upgraded Model 4 proved safety & weak-fairness liveness; bidirectional =Rule 3m/3t= static gate bound to =dev/gerbil/verification/smp-runtime/= |
+| Zero Reinvention | =PR08= | Reused =bio-output-reserve!=, =make-hash-table-string=, =with-owned-mutex-wait=, =struct-atomic-*=, existing =HashTable= interface |
+| Anti-AI Defensive Audit | =PR09= | Zero silent swallowing, zero fake retries, zero redundant lock wrappers; removed dead =try-file-info=; exact RFC 9110/9112 exception semantics |

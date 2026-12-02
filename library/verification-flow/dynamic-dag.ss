@@ -22,7 +22,10 @@
   :gerbil-ascent/program/session
   (only-in :gerbil-ascent/rules/declaration rule-module-bindings)
   "ascent-rules.ss"
-  "formal-catalog.ss")
+  "formal-catalog.ss"
+  (only-in "nine-pillars.ss"
+           evaluate-nine-pillar-closure
+           project-nine-pillar-context-org))
 (export
   DeFormalLibraryEntry.
   DeFormalLibraryCatalog
@@ -366,9 +369,29 @@
       (if wave-cycle?
         '("verificationDag contains a dependency cycle across explicit and implicit exclusivity edges")
         '())))
+  ;; Optional Phase 5 ASCENT (PR01-PR09 Nine-Pillar Engineering Closure):
+  ;; Activated whenever `ninePillarDossier`/`nine-pillar-dossier` is supplied OR
+  ;; `subjectFactors` declares `"require-nine-pillar-closure"` (100% backward compatible
+  ;; with existing lambda-aitia callers that omit nine-pillar dossiers).
+  (def raw-pillar-dossier
+    (dag-ref dag-datum 'ninePillarDossier (dag-ref dag-datum 'nine-pillar-dossier #f)))
+  (def pr-enabled?
+    (or (and raw-pillar-dossier #t)
+        (and (member "require-nine-pillar-closure" factors) #t)))
+  (def pr-eval
+    (if pr-enabled?
+      (evaluate-nine-pillar-closure
+        (if (or (object? raw-pillar-dossier)
+                (hash-table? raw-pillar-dossier)
+                (pair? raw-pillar-dossier))
+          raw-pillar-dossier
+          (.o bind-these: #f subject: subject factors: factors)))
+      #f))
+  (def pr-findings (if pr-eval (.get pr-eval pr-findings) '()))
+  (def pr-admitted? (if pr-eval (.get pr-eval admitted?) #t))
   (def mr-admitted? (and (null? schema-errors) (null? mr-findings) (pair? (mr-rows-of 'runnable_admitted))))
   (def ar-admitted? (and (null? schema-errors) (null? ar-findings) (pair? (ar-rows-of 'ai_governance_admitted))))
-  (def admitted? (and mr-admitted? ar-admitted?))
+  (def admitted? (and mr-admitted? ar-admitted? pr-admitted?))
   ;; Compile Fun-Flow parallel frontier waves ONLY when ASCENT admits the DAG and waves are acyclic.
   (def funflow-waves
     (if (and admitted? (list? computed-waves))
@@ -379,17 +402,25 @@
       (append
         (filter-map lookup-de-formal-library-entry step-lib-refs)
         (project-formal-library-catalog-for-modules de-modules))))
+  (def pillar-context-org
+    (project-nine-pillar-context-org
+      (if pr-eval (.get pr-eval active-factors) factors)
+      subject: subject))
   (.o bind-these: #f
       schema: "deterministic-engineering.dynamic-verification-dag.v1"
       subject: subject
       admitted?: admitted?
       mr-admitted?: mr-admitted?
       ar-admitted?: ar-admitted?
+      pr-enabled?: pr-enabled?
+      pr-admitted?: pr-admitted?
       action-authorized?: #f
       schema-errors: schema-errors
       mr-findings: mr-findings
       mr-open-premises: mr-open-premises
       ar-findings: ar-findings
+      pr-findings: pr-findings
+      nine-pillar-context-org: pillar-context-org
       funflow-waves: funflow-waves
       de-modules: de-modules
       step-library-refs: step-lib-refs

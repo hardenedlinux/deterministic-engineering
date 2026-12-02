@@ -23,7 +23,8 @@
   (only-in :gerbil/core string-contains string-join)
   (only-in :std/list/list append-map delete-duplicates/hash filter filter-map)
   (only-in :tao3k/yuanxu/module-system/source/init module-init-intent)
-  (only-in "dynamic-dag.ss" project-formal-library-catalog-for-modules))
+  (only-in "dynamic-dag.ss" project-formal-library-catalog-for-modules)
+  (only-in "nine-pillars.ss" enrich-monitoring-with-nine-pillars))
 
 (export
   DeModuleMonitoringSpec.
@@ -32,6 +33,7 @@
   DeModuleMonitoringCatalog
   project-yuanxu-init-intent
   project-de-monitoring-from-yuanxu-intent
+  project-nine-pillar-monitoring
   lookup-de-monitoring-spec)
 
 ;; Authoritative DE Library contract of Marlin ASP `semantic-open-edb.v1` lens IDs.
@@ -907,3 +909,20 @@
         (feature-rule-packs := packs)
         (adversarial-obligations := obligations)
         (action-authorized? := #f))))
+
+(def (project-nine-pillar-monitoring
+      yuanxu-init-sexp: (yuanxu-init-sexp #f)
+      yuanxu-init-source: (yuanxu-init-source "init.ss")
+      target-repo: (target-repo "external-repo")
+      changed-paths: (changed-paths '())
+      open-edb-signals: (open-edb-signals '())
+      extra-factors: (extra-factors '()))
+  (enrich-monitoring-with-nine-pillars
+    (project-de-monitoring-from-yuanxu-intent
+      yuanxu-init-sexp: yuanxu-init-sexp
+      yuanxu-init-source: yuanxu-init-source
+      target-repo: target-repo
+      changed-paths: changed-paths
+      open-edb-signals: open-edb-signals)
+    target-repo: target-repo
+    extra-factors: extra-factors))

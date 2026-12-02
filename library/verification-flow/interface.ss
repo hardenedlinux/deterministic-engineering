@@ -13,7 +13,9 @@
         "methods.ss"
         "syntax.ss"
         "dynamic-dag.ss"
-        "monitoring-projection.ss")
+        (rename-in "monitoring-projection.ss"
+                   (project-nine-pillar-monitoring mp-project-nine-pillar-monitoring))
+        (prefix-in "nine-pillars.ss" np-))
 (export VerificationFlow)
 
 (.def VerificationFlow
@@ -24,7 +26,8 @@
     admissions: (.o Config: (.o export-path: '(config) contract-path: '(config-type)))
     scope-contract: VerificationFlowScopeType
     exports:
-    (.o config: Config
+    (.o bind-these: #f
+        config: Config
         config-type: VerificationFlowConfigType
         registry: DeVerificationTaskFamilyRegistry
         families: DeVerificationMethodFamilies
@@ -67,6 +70,16 @@
         lookup-formal-library: lookup-de-formal-library-entry
         project-formal-library: project-formal-library-catalog-for-modules
         evaluate-dynamic-dag: evaluate-dynamic-verification-dag
+        nine-pillars-catalog: np-NinePillarCatalog
+        nine-pillar-config: np-DefaultNinePillarConfig
+        lookup-nine-pillar: np-lookup-nine-pillar
+        nine-pillar-program: np-NinePillarClosureProgram
+        evaluate-nine-pillar-closure: np-evaluate-nine-pillar-closure
+        project-nine-pillar-context-org: np-project-nine-pillar-context-org
+        enrich-monitoring-with-nine-pillars: np-enrich-monitoring-with-nine-pillars
+        project-nine-pillar-monitoring: mp-project-nine-pillar-monitoring
+        dossier->org-report: np-dossier->org-report
+        parse-nine-pillars-org-bindings: np-parse-nine-pillars-org-bindings
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId
                        method-family: VerificationMethodFamilyType
