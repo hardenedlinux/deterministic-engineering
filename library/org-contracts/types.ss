@@ -6,7 +6,8 @@
 ;;; Zero I/O, zero `eval`.
 (import
   :clan/poo/object
-  (only-in :clan/poo/type define-type Any Object Function Type Type. Bool
+  (only-in :clan/poo/number Integer)
+  (only-in :clan/poo/type define-type Object Function Type Type. Bool
            Record String List Exactly Or element?)
   (only-in :gerbil/core string-prefix?)
   (only-in :deterministic-engineering/types LibraryNonemptyString))
@@ -14,6 +15,11 @@
 (export
   valid-detection-id-syntax?
   valid-rule-id-syntax?
+  HashTableType
+  NullableStringType
+  NullableObjectType
+  DeSourceSamplePairType
+  DeJsonConfigInputType
   DePathologyType
   DeSubdomainIdType
   DeRulePrefixType
@@ -24,7 +30,9 @@
   DeSubdomainProfileContractType
   DeRuleIdSpecContractType
   DeOrgDossierContractType
+  DeResolvedConfigType
   DeOrgContractsConfigType
+  DeOrgContractsRegistryType
   DeOrgContractsScopeType)
 
 (def (ascii-digit? (ch :- :char)) => :boolean
@@ -178,6 +186,48 @@
            org-contract-blocks: [(List String)]))
   sealed: #t)
 
+(define-type (HashTableType @ Type.)
+  identity: 'org-contracts/hash-table
+  .element?: hash-table?)
+
+(define-type NullableStringType
+  (Or String (Exactly #f)))
+
+(define-type NullableObjectType
+  (Or Object (Exactly #f)))
+
+(define-type (DeSourceSamplePairType @ Type.)
+  identity: 'org-contracts/source-sample-pair
+  .element?: (lambda (x) (and (pair? x) (string? (car x)) (string? (cdr x)))))
+
+(define-type (DeJsonConfigInputType @ Type.)
+  identity: 'org-contracts/json-config-input
+  .element?: (lambda (x)
+               (or (eq? x #f)
+                   (string? x)
+                   (hash-table? x)
+                   (object? x)
+                   (list? x))))
+
+(define-type
+  (DeResolvedConfigType @
+   (Record valid?: [Bool]
+           schema-validated?: [Bool]
+           source-format: [LibraryNonemptyString]
+           activation-mode: [LibraryNonemptyString]
+           effective-config: [NullableObjectType]
+           enabled-subdomains: [(List String)]
+           enabled-modules: [(List String)]
+           quint-enabled?: [Bool]
+           quint-bound: [String]
+           quint-families: [(List String)]
+           lean-enabled?: [Bool]
+           lean-require-zero-sorry?: [Bool]
+           lean-core-bases: [(List String)]
+           enabled-languages: [(List String)]
+           violations: [(List String)]))
+  sealed: #t)
+
 (define-type
   (DeOrgContractsConfigType @
    (Record schema: [LibraryNonemptyString]
@@ -187,21 +237,91 @@
            default-subdomain-toggle: [LibraryNonemptyString]))
   sealed: #t)
 
+(define-type
+  (DeOrgContractsRegistryType @
+   (Record pathology: [Type]
+           subdomain: [Type]
+           rule-prefix: [Type]
+           severity: [Type]
+           dossier-status: [Type]
+           rule-id: [Type]
+           detection-id: [Type]
+           subdomain-profile: [Type]
+           rule-id-spec: [Type]
+           org-dossier-contract: [Type]
+           project-config: [Type]
+           config: [Type]
+           scope: [Type]))
+  sealed: #t)
+
 (define-type DeOrgContractsScopeType
   (.cc
     (Record config: [DeOrgContractsConfigType]
             config-type: [Type]
             subdomain-profiles: [(List DeSubdomainProfileContractType)]
-            lookup-subdomain-profile: [Any]
-            parse-org-catalog: [Any]
-            resolve-subdomain-toggles: [Any]
-            subdomain-active-for-scanner?: [Any]
-            merge-dynamic-org-projection: [Any]
-            parse-rule-id-contract: [Any]
-            parse-org-dossier-contract: [Any]
-            validate-hotspots-against-rule-contract: [Any]
-            validate-org-dossier-draft: [Any]
-            project-llm-org-contract: [Any]
-            scan-repo-sources-adp-metrics: [Any]
-            contracts: [Object])
+            lookup-subdomain-profile:
+            [(Function (list (Or DeSubdomainProfileContractType (Exactly #f)))
+                       (list NullableStringType))]
+            parse-org-catalog:
+            [(Function (list (List Object))
+                       (list NullableStringType))]
+            resolve-subdomain-toggles:
+            [(Function (list (List String) (List String) (List String))
+                       (list (List Object) NullableStringType))]
+            subdomain-active-for-scanner?:
+            [(Function (list Bool)
+                       (list String (List String)))]
+            merge-dynamic-org-projection:
+            [(Function (list Object)
+                       (list Object String String String String
+                             String (List String) (List Object)
+                             (List String))
+                       optional: (list NullableStringType))]
+            parse-rule-id-contract:
+            [(Function (list Object)
+                       (list NullableStringType))]
+            parse-org-dossier-contract:
+            [(Function (list Object)
+                       (list NullableStringType))]
+            validate-hotspots-against-rule-contract:
+            [(Function (list (List Object) (List String))
+                       (list (List Object) NullableObjectType))]
+            validate-org-dossier-draft:
+            [(Function (list Object)
+                       (list NullableStringType NullableObjectType NullableObjectType))]
+            project-llm-org-contract:
+            [(Function (list Object)
+                       (list NullableObjectType NullableObjectType (List String)))]
+            scan-repo-sources-adp-metrics:
+            [(Function (list Object)
+                       (list (List DeSourceSamplePairType) (List String)
+                             String String Integer Integer Integer Integer Integer)
+                       optional: (list Bool String (List String) (List String)
+                                       Bool NullableObjectType Bool))]
+            parse-de-config-org:
+            [(Function (list Object (List String))
+                       (list NullableStringType))]
+            parse-de-config-sexp:
+            [(Function (list Object (List String))
+                       (list NullableStringType))]
+            parse-de-config-json:
+            [(Function (list Object (List String))
+                       (list DeJsonConfigInputType))]
+            load-de-config-json-file:
+            [(Function (list Object)
+                       (list LibraryNonemptyString))]
+            resolve-de-config-overlay:
+            [(Function (list Object)
+                       '()
+                       keywords: (list (cons base-config: Object)
+                                       (cons config-org: NullableStringType)
+                                       (cons config-sexp: NullableStringType)
+                                       (cons config-json: DeJsonConfigInputType)
+                                       (cons explicit-subdomains: (List String))
+                                       (cons activate-modules: (List String))))]
+            project-de-config-schema:
+            [(Function (list HashTableType)
+                       '()
+                       optional: (list Object))]
+            contracts: [DeOrgContractsRegistryType])
     'identity 'org-contracts/scope))

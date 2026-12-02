@@ -3,7 +3,8 @@
 
 ;;; Declarative Yuanxu module interface for `library/org-contracts`.
 ;;; Owns all DE Rule-ID types, Subdomain->Profile contracts, Org Dossier
-;;; contracts, dynamic `.org` catalog resolution, and subdomain scanners.
+;;; contracts, dynamic `.org` catalog resolution, unified Org/S-expr/JSON
+;;; project config resolution, and subdomain scanners.
 (import (only-in :clan/poo/object .def .o)
         "types.ss"
         "objects.ss"
@@ -12,7 +13,8 @@
         (prefix-in "contract-validator.ss" cv-)
         "concurrency-scanner.ss"
         "storage-scanner.ss"
-        (prefix-in "adp-metrics.ss" adp-))
+        (prefix-in "adp-metrics.ss" adp-)
+        (prefix-in "config-resolver.ss" cr-))
 
 (export OrgContracts)
 
@@ -39,6 +41,12 @@
         validate-org-dossier-draft: cv-validate-org-dossier-draft
         project-llm-org-contract: cv-project-llm-org-contract
         scan-repo-sources-adp-metrics: adp-scan-repo-sources-adp-metrics
+        parse-de-config-org: cr-parse-de-config-org
+        parse-de-config-sexp: cr-parse-de-config-sexp
+        parse-de-config-json: cr-parse-de-config-json
+        load-de-config-json-file: cr-load-de-config-json-file
+        resolve-de-config-overlay: cr-resolve-de-config-overlay
+        project-de-config-schema: cr-project-de-config-schema
         contracts: (.o pathology: DePathologyType
                        subdomain: DeSubdomainIdType
                        rule-prefix: DeRulePrefixType
@@ -49,6 +57,7 @@
                        subdomain-profile: DeSubdomainProfileContractType
                        rule-id-spec: DeRuleIdSpecContractType
                        org-dossier-contract: DeOrgDossierContractType
+                       project-config: cr-DeProjectConfigContract
                        config: DeOrgContractsConfigType
                        scope: DeOrgContractsScopeType)))
   features: (.o))
