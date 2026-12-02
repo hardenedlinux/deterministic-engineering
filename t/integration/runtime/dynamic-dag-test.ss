@@ -114,4 +114,62 @@
                                                "./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice"))
                            entries)
                     #t)
-               => #t)))))
+               => #t)))
+
+    (test-case "BUG-R34: refuses implicit exclusivity cycle, statefulQuint:#f countermodel opt-out, duplicate step-ids, and dangling edges"
+      ;; 1. Implicit exclusivity cycle: explicit `oracle -> source` conflicts with implicit `source -> oracle`
+      (let* ((dag-impl-cycle
+              `((subject . "implicit-cycle")
+                (nodes . (((step . "src-clippy")
+                           (obligation . "ob-lint")
+                           (method . "de-source-contract")
+                           (claimKind . "api-ban-lint"))
+                          ((step . "ora-run")
+                           (obligation . "ob-oracle")
+                           (method . "de-native-oracle")
+                           (claimKind . "empirical-mbt-replay"))))
+                (edges . (("ora-run" "src-clippy")))))
+             (res (evaluate-dynamic-verification-dag dag-impl-cycle)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res funflow-waves) '())
+        (check (pair? (.get res schema-errors)) => #t))
+
+      ;; 2. AI trying to opt out of MR05 via `(statefulQuint . #f)` on `de-quint` MUST still trigger MR05!
+      (let* ((dag-optout
+              `((subject . "quint-optout")
+                (nodes . (((step . "q-sneaky")
+                           (obligation . "ob-safety")
+                           (method . "de-quint")
+                           (claimKind . "bounded-interleaving")
+                           (statefulQuint . #f)
+                           (countermodels . ()))))))
+             (res (evaluate-dynamic-verification-dag dag-optout)))
+        (check-equal? (.get res admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "MR05")) (.get res mr-findings)) #t) => #t))
+
+      ;; 3. Duplicate step IDs MUST fail closed
+      (let* ((dag-dup
+              `((subject . "dup-steps")
+                (nodes . (((step . "s1")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))
+                          ((step . "s1")
+                           (obligation . "o2")
+                           (method . "de-lean-poo")
+                           (claimKind . "algebraic-bound"))))))
+             (res (evaluate-dynamic-verification-dag dag-dup)))
+        (check-equal? (.get res admitted?) #f)
+        (check (pair? (.get res schema-errors)) => #t))
+
+      ;; 4. Dangling edge referencing unknown step ID MUST fail closed
+      (let* ((dag-dangling
+              `((subject . "dangling-edge")
+                (nodes . (((step . "s1")
+                           (obligation . "o1")
+                           (method . "de-lean-poo")
+                           (claimKind . "unbounded-invariant"))))
+                (edges . (("s1" "ghost-step")))))
+             (res (evaluate-dynamic-verification-dag dag-dangling)))
+        (check-equal? (.get res admitted?) #f)
+        (check (pair? (.get res schema-errors)) => #t)))))

@@ -56,14 +56,23 @@
    (filter non-empty-string?
            (map datum-token->string (if (list? xs) xs '())))))
 
+(def +max-init-sexp-bytes+ 262144)
+(def +max-init-sexp-forms+ 4096)
+
 (def (read-all-sexps-bounded raw)
+  (when (> (string-length raw) +max-init-sexp-bytes+)
+    (error "yuanxu init.ss exceeds maximum safe byte budget" (string-length raw) +max-init-sexp-bytes+))
   (let ((port (open-input-string raw))
-        (out '()))
+        (out '())
+        (count 0))
     (let loop ()
       (let ((form (read port)))
         (if (eof-object? form)
           (reverse out)
           (begin
+            (set! count (+ count 1))
+            (when (> count +max-init-sexp-forms+)
+              (error "yuanxu init.ss exceeds maximum safe S-expression form count" count +max-init-sexp-forms+))
             (set! out (cons form out))
             (loop)))))))
 
@@ -497,9 +506,9 @@
        (let ((k (string-append (.get m formal-kind) ":" (.get m model-id))))
          (unless (hash-get seen k)
            (hash-put! seen k #t)
-           (set! out (append out (list m))))))
+           (set! out (cons m out)))))
      models)
-    out))
+    (reverse out)))
 
 (def (spec-matches-profile-or-context? spec joined-context sig-set joined-signals)
   (let ((sig-hit?
@@ -611,7 +620,9 @@
         (active-tags := active-tags)
         (required-asp-lenses := lenses)
         (recommended-formal-models := models)
-        (formal-library-entries := (project-formal-library-catalog-for-modules active-mods))
+        (formal-library-entries := (if y-valid?
+                                     (project-formal-library-catalog-for-modules active-mods)
+                                     '()))
         (feature-rule-packs := packs)
         (adversarial-obligations := obligations)
         (action-authorized? := #f))))

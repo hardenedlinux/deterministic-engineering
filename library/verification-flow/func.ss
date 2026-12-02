@@ -298,15 +298,17 @@
     (def val (adapter-result-value res))
     (if (element? VerificationRawReceiptType val)
       val
+      ;; BUG-R35: fail closed (exit-code: 1) whenever adapter value is missing or malformed,
+      ;; even if adapter-result-status claimed 'ok.
       (validate VerificationRawReceiptType
         (.o step: 'adapter-error
-            exit-code: (if (eq? (adapter-result-status res) 'ok) 0 1)
+            exit-code: 1
             artifacts: '()
             summary: (let ((err (adapter-result-error res)))
                        (if (string? err)
                          err
-                         (string-append "adapter status="
-                                        (symbol->string (adapter-result-status res)))))))))
+                         (string-append "missing or invalid VerificationRawReceiptType from adapter (status="
+                                        (symbol->string (adapter-result-status res)) ")")))))))
    (else
     (error "expected AdapterResult or VerificationRawReceiptType" res))))
 

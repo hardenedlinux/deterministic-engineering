@@ -55,6 +55,19 @@
       (check-equal? (.get proj yuanxu-valid?) #f)
       (check-equal? (string? (.get proj yuanxu-error)) #t)
       (check-equal? (.get proj recommended-formal-models) '())
+      (check-equal? (.get proj formal-library-entries) '())
+      (check-equal? (.get proj action-authorized?) #f))
+
+    (test-case "BUG-R36/R37: oversize yuanxu init.ss fails closed within hard byte budget with empty library catalog"
+      (def huge-init (make-string 300000 #\space))
+      (def proj
+        (project-de-monitoring-from-yuanxu-intent
+         yuanxu-init-sexp: huge-init
+         target-repo: "dos-target"))
+      (check-equal? (.get proj yuanxu-valid?) #f)
+      (check-equal? (string? (.get proj yuanxu-error)) #t)
+      (check-equal? (.get proj recommended-formal-models) '())
+      (check-equal? (.get proj formal-library-entries) '())
       (check-equal? (.get proj action-authorized?) #f))
 
     (test-case "fallback mode without Yuanxu init still infers from ASP Open EDB signals"

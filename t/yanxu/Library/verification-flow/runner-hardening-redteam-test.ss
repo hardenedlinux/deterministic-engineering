@@ -18,7 +18,11 @@
         :std/misc/ports
         :std/misc/process
         :clan/poo/object
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api make-adapter-result)
         :deterministic-engineering/library/verification-flow/attestation
+        (only-in :deterministic-engineering/library/verification-flow/func
+                 adapter-result->raw-receipt
+                 make-step-admitter)
         "../../../support/repo-paths.ss"
         "../../../support/offline-verifier/crypto.ss"
         "../../../support/offline-verifier/verify.ss"
@@ -260,4 +264,15 @@
       (check-equal? (governance-core-path-match? "t/harness/verify-framework/executors.ts") #t)
       (check-equal? (governance-core-path-match? "t/harness/funflow-exec.ss") #t)
       (check-equal? (governance-core-path-match? "t/harness/funflow-exec/engine.ss") #t)
-      (check-equal? (governance-core-path-match? "docs/README.org") #f))))
+      (check-equal? (governance-core-path-match? "docs/README.org") #f))
+
+    (yuanxu-test-case "BUG-R35: adapter-result->raw-receipt fails closed (exit-code 1 / outcome fail) on ok-status missing/malformed receipt"
+      (def empty-ok (make-adapter-result 'req-r35 'ok #f #f #f))
+      (def raw-empty (adapter-result->raw-receipt empty-ok))
+      (check-equal? (.get raw-empty exit-code) 1)
+      (def admitter (make-step-admitter 'lean-unbounded-closure 'de-lean-poo 'unbounded-invariant))
+      (def ev-empty (admitter empty-ok))
+      (check-equal? (.get ev-empty outcome) 'fail)
+      (def bad-ok (make-adapter-result 'req-r35-bad 'ok "not-a-receipt" #f #f))
+      (check-equal? (.get (adapter-result->raw-receipt bad-ok) exit-code) 1)
+      (check-equal? (.get (admitter bad-ok) outcome) 'fail))))

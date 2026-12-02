@@ -113,7 +113,7 @@
           (loop (filter (lambda (n) (not (member n ready))) remaining)
                 (append ready done)
                 (cons ready waves))
-          '())))))
+          #f)))))
 
 (.def DeFormalLibraryEntry.
   kind: 'deterministic-engineering.formal-library-entry.v1
@@ -417,9 +417,12 @@
                    consumes: consumes
                    requires-premises: req-prem
                    supports-premises: sup-prem
-                   stateful-quint?: (if (eq? stateful-raw 'unset)
-                                      (equal? method "de-quint")
-                                      (and stateful-raw #t))
+                   ;; BUG-R34: de-quint steps are monotonically stateful; AI DAGs cannot opt out of MR05/AR02 countermodels.
+                   stateful-quint?: (if (equal? method "de-quint")
+                                      #t
+                                      (if (eq? stateful-raw 'unset)
+                                        #f
+                                        (and stateful-raw #t)))
                    countermodels: cm))))
       raw-steps))
   (def obligations-from-dag
@@ -506,20 +509,43 @@
         (cons 'ai_claimed_proof_reuse '()))))
   (def ar-rows-of (.get ar-res rows-of))
   (def ar-findings (ar-rows-of 'ar_finding))
+  (def step-ids (map (lambda (st) (.get st step-id)) parsed-steps))
+  (def unique-step-ids (delete-duplicates/hash step-ids))
+  (def has-duplicate-steps? (not (= (length step-ids) (length unique-step-ids))))
+  (def dangling-edges
+    (filter (lambda (e)
+              (or (not (member (car e) unique-step-ids))
+                  (not (member (cadr e) unique-step-ids))))
+            dag-edges))
+  (def computed-waves
+    (if (and (pair? parsed-steps) (not has-duplicate-steps?) (null? dangling-edges))
+      (partition-dag-frontier-waves parsed-steps dag-edges)
+      #f))
+  (def wave-cycle?
+    (and (pair? parsed-steps) (not has-duplicate-steps?) (null? dangling-edges) (not computed-waves)))
   (def schema-errors
     (append
       (if (non-empty-str? subject-raw) '() '("verificationDag missing non-empty `subject`"))
       (if (pair? parsed-steps) '() '("verificationDag requires at least one well-formed `nodes`/`steps` entry"))
       (if (= (length parsed-steps) (length raw-steps))
         '()
-        '("one or more verificationDag `nodes`/`steps` entries missed required fields (`step`/`id`, `obligation`, `method`, `claimKind`)"))))
+        '("one or more verificationDag `nodes`/`steps` entries missed required fields (`step`/`id`, `obligation`, `method`, `claimKind`)"))
+      (if has-duplicate-steps?
+        '("verificationDag contains duplicate step/node identifiers")
+        '())
+      (if (pair? dangling-edges)
+        '("verificationDag contains dagEdges referencing unknown step identifiers")
+        '())
+      (if wave-cycle?
+        '("verificationDag contains a dependency cycle across explicit and implicit exclusivity edges")
+        '())))
   (def mr-admitted? (and (null? schema-errors) (null? mr-findings) (pair? (mr-rows-of 'runnable_admitted))))
   (def ar-admitted? (and (null? schema-errors) (null? ar-findings) (pair? (ar-rows-of 'ai_governance_admitted))))
   (def admitted? (and mr-admitted? ar-admitted?))
-  ;; Compile Fun-Flow parallel frontier waves ONLY when ASCENT admits the DAG.
+  ;; Compile Fun-Flow parallel frontier waves ONLY when ASCENT admits the DAG and waves are acyclic.
   (def funflow-waves
-    (if admitted?
-      (partition-dag-frontier-waves parsed-steps dag-edges)
+    (if (and admitted? (list? computed-waves))
+      computed-waves
       '()))
   ;; Resolve all DE Formal Library references triggered by the DAG.
   (def step-lib-refs
