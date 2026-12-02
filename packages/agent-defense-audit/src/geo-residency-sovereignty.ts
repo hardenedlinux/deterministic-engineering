@@ -27,6 +27,9 @@ import {
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+import {parseEd25519PublicKey} from './transparency-log-equivocation.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
 
 export interface RegionPlacementAttestation {
   readonly authorityId: string;
@@ -128,6 +131,9 @@ export class GeoResidencySigningKey {
     readonly authorityId: string,
     readonly jurisdiction: string,
   ) {
+    if (authorityId.trim().length === 0 || jurisdiction.trim().length === 0) {
+      throw new Error('GeoResidencySigningKey requires non-empty authorityId and jurisdiction');
+    }
     this.capabilityId = `geo-residency-authority:${authorityId}:${jurisdiction}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -190,17 +196,23 @@ function verifyEd25519Hex(
   msg: Buffer,
   sigHex: string,
 ): {kind: 'Proven'} | {kind: 'Refuted'; detail: string} {
-  try {
-    const valid = verify(null, msg, pubPem, Buffer.from(sigHex, 'hex'));
-    return valid
-      ? {kind: 'Proven'}
-      : {kind: 'Refuted', detail: 'Ed25519 signature bytes do not match payload digest'};
-  } catch (err) {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(sigHex)) {
     return {
       kind: 'Refuted',
-      detail: `Ed25519 verification error: ${err instanceof Error ? err.message : String(err)}`,
+      detail: 'Ed25519 signature must be strictly 128 hex characters',
     };
   }
+  const parsed = parseEd25519PublicKey(pubPem);
+  if (parsed.kind !== 'Proven') {
+    return {
+      kind: 'Refuted',
+      detail: `Invalid regional authority Ed25519 public key: ${parsed.reason}`,
+    };
+  }
+  const valid = verify(null, msg, parsed.keyObj, Buffer.from(sigHex, 'hex'));
+  return valid
+    ? {kind: 'Proven'}
+    : {kind: 'Refuted', detail: 'Ed25519 signature bytes do not match payload digest'};
 }
 
 /**
@@ -216,6 +228,7 @@ export function verifyGeoResidencyPlacementOffline(params: {
 
   // 1. Target region allowlist & sanction check:
   if (
+    attestation.targetRegion.trim().length === 0 ||
     !policy.allowedRegions.includes(attestation.targetRegion) ||
     policy.sanctionedRegions.includes(attestation.targetRegion)
   ) {
@@ -228,6 +241,7 @@ export function verifyGeoResidencyPlacementOffline(params: {
 
   // 2. LLM inference endpoint residency check:
   if (
+    attestation.inferenceEndpointRegion.trim().length === 0 ||
     !policy.allowedRegions.includes(attestation.inferenceEndpointRegion) ||
     policy.sanctionedRegions.includes(attestation.inferenceEndpointRegion)
   ) {
@@ -238,13 +252,30 @@ export function verifyGeoResidencyPlacementOffline(params: {
     };
   }
 
-  // 3. Authority registration, revocation & Ed25519 attestation signature:
-  const authPub = policy.trustedAuthorityPublicKeys[attestation.authorityId];
-  if (!authPub || policy.revokedAuthorityIds.includes(attestation.authorityId)) {
+  // 3. Authority registration, revocation & Ed25519 attestation signature (hasOwnProperty blocks prototype lookup, BUG-R75):
+  const hasAuth = Object.prototype.hasOwnProperty.call(
+    policy.trustedAuthorityPublicKeys,
+    attestation.authorityId,
+  );
+  if (!hasAuth || policy.revokedAuthorityIds.includes(attestation.authorityId)) {
     return {
       kind: 'Refuted',
       reason: 'unregistered-or-revoked-authority',
       detail: `Regional authority '${attestation.authorityId}' is unregistered or revoked`,
+    };
+  }
+  const authPub = policy.trustedAuthorityPublicKeys[attestation.authorityId]!;
+  if (
+    attestation.tenantId.trim().length === 0 ||
+    attestation.sourceRegion.trim().length === 0 ||
+    attestation.payloadDigestHex.trim().length === 0 ||
+    !Number.isSafeInteger(attestation.issuedAtEpoch) ||
+    attestation.issuedAtEpoch < 0
+  ) {
+    return {
+      kind: 'Refuted',
+      reason: 'region-attestation-signature-invalid',
+      detail: 'RegionPlacementAttestation contains empty required fields or invalid issuedAtEpoch',
     };
   }
   const {signatureHex, ...attBody} = attestation;
@@ -267,11 +298,23 @@ export function verifyGeoResidencyPlacementOffline(params: {
         detail: `Cross-border transfer '${attestation.sourceRegion}' -> '${attestation.targetRegion}' requires a signed adequacy/SCC permit`,
       };
     }
-    const permitPub = policy.trustedAuthorityPublicKeys[transferPermit.authorityId];
+    const hasPermitAuth = Object.prototype.hasOwnProperty.call(
+      policy.trustedAuthorityPublicKeys,
+      transferPermit.authorityId,
+    );
+    const validLegalBasis =
+      transferPermit.legalBasis === 'adequacy-decision' ||
+      transferPermit.legalBasis === 'standard-contractual-clauses';
     if (
-      !permitPub ||
+      !hasPermitAuth ||
+      !validLegalBasis ||
+      transferPermit.permitId.trim().length === 0 ||
       policy.revokedAuthorityIds.includes(transferPermit.authorityId) ||
       policy.revokedPermitIds.includes(transferPermit.permitId) ||
+      !Number.isSafeInteger(policy.currentEpoch) ||
+      policy.currentEpoch < 0 ||
+      !Number.isSafeInteger(transferPermit.expiresAtEpoch) ||
+      transferPermit.expiresAtEpoch < 0 ||
       transferPermit.expiresAtEpoch < policy.currentEpoch ||
       transferPermit.sourceRegion !== attestation.sourceRegion ||
       transferPermit.targetRegion !== attestation.targetRegion ||
@@ -283,6 +326,7 @@ export function verifyGeoResidencyPlacementOffline(params: {
         detail: `Transfer permit '${transferPermit.permitId}' is revoked, expired, or unbound to this transfer`,
       };
     }
+    const permitPub = policy.trustedAuthorityPublicKeys[transferPermit.authorityId]!;
     const {signatureHex: pSigHex, ...pBody} = transferPermit;
     const permitSigRes = verifyEd25519Hex(permitPub, permitSigningPayload(pBody), pSigHex);
     if (permitSigRes.kind !== 'Proven') {

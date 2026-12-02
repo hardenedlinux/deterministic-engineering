@@ -19,12 +19,16 @@
  *   3. Pins immutable `M1` `b20-federated-reciprocity-receipt` surviving aggressive GC.
  */
 
-import {generateKeyPairSync, sign, verify, type KeyObject} from 'node:crypto';
+import {generateKeyPairSync, sign, timingSafeEqual, verify, type KeyObject} from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+import {parseEd25519PublicKey} from './transparency-log-equivocation.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 export interface FederatedOperationProposal {
   readonly treatyId: string;
@@ -93,17 +97,23 @@ function verifyEd25519Signature(
   digestHex: string,
   sigHex: string,
 ): {kind: 'Proven'} | {kind: 'Refuted'; detail: string} {
-  try {
-    const ok = verify(null, Buffer.from(digestHex, 'hex'), pubPem, Buffer.from(sigHex, 'hex'));
-    return ok
-      ? {kind: 'Proven'}
-      : {kind: 'Refuted', detail: 'Ed25519 signature bytes do not match proposal digest'};
-  } catch (err) {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(sigHex)) {
     return {
       kind: 'Refuted',
-      detail: `Ed25519 verification error: ${err instanceof Error ? err.message : String(err)}`,
+      detail: 'Ed25519 signature must be strictly 128 hex characters',
     };
   }
+  const parsed = parseEd25519PublicKey(pubPem);
+  if (parsed.kind !== 'Proven') {
+    return {
+      kind: 'Refuted',
+      detail: `Invalid org Ed25519 public key: ${parsed.reason}`,
+    };
+  }
+  const ok = verify(null, Buffer.from(digestHex, 'hex'), parsed.keyObj, Buffer.from(sigHex, 'hex'));
+  return ok
+    ? {kind: 'Proven'}
+    : {kind: 'Refuted', detail: 'Ed25519 signature bytes do not match proposal digest'};
 }
 
 /**
@@ -118,6 +128,9 @@ export class FederatedOrgSigningKey {
   private readonly privateKey: KeyObject;
 
   constructor(readonly orgId: string) {
+    if (orgId.trim().length === 0) {
+      throw new Error('Invalid orgId: must be non-empty');
+    }
     this.capabilityId = `federated-org-signing-key:${orgId}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -158,7 +171,11 @@ export function verifyFederatedReciprocityOffline(params: {
   const {proposal, originCountersig, targetCountersig, policy} = params;
 
   // 1. Distinct organization identities (anti-self-reciprocity):
-  if (proposal.originOrgId === proposal.targetOrgId) {
+  if (
+    proposal.originOrgId.trim().length === 0 ||
+    proposal.targetOrgId.trim().length === 0 ||
+    proposal.originOrgId === proposal.targetOrgId
+  ) {
     return {
       kind: 'Refuted',
       reason: 'self-reciprocity-same-org-spoof',
@@ -166,12 +183,18 @@ export function verifyFederatedReciprocityOffline(params: {
     };
   }
 
-  // 2. Both orgs registered & non-revoked:
-  const originPub = policy.trustedOrgPublicKeys[proposal.originOrgId];
-  const targetPub = policy.trustedOrgPublicKeys[proposal.targetOrgId];
+  // 2. Both orgs registered & non-revoked (hasOwnProperty blocks prototype lookup, BUG-R74):
+  const hasOrigin = Object.prototype.hasOwnProperty.call(
+    policy.trustedOrgPublicKeys,
+    proposal.originOrgId,
+  );
+  const hasTarget = Object.prototype.hasOwnProperty.call(
+    policy.trustedOrgPublicKeys,
+    proposal.targetOrgId,
+  );
   if (
-    !originPub ||
-    !targetPub ||
+    !hasOrigin ||
+    !hasTarget ||
     policy.revokedOrgIds.includes(proposal.originOrgId) ||
     policy.revokedOrgIds.includes(proposal.targetOrgId)
   ) {
@@ -181,12 +204,43 @@ export function verifyFederatedReciprocityOffline(params: {
       detail: `Organization '${proposal.originOrgId}' or '${proposal.targetOrgId}' is unregistered or revoked`,
     };
   }
+  const originPub = policy.trustedOrgPublicKeys[proposal.originOrgId]!;
+  const targetPub = policy.trustedOrgPublicKeys[proposal.targetOrgId]!;
 
-  // 3. Ratified bilateral treaty, membership, scope & non-expiration:
-  const treaty = policy.ratifiedTreaties[proposal.treatyId];
+  // Canonical SPKI DER key-independence check (BUG-R74): defeats Sybil alias orgs sharing one Ed25519 key!
+  const originParsed = parseEd25519PublicKey(originPub);
+  const targetParsed = parseEd25519PublicKey(targetPub);
+  if (
+    originParsed.kind === 'Proven' &&
+    targetParsed.kind === 'Proven' &&
+    originParsed.derHex === targetParsed.derHex
+  ) {
+    return {
+      kind: 'Refuted',
+      reason: 'self-reciprocity-same-org-spoof',
+      detail: `Organizations '${proposal.originOrgId}' and '${proposal.targetOrgId}' share the same Ed25519 public key`,
+    };
+  }
+
+  // 3. Ratified bilateral treaty, membership, scope & strict integer non-expiration (BUG-R74):
+  const hasTreaty = Object.prototype.hasOwnProperty.call(
+    policy.ratifiedTreaties,
+    proposal.treatyId,
+  );
+  const treaty = hasTreaty ? policy.ratifiedTreaties[proposal.treatyId] : undefined;
   if (
     !treaty ||
+    treaty.treatyId !== proposal.treatyId ||
+    proposal.scope.trim().length === 0 ||
+    proposal.payloadDigestHex.trim().length === 0 ||
+    !Number.isSafeInteger(policy.currentEpoch) ||
+    policy.currentEpoch < 0 ||
+    !Number.isSafeInteger(treaty.expiresAtEpoch) ||
+    treaty.expiresAtEpoch < 0 ||
+    !Number.isSafeInteger(proposal.epoch) ||
+    proposal.epoch < 0 ||
     policy.currentEpoch > treaty.expiresAtEpoch ||
+    proposal.epoch > treaty.expiresAtEpoch ||
     !treaty.allowedScopes.includes(proposal.scope) ||
     !(
       (treaty.memberOrgIds[0] === proposal.originOrgId &&
@@ -218,8 +272,16 @@ export function verifyFederatedReciprocityOffline(params: {
     !targetCountersig ||
     originCountersig.signerOrgId !== proposal.originOrgId ||
     targetCountersig.signerOrgId !== proposal.targetOrgId ||
-    originCountersig.proposalDigestHex !== expectedDigest ||
-    targetCountersig.proposalDigestHex !== expectedDigest
+    !STRICT_LOWER_SHA256_HEX_RE.test(originCountersig.proposalDigestHex) ||
+    !STRICT_LOWER_SHA256_HEX_RE.test(targetCountersig.proposalDigestHex) ||
+    !timingSafeEqual(
+      Buffer.from(originCountersig.proposalDigestHex, 'hex'),
+      Buffer.from(expectedDigest, 'hex'),
+    ) ||
+    !timingSafeEqual(
+      Buffer.from(targetCountersig.proposalDigestHex, 'hex'),
+      Buffer.from(expectedDigest, 'hex'),
+    )
   ) {
     return {
       kind: 'Refuted',

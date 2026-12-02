@@ -105,36 +105,70 @@ export function evaluateDualSovereignGate(params: {
       detail: libraryVerdict.reason,
     };
   }
+  if (
+    !Number.isSafeInteger(libraryVerdict.epoch) ||
+    libraryVerdict.epoch < 1 ||
+    libraryVerdict.verifiedWitnessIds.length === 0
+  ) {
+    return {
+      kind: 'Refuted',
+      reason: 'library-verdict-refused',
+      detail: 'invalid-finalized-library-verdict',
+    };
+  }
 
-  // 2. Library Finalized can NEVER bypass Host Forbid or unresolved Pending!
+  // 2. Library Finalized can NEVER bypass Host Forbid, Pending, or unrecognized decisions (fail-closed, BUG-R76)!
   if (hostReceipt.decision === 'Forbid') {
     return {kind: 'Refuted', reason: 'host-policy-forbid'};
   }
   if (hostReceipt.decision === 'Pending') {
     return {kind: 'Refuted', reason: 'host-policy-pending'};
   }
+  if (hostReceipt.decision !== 'Permit') {
+    return {
+      kind: 'Refuted',
+      reason: 'host-policy-forbid',
+      detail: `Unrecognized host decision '${String(hostReceipt.decision)}' rejected fail-closed`,
+    };
+  }
 
   // 3. BoundOperation / OperationIdentity anti-replay check:
-  if (hostReceipt.boundOperationDigest !== params.expectedOperationDigest) {
+  if (
+    params.expectedOperationDigest.trim().length === 0 ||
+    hostReceipt.boundOperationDigest.trim().length === 0 ||
+    hostReceipt.boundOperationDigest !== params.expectedOperationDigest
+  ) {
     return {kind: 'Refuted', reason: 'bound-operation-digest-mismatch'};
   }
 
-  // 4. PolicySnapshot drift fence with R1 disjoint-scope preservation:
+  // 4. PolicySnapshot drift fence with R1 disjoint-scope preservation (BUG-R76):
+  //    Empty policyAffectedScopes CANNOT claim disjointness from drifted policies (fail-closed!).
+  if (
+    params.activePolicySnapshotDigest.trim().length === 0 ||
+    hostReceipt.policySnapshotDigest.trim().length === 0
+  ) {
+    return {kind: 'Refuted', reason: 'stale-policy-snapshot-digest'};
+  }
   if (hostReceipt.policySnapshotDigest !== params.activePolicySnapshotDigest) {
     const changed = new Set(params.policyChangedScopes ?? []);
     const intersects =
       changed.size === 0 ||
-      hostReceipt.policyAffectedScopes.some(scope => changed.has(scope));
+      hostReceipt.policyAffectedScopes.length === 0 ||
+      hostReceipt.policyAffectedScopes.some(scope => scope.trim().length === 0 || changed.has(scope));
     if (intersects) {
       return {kind: 'Refuted', reason: 'stale-policy-snapshot-digest'};
     }
   }
 
-  // 5. AuthorityConsumption use-time M3 lease verification (TOCTOU fence):
+  // 5. AuthorityConsumption use-time M3 lease verification (TOCTOU + NaN epoch fence, BUG-R76):
   const leaseStale =
     hostReceipt.liveAuthorityLease !== undefined &&
     params.activeLeaseEpoch !== undefined &&
-    hostReceipt.liveAuthorityLease.revocationEpoch < params.activeLeaseEpoch;
+    (!Number.isSafeInteger(hostReceipt.liveAuthorityLease.revocationEpoch) ||
+      hostReceipt.liveAuthorityLease.revocationEpoch < 0 ||
+      !Number.isSafeInteger(params.activeLeaseEpoch) ||
+      params.activeLeaseEpoch < 0 ||
+      hostReceipt.liveAuthorityLease.revocationEpoch < params.activeLeaseEpoch);
   if (!hostReceipt.authorityLiveAtUse || leaseStale) {
     return {kind: 'Refuted', reason: 'authority-revoked-at-consumption'};
   }
