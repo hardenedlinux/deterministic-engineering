@@ -32,6 +32,7 @@
   kind: 'deterministic-engineering.formal-library-entry.v1
   model-id: ""
   domain-module: ""
+  org-modules: '()
   quint-module: ""
   quint-import-path: ""
   lean-module: ""
@@ -41,6 +42,7 @@
 (def (make-formal-entry
       model-id: model-id
       domain-module: domain-module
+      org-modules: (org-modules '())
       quint-module: (quint-module "")
       quint-import-path: (quint-import-path "")
       lean-module: (lean-module "")
@@ -49,6 +51,7 @@
   (.o (:: @ DeFormalLibraryEntry.)
       (model-id := model-id)
       (domain-module := domain-module)
+      (org-modules := org-modules)
       (quint-module := quint-module)
       (quint-import-path := quint-import-path)
       (lean-module := lean-module)
@@ -63,6 +66,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.backpressure-memory"
       domain-module: "backpressure-memory"
+      org-modules: '("adp-p2-premature-permit-release")
       quint-module: "BackpressureOwners"
       quint-import-path: "./de-library/engineering/concurrency/backpressure-memory/BackpressureOwners"
       lean-module: "DeterministicEngineering.Engineering.Backpressure"
@@ -71,6 +75,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.fenced-coalescing-mailbox"
       domain-module: "fenced-coalescing-mailbox"
+      org-modules: '("concurrency-fenced-coalescing-mailbox")
       quint-module: "concurrency_fenced_mailbox"
       quint-import-path: "./de-library/engineering/concurrency/fenced-coalescing-mailbox/FencedCoalescingMailbox"
       lean-module: "DeterministicEngineering.Core.Order"
@@ -79,6 +84,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.lease-fencing-token"
       domain-module: "lease-fencing-token"
+      org-modules: '("adp-p2-request-time-toctou-authority")
       quint-module: "lease_fencing_token"
       quint-import-path: "./de-library/engineering/concurrency/lease-fencing-token/LeaseFencingToken"
       lean-module: "DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback"
@@ -87,6 +93,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.quiescence-resource-drain"
       domain-module: "resource-lifetime"
+      org-modules: '("c-memory-lifecycle")
       quint-module: "concurrency_quiescence_drain"
       quint-import-path: "./de-library/engineering/concurrency/quiescence-resource-drain/QuiescenceResourceDrain"
       lean-module: "DeterministicEngineering.Core.Conservation"
@@ -95,6 +102,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.structured-cancellation"
       domain-module: "backpressure-tokio-rayon"
+      org-modules: '("async-cancellation-and-backpressure")
       quint-module: "concurrency_structured_cancel"
       quint-import-path: "./de-library/engineering/concurrency/structured-cancellation/StructuredCancellation"
       lean-module: "DeterministicEngineering.Core.Containment"
@@ -103,6 +111,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.task-and-pool-cancellation-envelope"
       domain-module: "bounded-capacity"
+      org-modules: '("concurrency-task-pool-cancellation")
       quint-module: "concurrency_task_and_pool_cancellation_envelope"
       quint-import-path: "./de-library/engineering/concurrency/task-and-pool-cancellation-envelope/TaskAndPoolCancellationEnvelope"
       lean-module: "DeterministicEngineering.Core.Budget"
@@ -111,6 +120,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.bounded-projection-eviction"
       domain-module: "bounded-capacity"
+      org-modules: '("bounded-cache-invariants")
       quint-module: "concurrency_bounded_projection_eviction"
       quint-import-path: "./de-library/engineering/concurrency/bounded-projection-eviction/BoundedProjectionEviction"
       lean-module: "DeterministicEngineering.Core.Budget"
@@ -119,6 +129,7 @@
     (make-formal-entry
       model-id: "engineering.concurrency.process-tree-reclamation"
       domain-module: "rust-resources"
+      org-modules: '("subprocess-and-path-confinement")
       quint-module: "concurrency_process_tree_reclamation"
       quint-import-path: "./de-library/engineering/concurrency/process-tree-reclamation/ProcessTreeReclamation"
       lean-module: "DeterministicEngineering.Engineering.GitopsSubprocessConfinementAndArgInjection"
@@ -127,16 +138,157 @@
     (make-formal-entry
       model-id: "engineering.concurrency.buffer-ratchet-reclamation"
       domain-module: "backpressure-memory"
+      org-modules: '("error-propagation-and-buffer-hygiene")
       quint-module: "concurrency_buffer_ratchet"
       quint-import-path: "./de-library/engineering/concurrency/buffer-ratchet-reclamation/BufferRatchetReclamation"
       lean-module: "DeterministicEngineering.Engineering.BoundaryConservation"
       invariants: '("safety")
       summary: "Buffer high-water-mark reclamation and anti-ratchet memory hygiene.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.streaming-output-budget-envelope"
+      domain-module: "parser-boundedness-and-truncation"
+      org-modules: '("parser-boundedness-and-truncation")
+      quint-module: "concurrency_streaming_output_budget_envelope"
+      quint-import-path: "./de-library/engineering/concurrency/streaming-output-budget-envelope/StreamingOutputBudgetEnvelope"
+      lean-module: "DeterministicEngineering.Engineering.BoundaryConservation"
+      invariants: '("safety")
+      summary: "Bounded parser/stream output envelope with explicit truncation signaling.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.metastable-retry-collapse"
+      domain-module: "adp-p2-metastable-retry-collapse"
+      org-modules: '("adp-p2-metastable-retry-collapse")
+      quint-module: "concurrency_metastable_retry"
+      quint-import-path: "./de-library/engineering/concurrency/metastable-retry-collapse/MetastableRetryCollapse"
+      lean-module: "DeterministicEngineering.Core.Budget"
+      invariants: '("safety")
+      summary: "Bounded retry budget preventing metastable retry amplification and queue collapse.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.singleflight-cancellation-safety"
+      domain-module: "concurrency-singleflight-cancellation"
+      org-modules: '("concurrency-singleflight-cancellation")
+      quint-module: "concurrency_singleflight_cancellation_safety"
+      quint-import-path: "./de-library/engineering/concurrency/singleflight-cancellation-safety/SingleFlightCancellationSafety"
+      lean-module: "DeterministicEngineering.Engineering.TaskAndPoolCancellation"
+      invariants: '("safety")
+      summary: "Singleflight deduplication preserving shared in-flight work across single-waiter cancellation.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.ipc-half-open-reconnect-idempotency"
+      domain-module: "concurrency-ipc-reconnect-idempotency"
+      org-modules: '("concurrency-ipc-reconnect-idempotency")
+      quint-module: "concurrency_ipc_half_open_reconnect_idempotency"
+      quint-import-path: "./de-library/engineering/concurrency/ipc-half-open-reconnect-idempotency/IpcHalfOpenReconnectIdempotency"
+      lean-module: "DeterministicEngineering.Engineering.HookPolicyAndProtocolContractConfinement"
+      invariants: '("safety")
+      summary: "Half-open IPC/RPC reconnect generation fencing and framing idempotency.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.saga-compensation-idempotency"
+      domain-module: "concurrency-saga-compensation"
+      org-modules: '("concurrency-saga-compensation")
+      quint-module: "concurrency_saga_compensation"
+      quint-import-path: "./de-library/engineering/concurrency/saga-compensation-idempotency/SagaCompensationIdempotency"
+      lean-module: "DeterministicEngineering.Engineering.SagaAndSsi"
+      invariants: '("safety")
+      summary: "Idempotent multi-step saga compensation and partial-failure atomicity.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.subprocess-pipe-capture-envelope"
+      domain-module: "concurrency-subprocess-pipe-capture"
+      org-modules: '("concurrency-subprocess-pipe-capture")
+      quint-module: "concurrency_subprocess_pipe_capture_envelope"
+      quint-import-path: "./de-library/engineering/concurrency/subprocess-pipe-capture-envelope/SubprocessPipeCaptureEnvelope"
+      lean-module: "DeterministicEngineering.Engineering.SubprocessPipeCapture"
+      invariants: '("safety")
+      summary: "Deadlock-free concurrent stdout/stderr pipe draining with bounded capture.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.slow-consumer-eviction"
+      domain-module: "concurrency-slow-consumer-eviction"
+      org-modules: '("concurrency-slow-consumer-eviction")
+      quint-module: "concurrency_slow_consumer"
+      quint-import-path: "./de-library/engineering/concurrency/slow-consumer-eviction/SlowConsumerEviction"
+      lean-module: "DeterministicEngineering.Engineering.Backpressure"
+      invariants: '("safety")
+      summary: "Bounded slow-consumer eviction isolating broadcast producers from lagging subscribers.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.search-index-snapshot-isolation"
+      domain-module: "search-index-snapshot-and-fencing"
+      org-modules: '("search-index-snapshot-and-fencing")
+      quint-module: "concurrency_search_index_snapshot_isolation"
+      quint-import-path: "./de-library/engineering/concurrency/search-index-snapshot-isolation/SearchIndexSnapshotIsolation"
+      lean-module: "DeterministicEngineering.Engineering.StorageBoundaryIntegrityAndSyncConfinement"
+      invariants: '("safety")
+      summary: "Search index snapshot isolation and generation fencing against torn reads.")
+
+    ;; ── Storage Durability, Parallelism & Distributed Consensus ──
+    (make-formal-entry
+      model-id: "engineering.storage.mvcc-ssi-write-skew"
+      domain-module: "mvcc-ssi-write-skew"
+      org-modules: '("state-machine-concurrency-toctou")
+      quint-module: "storage_mvcc_ssi"
+      quint-import-path: "./de-library/engineering/storage/mvcc-ssi-write-skew/MvccSsiWriteSkew"
+      lean-module: "DeterministicEngineering.Engineering.GovernancePolicyAndLatchAntirollback"
+      invariants: '("safety")
+      summary: "MVCC/SSI conflict arbitration eliminating check-then-act write-skew races.")
+    (make-formal-entry
+      model-id: "engineering.storage.atomic-persistence-fsync-envelope"
+      domain-module: "storage-atomic-persistence-fsync"
+      org-modules: '("storage-atomic-persistence-fsync")
+      quint-module: "storage_atomic_persistence_fsync_envelope"
+      quint-import-path: "./de-library/engineering/storage/atomic-persistence-fsync-envelope/AtomicPersistenceFsyncEnvelope"
+      lean-module: "DeterministicEngineering.Engineering.AtomicPersistenceFsync"
+      invariants: '("safety")
+      summary: "Crash-safe temp-write, fsync, atomic rename, and parent-dir fsync durability ordering.")
+    (make-formal-entry
+      model-id: "engineering.storage.wal-crash-recovery"
+      domain-module: "storage-wal-crash-recovery"
+      org-modules: '("storage-wal-crash-recovery")
+      quint-module: "storage_wal_crash_recovery"
+      quint-import-path: "./de-library/engineering/storage/wal-crash-recovery/WalCrashRecovery"
+      lean-module: "DeterministicEngineering.Engineering.StorageBoundaryIntegrityAndSyncConfinement"
+      invariants: '("safety")
+      summary: "Write-ahead log CRC framing, torn-tail truncation, and monotonic crash replay.")
+    (make-formal-entry
+      model-id: "engineering.parallel.epoch-reclamation"
+      domain-module: "parallel-epoch-and-hazard-reclamation"
+      org-modules: '("parallel-epoch-and-hazard-reclamation")
+      quint-module: "parallel_epoch_reclamation"
+      quint-import-path: "./de-library/engineering/parallel/epoch-reclamation/EpochReclamation"
+      lean-module: "DeterministicEngineering.Engineering.BoundaryConservation"
+      invariants: '("safety")
+      summary: "Lock-free epoch/hazard-pointer reclamation preventing ABA and use-after-free.")
+    (make-formal-entry
+      model-id: "engineering.parallel.work-stealing-deque"
+      domain-module: "parallel-work-stealing-deque"
+      org-modules: '("parallel-work-stealing-deque")
+      quint-module: "parallel_work_stealing"
+      quint-import-path: "./de-library/engineering/parallel/work-stealing-deque/WorkStealingDeque"
+      lean-module: "DeterministicEngineering.Engineering.SingleOwnerGraphGovernanceConfinement"
+      invariants: '("safety")
+      summary: "Work-stealing deque ordering preventing duplicate execution and lost tasks.")
+    (make-formal-entry
+      model-id: "engineering.consensus.raft-leader-commitment"
+      domain-module: "consensus-raft-and-quorum-safety"
+      org-modules: '("consensus-raft-and-quorum-safety")
+      quint-module: "consensus_raft_commitment"
+      quint-import-path: "./de-library/engineering/consensus/raft-leader-commitment/RaftLeaderCommitment"
+      lean-module: "DeterministicEngineering.Engineering.DurableGovernanceQuorum"
+      invariants: '("safety")
+      summary: "Raft term monotonicity, quorum intersection, and split-brain leader safety.")
 
     ;; ── Core Defense Boundaries & AI Governance ──
     (make-formal-entry
+      model-id: "engineering.defense.bounded-negative-revalidation"
+      domain-module: "adp-p3-global-purge-and-overblocking"
+      org-modules: '("adp-p3-global-purge-and-overblocking")
+      quint-module: "bounded_negative_revalidation"
+      quint-import-path: "./de-library/engineering/defense/bounded-negative-revalidation/BoundedNegativeRevalidation"
+      lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
+      invariants: '("safety")
+      summary: "P3 defense: scoped negative-change revalidation without global cache purge.")
+    (make-formal-entry
       model-id: "engineering.defense.epistemic-state-lattice"
       domain-module: "defensive-boundaries"
+      org-modules: '("adp-p1-silent-fallback-on-defect"
+                     "adp-p1-conflict-last-writer-wins"
+                     "api-contract-and-boundary-validation")
       quint-module: "epistemic_state_lattice"
       quint-import-path: "./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice"
       lean-module: "DeterministicEngineering.Engineering.InformationFlowAndTms"
@@ -145,6 +297,7 @@
     (make-formal-entry
       model-id: "engineering.defense.unknown-effect-retry"
       domain-module: "defensive-boundaries"
+      org-modules: '("adp-p2-blind-retry-unknown-effect")
       quint-module: "unknown_effect_retry"
       quint-import-path: "./de-library/engineering/defense/unknown-effect-retry/UnknownEffectRetry"
       lean-module: "DeterministicEngineering.Core.Stability"
@@ -169,6 +322,7 @@
     (make-formal-entry
       model-id: "engineering.defense.nine-pillar-engineering-closure"
       domain-module: "verification-flow"
+      org-modules: '("ai-governance-nine-pillar-closure")
       quint-module: "nine_pillar_engineering_closure"
       quint-import-path: "./de-library/engineering/defense/nine-pillar-engineering-closure/NinePillarEngineeringClosure"
       lean-module: "DeterministicEngineering.Core.AiGovernance"
@@ -193,6 +347,7 @@
     (make-formal-entry
       model-id: "engineering.defense.policy-admission-sufficiency"
       domain-module: "defense-profiles"
+      org-modules: '("adp-p4-floor-weakening-and-test-suppression")
       quint-module: "policy_admission_sufficiency"
       quint-import-path: "./de-library/engineering/defense/policy-admission-sufficiency/PolicyAdmissionSufficiency"
       lean-module: "DeterministicEngineering.Core.MetaGovernance"
@@ -423,13 +578,20 @@
        ((or (equal? (.get (car xs) model-id) target)
             (equal? (.get (car xs) quint-module) target)
             (equal? (.get (car xs) lean-module) target)
-            (equal? (.get (car xs) domain-module) target))
+            (equal? (.get (car xs) domain-module) target)
+            (and (member target (.get (car xs) org-modules)) #t))
         (car xs))
        (else (loop (cdr xs)))))))
 
 (def (project-formal-library-catalog-for-modules active-modules)
   (def mods (normalize-str-list active-modules))
   (def core-defense '("defensive-boundaries" "defensive-governance"))
+  (def (any-org-match? org-mods)
+    (let loop ((xs org-mods))
+      (cond
+       ((null? xs) #f)
+       ((member (car xs) mods) #t)
+       (else (loop (cdr xs))))))
   (def matched
     (filter
       (lambda (entry)
@@ -437,6 +599,7 @@
               (mid (.get entry model-id)))
           (or (member dm mods)
               (member mid mods)
+              (any-org-match? (.get entry org-modules))
               (member dm core-defense))))
       DeFormalLibraryCatalog))
   (if (pair? matched) matched (list (car DeFormalLibraryCatalog))))
