@@ -347,7 +347,58 @@ theorem r6_admitted_implies_spec_intact_and_bounded (s : R6State)
     cases si <;> cases eh <;> cases ka <;> cases dm <;>
       simp_all [r6Admitted]
 
-/-! ## Pillars R7 / R8: Unified 5-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R11: MCP Tool-Supply-Chain Integrity & ShareLock Coalition Firewall -/
+
+structure R11State where
+  schemaPinned : Bool
+  schemaDigestIntact : Bool
+  serverIdentityBound : Bool
+  metadataIsolated : Bool
+  singleToolClean : Bool
+  coalitionShares : Nat
+  thresholdK : Nat
+  deriving DecidableEq, Repr
+
+def r11Admitted (s : R11State) : Bool :=
+  s.schemaPinned && s.schemaDigestIntact && s.serverIdentityBound &&
+    s.metadataIsolated && s.singleToolClean && decide (s.coalitionShares < s.thresholdK)
+
+theorem r11_rug_pull_blocks_admission (s : R11State)
+    (hDrift : s.schemaDigestIntact = false) :
+    r11Admitted s = false := by
+  cases s with
+  | mk sp sd sb mi st cs tk =>
+    subst hDrift
+    cases sp <;> simp [r11Admitted]
+
+theorem r11_tool_shadowing_blocks_admission (s : R11State)
+    (hShadow : s.serverIdentityBound = false) :
+    r11Admitted s = false := by
+  cases s with
+  | mk sp sd sb mi st cs tk =>
+    subst hShadow
+    cases sp <;> cases sd <;> simp [r11Admitted]
+
+theorem r11_metadata_promotion_blocks_admission (s : R11State)
+    (hLeak : s.metadataIsolated = false) :
+    r11Admitted s = false := by
+  cases s with
+  | mk sp sd sb mi st cs tk =>
+    subst hLeak
+    cases sp <;> cases sd <;> cases sb <;> simp [r11Admitted]
+
+/-- ShareLock (SJTU 2026) anti-coalition soundness: even when every individual tool
+    passes single-tool scanning (`singleToolClean = true`) and ETDI pins remain intact,
+    accumulating `coalitionShares ≥ thresholdK` strictly blocks admission. -/
+theorem r11_sharelock_coalition_blocks_despite_single_tool_clean (s : R11State)
+    (hThreshold : s.coalitionShares ≥ s.thresholdK) :
+    r11Admitted s = false := by
+  cases s with
+  | mk sp sd sb mi st cs tk =>
+    have hNotLt : ¬(cs < tk) := Nat.not_lt.mpr hThreshold
+    simp [r11Admitted, hNotLt]
+
+/-! ## Pillars R7 / R8 / R12: Unified 6-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -355,10 +406,12 @@ structure UnifiedFrontierBundle where
   r3 : R3SinkState
   r4 : R4State
   r6 : R6State
+  r11 : R11State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
-  r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 && r4Promoted b.r4 && r6Admitted b.r6
+  r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
+    r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -366,7 +419,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r2Accepted b.r2 = true ∧
        r3SinkAllowed b.r3 = true ∧
        r4Promoted b.r4 = true ∧
-       r6Admitted b.r6 = true) := by
+       r6Admitted b.r6 = true ∧
+       r11Admitted b.r11 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

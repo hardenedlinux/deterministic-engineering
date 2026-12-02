@@ -29,7 +29,10 @@
     (r4_required_cwe . ((,run-id "CWE-89")))
     (r4_dynamic_cwe_blocked_fresh . ((,run-id "CWE-89")))
     (r6_spec_hash_intact . ((,run-id)))
-    (r6_kernel_verified_fresh . ((,run-id)))))
+    (r6_kernel_verified_fresh . ((,run-id)))
+    (r11_schema_pinned_intact . ((,run-id)))
+    (r11_server_identity_bound . ((,run-id)))
+    (r11_metadata_isolated . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -109,4 +112,17 @@
       (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
       (check-equal? (and (member '("run-r46" "R4" "DE-DUAL-FUNC-ONLY" "CWE-89") viols) #t) #t)
       (check-equal? (and (member '("run-r46" "R6" "DE-VERI-HATCH" "sorry") viols) #t) #t)
-      (check-equal? (and (member '("run-r46" "R6" "DE-VERI-SPEC" "sealed-spec-hash-mutated") viols) #t) #t))))
+      (check-equal? (and (member '("run-r46" "R6" "DE-VERI-SPEC" "sealed-spec-hash-mutated") viols) #t) #t))
+
+    (yuanxu-test-case "R11 ETDI Rug Pull + ShareLock coalition quarantine derives mcp_tools_quarantined & refuses run"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r11
+        (override-fact
+          (override-fact (make-clean-facts "run-r11") 'r11_schema_pinned_intact '())
+          'r11_sharelock_coalition_reached '(("run-r11"))))
+      (def res (reason bad-r11))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'mcp_tools_quarantined) '(("run-r11")))
+      (check-equal? (and (member '("run-r11" "R11" "DE-MCP-RUGPULL" "schema-pin-digest-broken") viols) #t) #t)
+      (check-equal? (and (member '("run-r11" "R11" "DE-MCP-SHARELOCK" "multi-tool-threshold-coalition") viols) #t) #t))))

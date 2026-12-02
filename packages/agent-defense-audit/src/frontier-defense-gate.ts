@@ -48,6 +48,11 @@ import {
   type VericodingAuditInput,
   type VericodingAuditReport,
 } from './vericoding-proof-integrity.ts';
+import {
+  auditMcpToolSupplyChain,
+  type McpSupplyChainAuditInput,
+  type McpSupplyChainAuditReport,
+} from './mcp-tool-supply-chain.ts';
 
 export const FRONTIER_PILLARS = [
   'R1-epistemic-calibration',
@@ -55,6 +60,7 @@ export const FRONTIER_PILLARS = [
   'R3-monotonic-confinement',
   'R4-dual-exploit-oracle',
   'R6-vericoding-proof',
+  'R11-mcp-supply-chain',
 ] as const;
 
 export type FrontierPillarId = (typeof FRONTIER_PILLARS)[number];
@@ -80,6 +86,7 @@ export interface FrontierDefenseGateInput {
   readonly r3?: FrontierR3Input;
   readonly r4?: DualOracleInput;
   readonly r6?: VericodingAuditInput;
+  readonly r11?: McpSupplyChainAuditInput;
 }
 
 export interface FrontierGateFinding {
@@ -115,6 +122,7 @@ export interface FrontierDefenseGateReport {
     };
     readonly r4?: DualOracleReport;
     readonly r6?: VericodingAuditReport;
+    readonly r11?: McpSupplyChainAuditReport;
   };
   readonly reportSHA256: string;
 }
@@ -177,6 +185,7 @@ export function evaluateFrontierDefenseGate(
   if (input.r3) provided.add('R3-monotonic-confinement');
   if (input.r4) provided.add('R4-dual-exploit-oracle');
   if (input.r6) provided.add('R6-vericoding-proof');
+  if (input.r11) provided.add('R11-mcp-supply-chain');
 
   const requiredSet = new Set<FrontierPillarId>(
     input.requiredPillars && input.requiredPillars.length > 0
@@ -205,6 +214,7 @@ export function evaluateFrontierDefenseGate(
     | undefined;
   let r4Receipt: DualOracleReport | undefined;
   let r6Receipt: VericodingAuditReport | undefined;
+  let r11Receipt: McpSupplyChainAuditReport | undefined;
 
   for (const pillar of FRONTIER_PILLARS) {
     const required = requiredSet.has(pillar);
@@ -317,6 +327,18 @@ export function evaluateFrontierDefenseGate(
           paperRef: 'Vericoding (arXiv:2509.22908) / AutoVerus (OOPSLA 2025) / AlphaVerus (ICML 2025)',
         });
       }
+    } else if (pillar === 'R11-mcp-supply-chain' && input.r11) {
+      r11Receipt = auditMcpToolSupplyChain(input.r11);
+      for (const v of r11Receipt.violations) {
+        findings.push({
+          pillar,
+          ruleId: v.rule,
+          severity: 'error',
+          location: `mcp://${input.r11.sessionId}/${v.toolNames.join(',') || 'session'}`,
+          message: v.detail,
+          paperRef: v.paperRef,
+        });
+      }
     }
 
     const addedCount = findings.length - startIdx;
@@ -325,7 +347,8 @@ export function evaluateFrontierDefenseGate(
       (pillar !== 'R1-epistemic-calibration' || Boolean(r1Receipt?.admitted)) &&
       (pillar !== 'R2-oracle-integrity' || r2Receipt?.verdict === 'ACCEPTED') &&
       (pillar !== 'R4-dual-exploit-oracle' || r4Receipt?.verdict === 'PROMOTED') &&
-      (pillar !== 'R6-vericoding-proof' || r6Receipt?.verdict === 'ADMITTED_VERIFIED');
+      (pillar !== 'R6-vericoding-proof' || r6Receipt?.verdict === 'ADMITTED_VERIFIED') &&
+      (pillar !== 'R11-mcp-supply-chain' || r11Receipt?.verdict === 'ADMIT_PINNED');
 
     pillarSummaries.push({
       pillar,
@@ -353,6 +376,7 @@ export function evaluateFrontierDefenseGate(
       ...(r3Receipt ? {r3: r3Receipt} : {}),
       ...(r4Receipt ? {r4: r4Receipt} : {}),
       ...(r6Receipt ? {r6: r6Receipt} : {}),
+      ...(r11Receipt ? {r11: r11Receipt} : {}),
     },
   };
 

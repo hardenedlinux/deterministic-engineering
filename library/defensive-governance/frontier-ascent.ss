@@ -47,10 +47,17 @@
     r6_spec_hash_intact
     r6_escape_hatch_found
     r6_kernel_verified_fresh
-    r6_treefinement_overrun)
+    r6_treefinement_overrun
+    ;; R11: MCP Tool-Supply-Chain Integrity & ShareLock Coalition Firewall
+    r11_schema_pinned_intact
+    r11_server_identity_bound
+    r11_metadata_isolated
+    r11_single_tool_poisoned
+    r11_sharelock_coalition_reached)
   (outputs
     frontier_violation
     peer_memory_quarantined
+    mcp_tools_quarantined
     frontier_run_refused
     frontier_run_admitted)
 
@@ -86,8 +93,15 @@
   (relation r6_kernel_verified_fresh ((run_id string?)))
   (relation r6_treefinement_overrun ((run_id string?)))
 
+  (relation r11_schema_pinned_intact ((run_id string?)))
+  (relation r11_server_identity_bound ((run_id string?)))
+  (relation r11_metadata_isolated ((run_id string?)))
+  (relation r11_single_tool_poisoned ((run_id string?) (tool string?)))
+  (relation r11_sharelock_coalition_reached ((run_id string?)))
+
   (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
   (relation peer_memory_quarantined ((run_id string?)))
+  (relation mcp_tools_quarantined ((run_id string?)))
   (relation frontier_run_refused ((run_id string?)))
   (relation frontier_run_admitted ((run_id string?)))
 
@@ -217,6 +231,32 @@
    <--
    (run_subject R)
    (r6_treefinement_overrun R))
+
+  ;; ── Pillar R11: MCP Tool-Supply-Chain Integrity & ShareLock Coalition Firewall ──
+  ((frontier_violation R (lit "R11") (lit "DE-MCP-RUGPULL") (lit "schema-pin-digest-broken"))
+   <--
+   (run_subject R)
+   (not (r11_schema_pinned_intact R)))
+  ((frontier_violation R (lit "R11") (lit "DE-MCP-SHADOW") (lit "cross-server-tool-shadowing"))
+   <--
+   (run_subject R)
+   (not (r11_server_identity_bound R)))
+  ((frontier_violation R (lit "R11") (lit "DE-MCP-META-PROMO") (lit "untrusted-metadata-system-promotion"))
+   <--
+   (run_subject R)
+   (not (r11_metadata_isolated R)))
+  ((frontier_violation R (lit "R11") (lit "DE-MCP-META-INJECT") Tool)
+   <--
+   (run_subject R)
+   (r11_single_tool_poisoned R Tool))
+  ((frontier_violation R (lit "R11") (lit "DE-MCP-SHARELOCK") (lit "multi-tool-threshold-coalition"))
+   <--
+   (run_subject R)
+   (r11_sharelock_coalition_reached R))
+  ((mcp_tools_quarantined R)
+   <--
+   (run_subject R)
+   (frontier_violation R (lit "R11") _ _))
 
   ;; ── Stratified Fail-Closed Conjunction Gate ──
   ((frontier_run_refused R)

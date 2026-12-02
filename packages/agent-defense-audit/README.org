@@ -69,14 +69,16 @@ Orchestrates all five Quint-verified frontier defense auditors in fail-closed AN
 - *R4* (=dual-functional-exploit-oracle.ts=): BaxBench / CWEval / SecCodePLT dual functional + sandboxed dynamic CWE exploit verification (=func-sec@1=).
 - *R6* (=vericoding-proof-integrity.ts=): Vericoding / AutoVerus / AlphaVerus sealed spec SHA-256 lock, bounded Treefinement, and multi-prover escape-hatch firewall (Lean 4 / Verus / Dafny / Quint).
 
-* Four-Layer Cross-Stack Executable Parity Harness (R10)
+* Six-Pillar Four-Layer Live Parity Certification (R10 / R12)
+
+[[file:docs/six-pillar-parity-certification.png]]
 
 [[file:docs/cross-layer-parity-matrix.png]]
 
-Projects a single 12-vector canonical adversarial corpus (=CANONICAL_FRONTIER_PARITY_VECTORS=) deterministically across all four independent formal & executable layers (=frontier-cross-layer-parity.ts=, =docs/cross-layer-parity-matrix.profile.json=):
-1. *Quint* (=quint test=): 5 defense specs, 31/31 executable unit witnesses.
-2. *Gerbil Scheme `:gerbil-ascent`* (=reason-frontier-defense=): 3-stratum Datalog SSOT evaluated over 128-bit nonce-framed batch I/O.
-3. *TypeScript Runtime Gate* (=evaluateFrontierDefenseGate= + SARIF 2.1.0).
-4. *Lean 4.34.0 Kernel Oracle* (=FrontierDefenseSoundness.lean=): 22/22 zero-=sorry= theorems audited via live =#print axioms= + executable =#eval= verdicts.
+Projects a single 15-vector canonical adversarial corpus (=CANONICAL_FRONTIER_PARITY_VECTORS=) covering all six frontier defense pillars (R1, R2, R3, R4, R6, R11) deterministically across all four independent formal & executable layers (=frontier-cross-layer-parity.ts=, =docs/six-pillar-parity-certification.profile.json=):
+1. *Quint* (=quint test=): 6 defense specs, 37/37 executable unit witnesses (incl. R11 =McpToolSupplyChainIntegrity.qnt=).
+2. *Gerbil Scheme `:gerbil-ascent`* (=reason-frontier-defense=): 3-stratum Datalog SSOT with =mcp_tools_quarantined= evaluated over 128-bit nonce-framed batch I/O.
+3. *TypeScript Runtime Gate* (=evaluateFrontierDefenseGate= across all 6 pillars + SARIF 2.1.0).
+4. *Lean 4.34.0 Kernel Oracle* (=FrontierDefenseSoundness.lean=): 26/26 zero-=sorry= theorems audited via live =#print axioms= + executable =#eval= verdicts.
 
-Any single-layer or single-pillar disagreement fails closed as =PARITY_DRIFT_DETECTED= with a forensic diff; missing external formal toolchains emit explicit epistemic =PENDING_METHOD=.
+The live certification dashboard (=docs/six-pillar-parity-certification.png=) is rendered directly from real execution telemetry via the unified Scheme =runtime-mode: 'ts-ecosystem= backend (ECharts 6 SSR + ELK.js + Lucide + Resvg 2x). Any single-layer or single-pillar disagreement fails closed as =PARITY_DRIFT_DETECTED= with a forensic diff; missing external formal toolchains emit explicit epistemic =PENDING_METHOD=.
