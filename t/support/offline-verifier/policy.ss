@@ -85,6 +85,9 @@
 
 (def (assert-policy-freshness-and-version! policy-ht min-policy-version now-epoch)
   (when (hash-table? policy-ht)
+    (when now-epoch
+      (unless (and (exact-integer? now-epoch) (>= now-epoch 0))
+        (error "--now-epoch must be a non-negative integer" now-epoch)))
     (let ((pol-ver (hash-get policy-ht "policyVersion"))
           (not-after (hash-get policy-ht "notAfterEpoch"))
           (eff-now (or now-epoch (inexact->exact (floor (time->seconds (current-time)))))))
@@ -95,7 +98,7 @@
           (error "Audit policy rejected by anti-rollback --min-policy-version floor"
                  pol-ver min-policy-version)))
       (when not-after
-        (unless (and (exact-integer? eff-now) (<= eff-now not-after))
+        (unless (and (exact-integer? eff-now) (>= eff-now 0) (<= eff-now not-after))
           (error "Audit policy expired (nowEpoch exceeds policy notAfterEpoch)"
                  eff-now not-after))))))
 
@@ -211,6 +214,12 @@
 
 ;; Monotonic policy tightening merge: CLI flags can ONLY tighten (never weaken) a loaded policy.
 (def (merge-audit-policy-strict policy-ht cli-sysml cli-cnt cli-subs cli-min-sigs cli-signers cli-roles)
+  (when cli-cnt
+    (unless (and (exact-integer? cli-cnt) (>= cli-cnt 1))
+      (error "CLI --expected-subject-count must be a positive integer" cli-cnt)))
+  (when cli-min-sigs
+    (unless (and (exact-integer? cli-min-sigs) (>= cli-min-sigs 1))
+      (error "CLI --min-signatures must be a positive integer" cli-min-sigs)))
   (if (not policy-ht)
     (values cli-sysml cli-cnt cli-subs (or cli-min-sigs 1) cli-signers cli-roles)
     (let* ((p-sysml (hash-get policy-ht "expectedSysmlSha256"))

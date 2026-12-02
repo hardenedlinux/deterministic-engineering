@@ -5,7 +5,7 @@
  * Offline Attestation Verifier — Report, Fleet, Cache, Bundle & DSSE v1 Verification (10.154).
  */
 
-import {sign as cryptoSign} from 'node:crypto';
+import {createPrivateKey, sign as cryptoSign} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {
@@ -22,6 +22,7 @@ import {
 } from './canonical.ts';
 import {
   assertSafeStatementOutputPath,
+  decodeStrictBase64Utf8,
   ed25519VerifyBytes,
   ed25519VerifyRaw,
   isInlinePemString,
@@ -32,7 +33,6 @@ import {
   resolveContainedChildReportPath,
   resolveTrustedPemPath,
   sha256Str,
-  STRICT_BASE64_RE,
   writeJsonFileAtomicOffline,
   type TrustPair,
 } from './crypto.ts';
@@ -466,18 +466,12 @@ export function inspectDsseStatementVerified(
   if (!env || env.payloadType !== INTOTO_DSSE_PAYLOAD_TYPE) return null;
   const payloadB64 = env.payload;
   const sigs = env.signatures;
-  if (
-    typeof payloadB64 !== 'string' ||
-    payloadB64.length === 0 ||
-    payloadB64.length % 4 !== 0 ||
-    !STRICT_BASE64_RE.test(payloadB64) ||
-    !Array.isArray(sigs) ||
-    sigs.length === 0
-  ) {
+  if (typeof payloadB64 !== 'string' || payloadB64.length === 0 || !Array.isArray(sigs) || sigs.length === 0) {
     return null;
   }
-
-  const payloadBuf = Buffer.from(payloadB64, 'base64');
+  const decodedPayload = decodeStrictBase64Utf8(payloadB64);
+  if (!decodedPayload) return null;
+  const {bytes: payloadBuf, text: payloadStr} = decodedPayload;
   const paeBuf = dsseV1Pae(INTOTO_DSSE_PAYLOAD_TYPE, payloadBuf);
 
   const verifiedKeyIds: string[] = [];
@@ -522,7 +516,7 @@ export function inspectDsseStatementVerified(
 
   let stmt: unknown;
   try {
-    stmt = JSON.parse(payloadBuf.toString('utf8'));
+    stmt = JSON.parse(payloadStr);
   } catch {
     return null;
   }
@@ -568,8 +562,11 @@ export function inspectDsseStatementVerified(
     if (
       !isPlainObject(s) ||
       typeof s.subjectKey !== 'string' ||
+      s.subjectKey.length === 0 ||
       typeof s.subjectId !== 'string' ||
+      s.subjectId.length === 0 ||
       typeof s.keyId !== 'string' ||
+      s.keyId.length === 0 ||
       typeof s.evidenceCount !== 'number' ||
       !Number.isInteger(s.evidenceCount) ||
       s.evidenceCount < 0
@@ -629,6 +626,12 @@ export function cosignDsseStatementOffline(
   if (!admittedPub) {
     throw new Error(`Refusing to cosign with untrusted or revoked keyId: ${cosignerKid}`);
   }
+  const cosignerRoles = trustPair.keyRoles?.[cosignerKid] ?? [];
+  if (hasForbiddenSodRoleCollision(cosignerRoles)) {
+    throw new Error(
+      `Refusing to cosign with Role-SoD colluding keyId=${cosignerKid}: ${JSON.stringify(cosignerRoles)}`,
+    );
+  }
   const env = readJsonObject(inDssePath);
   if (!env || typeof env.payloadType !== 'string' || typeof env.payload !== 'string') {
     throw new Error(`Malformed DSSE envelope: ${inDssePath}`);
@@ -636,7 +639,11 @@ export function cosignDsseStatementOffline(
   const payloadBuf = Buffer.from(env.payload, 'base64');
   const paeBuf = dsseV1Pae(env.payloadType, payloadBuf);
   const privPem = readFileSync(resolvedPriv, 'utf8');
-  const newSig = cryptoSign(null, paeBuf, privPem).toString('base64');
+  const privKey = createPrivateKey(privPem);
+  if (privKey.asymmetricKeyType !== 'ed25519') {
+    throw new Error(`Ed25519 cosigning failed: non-Ed25519 private key PEM: ${privPath}`);
+  }
+  const newSig = cryptoSign(null, paeBuf, privKey).toString('base64');
   if (!ed25519VerifyBytes(pubPem, paeBuf, newSig)) {
     throw new Error(`Cosigner private/public keypair mismatch (self-verification failed): ${cosignerKid}`);
   }

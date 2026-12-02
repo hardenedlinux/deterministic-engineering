@@ -154,17 +154,31 @@ export function writeJsonFileAtomicOffline(outPath: string, payload: unknown): v
   }
 }
 
+export function decodeStrictBase64Utf8(b64: unknown): {bytes: Buffer; text: string} | null {
+  if (typeof b64 !== 'string' || b64.length === 0 || b64.length % 4 !== 0 || !STRICT_BASE64_RE.test(b64)) {
+    return null;
+  }
+  const bytes = Buffer.from(b64, 'base64');
+  if (bytes.toString('base64') !== b64) return null;
+  try {
+    const text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+    return {bytes, text};
+  } catch {
+    return null;
+  }
+}
+
 export function ed25519VerifyBytes(pubPemOrPath: string, payloadBuf: Buffer, sigB64: unknown): boolean {
   if (typeof pubPemOrPath !== 'string' || typeof sigB64 !== 'string' || sigB64.length === 0) {
     return false;
   }
   if (sigB64.length % 4 !== 0 || !STRICT_BASE64_RE.test(sigB64)) return false;
   const sigBuf = Buffer.from(sigB64, 'base64');
-  if (sigBuf.length !== 64) return false;
+  if (sigBuf.length !== 64 || sigBuf.toString('base64') !== sigB64) return false;
   try {
     const pemStr = isInlinePemString(pubPemOrPath)
       ? pubPemOrPath
-      : existsSync(pubPemOrPath)
+      : lstatKind(pubPemOrPath) === 'regular'
         ? readFileSync(pubPemOrPath, 'utf8')
         : null;
     if (!pemStr) return false;
@@ -217,8 +231,22 @@ export function loadTrustStoreJsonLite(storePath: string): TrustPair {
       trusted.push([declaredKid, resolved]);
     }
   }
-  const revokedRaw = Array.isArray(doc.revokedKeyIds) ? doc.revokedKeyIds : [];
-  const revoked = revokedRaw.filter((x): x is string => typeof x === 'string');
+  const revoked: string[] = [];
+  if (doc.revokedKeyIds !== undefined) {
+    if (!Array.isArray(doc.revokedKeyIds)) {
+      throw new Error(`Ed25519 trust store revokedKeyIds must be an array of non-empty strings: ${storePath}`);
+    }
+    const seenRevoked = new Set<string>();
+    for (const r of doc.revokedKeyIds) {
+      if (typeof r !== 'string' || r.length === 0) {
+        throw new Error(`Invalid empty or non-string entry in revokedKeyIds: ${storePath}`);
+      }
+      if (!seenRevoked.has(r)) {
+        seenRevoked.add(r);
+        revoked.push(r);
+      }
+    }
+  }
   const keyRoles: Record<string, string[]> = {};
   if (doc.keyRoles !== undefined) {
     if (!isPlainObject(doc.keyRoles)) {

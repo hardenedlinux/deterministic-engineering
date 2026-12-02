@@ -35,6 +35,7 @@ import {
   canonicalWitnessSigningPayload,
   cosignDsseStatementOffline,
   dsseV1Pae,
+  ed25519VerifyRaw,
   evaluateGovernanceCoreDiff,
   exportTrustBundleOffline,
   GOVERNANCE_CORE_EXACT_PATHS,
@@ -2400,5 +2401,125 @@ describe('Zero-Dependency TS/Bun Offline Attestation Verifier (25 Controls + Ger
     expect(trustStoreKeyAdmitted([['k1', 'pem1']], [], 'k1')).toBe('pem1');
     expect(canonicalizeRepoRelativePath('C:/Windows/System32')).toBeNull();
     expect(canonicalizeRepoRelativePath('d:foo/bar')).toBeNull();
+
+    // Control 83 (BUG-R57): Scheme↔TS verifier parity — canonical Base64 pad-bits, fatal UTF-8,
+    // pre-write Role-SoD refusal, malformed revokedKeyIds, symlinked PEM & policy freshness/merge bounds
+    const r57Dir = join(WORK_DIR, 'r57-parity');
+    mkdirSync(r57Dir, {recursive: true});
+    const kR57 = genKeyPair(r57Dir, 'k57');
+    const kR57Coll = genKeyPair(r57Dir, 'k57-coll');
+    const r57Msg = 'bug-r57-canonical-sig-payload';
+    const r57Sig = signEd25519(kR57.privPem, r57Msg);
+    expect(ed25519VerifyRaw(kR57.pubPem, r57Msg, r57Sig)).toBe(true);
+    // Flip a non-zero trailing pad bit in the 86th Base64 char (before `==`): Buffer.from decodes identical 64 bytes,
+    // but canonical round-trip MUST reject signature malleation!
+    const b64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    const lastDataIdx = b64Alphabet.indexOf(r57Sig[85]!);
+    const malleatedChar = b64Alphabet[lastDataIdx ^ 1]!;
+    const malleatedSig = `${r57Sig.slice(0, 85)}${malleatedChar}==`;
+    expect(malleatedSig).not.toBe(r57Sig);
+    expect(Buffer.from(malleatedSig, 'base64').equals(Buffer.from(r57Sig, 'base64'))).toBe(true);
+    expect(ed25519VerifyRaw(kR57.pubPem, r57Msg, malleatedSig)).toBe(false);
+    // Symlinked PEM path MUST be rejected directly by `ed25519VerifyRaw`
+    const symPub57 = join(r57Dir, 'sym-k57.pub.pem');
+    symlinkSync(kR57.pubPath, symPub57);
+    expect(ed25519VerifyRaw(symPub57, r57Msg, r57Sig)).toBe(false);
+    // Malformed `revokedKeyIds` (non-array string or non-string element) MUST throw fail-closed (never silently un-revoke!)
+    const badRevStrPath = writeJson(join(r57Dir, 'bad-rev-str.json'), {
+      schema: 'de.attestation.ed25519-trust-store.v1',
+      trustedKeys: {[kR57.kid]: kR57.pubPem},
+      revokedKeyIds: kR57.kid,
+    });
+    expect(() => loadTrustStoreJsonLite(badRevStrPath)).toThrow(/revokedKeyIds/);
+    const badRevElemPath = writeJson(join(r57Dir, 'bad-rev-elem.json'), {
+      schema: 'de.attestation.ed25519-trust-store.v1',
+      trustedKeys: {[kR57.kid]: kR57.pubPem},
+      revokedKeyIds: [''],
+    });
+    expect(() => loadTrustStoreJsonLite(badRevElemPath)).toThrow(/revokedKeyIds/);
+    // Pre-write Role-SoD refusal in `signAuditPolicyOffline` & `cosignDsseStatementOffline` (zero output file created)
+    const collTrustPath = join(r57Dir, 'coll-trust.json');
+    exportTrustBundleOffline(
+      collTrustPath,
+      [kR57.pubPath, kR57Coll.pubPath],
+      [],
+      [
+        [kR57.kid, 'ci-builder'],
+        [kR57Coll.kid, 'ai-agent'],
+        [kR57Coll.kid, 'policy-admin'],
+      ],
+    );
+    const tpR57Coll = loadTrustStoreJsonLite(collTrustPath);
+    const polIn57 = writeJson(join(r57Dir, 'pol-in-57.json'), {
+      schema: 'de.attestation.policy.v1',
+      minSignatures: 1,
+    });
+    const outPolNever57 = join(r57Dir, 'coll-pol-never.dsse.json');
+    expect(() => signAuditPolicyOffline(polIn57, kR57Coll.privPath, kR57Coll.pubPath, tpR57Coll, outPolNever57)).toThrow(
+      /Role-SoD/,
+    );
+    expect(existsSync(outPolNever57)).toBe(false);
+    const stmt57Json = JSON.stringify({
+      _type: 'https://in-toto.io/Statement/v1',
+      subject: [
+        {name: 'sysml:10.154-multi-method-funflow-runnable-architecture', digest: {sha256: 'sysml-57'}},
+        {name: 'fleet:f57', digest: {sha256: 'fleet-57'}},
+      ],
+      predicateType: 'https://deterministic-engineering.hardenedlinux.org/attestation/fleet-verification-summary/v1',
+      predicate: {
+        verifier: 'de.offline-attestation-verifier.v1',
+        fleetId: 'f57',
+        sysmlSha256: 'sysml-57',
+        fleetPayloadSha256: 'fleet-57',
+        rootKeyId: kR57.kid,
+        subjectCount: 1,
+        verifiedSubjects: [{subjectKey: 's57', subjectId: 'subject.s57', keyId: kR57.kid, evidenceCount: 1}],
+      },
+    });
+    const dsse57Ok = writeJson(join(r57Dir, 'dsse-57-ok.json'), {
+      payloadType: 'application/vnd.in-toto+json',
+      payload: Buffer.from(stmt57Json, 'utf8').toString('base64'),
+      signatures: [
+        {
+          keyid: kR57.kid,
+          sig: cryptoSign(
+            null,
+            dsseV1Pae('application/vnd.in-toto+json', Buffer.from(stmt57Json, 'utf8')),
+            kR57.privPem,
+          ).toString('base64'),
+        },
+      ],
+    });
+    const outCosignNever57 = join(r57Dir, 'coll-cosign-never.dsse.json');
+    expect(() =>
+      cosignDsseStatementOffline(dsse57Ok, kR57Coll.privPath, kR57Coll.pubPath, tpR57Coll, outCosignNever57),
+    ).toThrow(/Role-SoD/);
+    expect(existsSync(outCosignNever57)).toBe(false);
+    // Non-canonical trailing pad-bit in DSSE signed policy payload MUST fail closed!
+    const pol57Str = '{"schema":"de.attestation.policy.v1","minSignatures":1} '; // len=56 -> 56%3=2 -> 1 '=' pad char
+    const pol57B64 = Buffer.from(pol57Str, 'utf8').toString('base64');
+    const pLastIdx = b64Alphabet.indexOf(pol57B64[pol57B64.length - 2]!);
+    const pol57BadB64 = `${pol57B64.slice(0, -2)}${b64Alphabet[pLastIdx ^ 1]}=`;
+    expect(Buffer.from(pol57BadB64, 'base64').toString('utf8')).toBe(pol57Str);
+    const pol57BadPath = writeJson(join(r57Dir, 'pol-57-padbit.dsse.json'), {
+      payloadType: 'application/vnd.de.attestation-policy+json',
+      payload: pol57BadB64,
+      signatures: [
+        {
+          keyid: kR57.kid,
+          sig: cryptoSign(
+            null,
+            dsseV1Pae('application/vnd.de.attestation-policy+json', Buffer.from(pol57Str, 'utf8')),
+            kR57.privPem,
+          ).toString('base64'),
+        },
+      ],
+    });
+    expect(() => loadSignedAuditPolicyJson(pol57BadPath, tpR57Coll)).toThrow(/Non-canonical/);
+    // Negative `nowEpoch` and invalid `cli.minSignatures: 0` MUST throw fail-closed!
+    const polObj57 = loadAuditPolicyJson(polIn57);
+    expect(() => assertPolicyFreshnessAndVersion(polObj57, undefined, -1)).toThrow(/--now-epoch/);
+    expect(() => mergeAuditPolicyStrict(null, {minSignatures: 0})).toThrow(/--min-signatures/);
+    expect(() => mergeAuditPolicyStrict(polObj57, {expectedSubjectCount: 0})).toThrow(/--expected-subject-count/);
   });
 });

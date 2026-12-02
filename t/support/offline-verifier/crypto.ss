@@ -316,7 +316,20 @@
                    declared-kid actual-kid resolved))
           (set! trusted (cons (cons declared-kid resolved) trusted)))))
     keys-ht)
-  (def revoked (filter string? (or (hash-get doc "revokedKeyIds") '())))
+  (def revoked
+    (if (hash-key? doc "revokedKeyIds")
+      (let ((raw-rev (hash-get doc "revokedKeyIds")))
+        (unless (list? raw-rev)
+          (error "Ed25519 trust store revokedKeyIds must be a list of non-empty strings" store-path))
+        (let ((clean '()))
+          (for-each
+            (lambda (r)
+              (unless (and (string? r) (> (string-length r) 0))
+                (error "Invalid empty or non-string entry in revokedKeyIds" store-path r))
+              (unless (member r clean) (set! clean (cons r clean))))
+            raw-rev)
+          (reverse clean)))
+      '()))
   (def roles-ht (make-hash-table))
   (let ((raw-roles (hash-get doc "keyRoles")))
     (when raw-roles

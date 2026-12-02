@@ -581,6 +581,59 @@
           (check-equal? (hash-get doc "requiresHumanStepUp") #t)
           (check-equal? (hash-get doc "nextAction") "reject-hostile-path")))
 
+      ;; BUG-R57: Scheme↔TS verifier parity — malformed revokedKeyIds, corrupt JSON fail-closed,
+      ;; DSSE verifiedSubjects schema validation, policy freshness/merge bounds & CLI flag hardening
+      (let* ((bad-rev-ts (path-expand "bad-rev-str.json" work))
+             (corrupt-json (path-expand "corrupt.json" work))
+             (bad-sub-dsse (path-expand "bad-sub-dsse.json" work))
+             (pol-r57 (path-expand "pol-r57.json" work))
+             (tk-r57 (make-hash-table)))
+        (hash-put! tk-r57 kid-dual (call-with-input-file (caddr k-dual) read-all-as-string))
+        (write-json-file bad-rev-ts
+          (hash ("schema" "de.attestation.ed25519-trust-store.v1")
+                ("trustedKeys" tk-r57)
+                ("revokedKeyIds" kid-dual)))
+        (check-equal? (throws? (lambda () (load-trust-store-json-lite bad-rev-ts))) #t)
+        (call-with-output-file corrupt-json (lambda (p) (display "{broken-json" p)))
+        (check-equal? (verify-report-offline corrupt-json tp-dual) #f)
+        (check-equal? (verify-fleet-offline corrupt-json tp-dual) #f)
+        (check-equal? (verify-cache-offline corrupt-json tp-dual) #f)
+        (check-equal? (inspect-fleet-bundle-verified corrupt-json tp-dual) #f)
+        (let* ((bad-stmt
+                 (build-intoto-verification-statement
+                   (hash ("fleetId" "sod-fleet") ("sysmlSha256" "sysml-sha")
+                         ("fleetPayloadSha256" "fleet-sha") ("rootKeyId" kid-dual)
+                         ("subjectCount" 1)
+                         ("verifiedSubjects"
+                          (list (hash ("subjectKey" "demo") ("subjectId" "")
+                                      ("keyId" kid-dual) ("evidenceCount" -1)))))))
+               (bad-stmt-json (call-with-output-string (lambda (p) (write-json p bad-stmt))))
+               (bad-sig (ed25519-sign-raw (cadr k-dual) (dsse-v1-pae ptype bad-stmt-json))))
+          (write-json-file bad-sub-dsse
+            (hash ("payloadType" ptype)
+                  ("payload" (base64-encode (string->utf8 bad-stmt-json)))
+                  ("signatures" (list (hash ("keyid" kid-dual) ("sig" bad-sig))))))
+          (check-equal? (inspect-dsse-statement-verified bad-sub-dsse tp-dual) #f))
+        (write-json-file pol-r57 (hash ("schema" "de.attestation.policy.v1") ("minSignatures" 1)))
+        (let ((p57 (load-audit-policy-json pol-r57)))
+          (check-equal? (throws? (lambda () (assert-policy-freshness-and-version! p57 #f -1))) #t)
+          (check-equal? (throws? (lambda () (merge-audit-policy-strict #f #f #f '() 0 '() '()))) #t)
+          (check-equal? (throws? (lambda () (merge-audit-policy-strict p57 #f 0 '() #f '() '()))) #t))
+        ;; CLI parity: `--fail-on-stepup-required`, unknown typo flag rejection, and strict ASCII digits
+        (let-values (((st-step _out)
+                      (run-scheme-offline-cli repo-root
+                        "--json --check-governance-core-diff --fail-on-stepup-required --file Justfile")))
+          (check (not (= st-step 0)) => #t))
+        (let-values (((st-typo out-typo)
+                      (run-scheme-offline-cli repo-root
+                        "--json --check-governance-core-diff --fail-on-stepup-requried docs/README.org")))
+          (check (not (= st-typo 0)) => #t)
+          (check (and (string-contains out-typo "fail-closed typo guard") #t) => #t))
+        (let-values (((st-hex _out)
+                      (run-scheme-offline-cli repo-root
+                        "--min-signatures #x10 --verify-trust-store nonexistent.json")))
+          (check (not (= st-hex 0)) => #t)))
+
       ;; Control 76: Strict <1,000-line modularity invariant across ALL Scheme verification-flow library, support & test files!
       (let ((scheme-files
               (append

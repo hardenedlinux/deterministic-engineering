@@ -75,8 +75,17 @@
      (else
       (loop (cdr xs) revoked roles (cons (car xs) pubs))))))
 
+(def (ascii-digits-only? str)
+  (and (string? str)
+       (> (string-length str) 0)
+       (let ((len (string-length str)))
+         (let loop ((i 0))
+           (or (= i len)
+               (let ((c (string-ref str i)))
+                 (and (char>=? c #\0) (char<=? c #\9) (loop (+ i 1)))))))))
+
 (def (parse-nonneg-int-flag flag-name raw)
-  (let ((n (and (string? raw) (string->number raw))))
+  (let ((n (and (ascii-digits-only? raw) (string->number raw))))
     (unless (and (exact-integer? n) (>= n 0))
       (error (string-append flag-name " requires a non-negative integer") raw))
     n))
@@ -284,7 +293,7 @@
               (displayln "MULTI-METHOD-SIGN-POLICY-OK " out-dsse
                          " signer=" (hash-get res "signerKeyId"))))))))
    ((equal? mode "--check-governance-core-diff")
-    (let loop ((xs (cdr clean-args)) (files '()))
+    (let loop ((xs (cdr clean-args)) (files '()) (fail-on-stepup? #f))
       (cond
        ((null? xs)
         (let* ((ordered (reverse files))
@@ -293,13 +302,14 @@
                (touched? (pair? touched))
                (has-hostile? (pair? hostile))
                (req-stepup? (or touched? has-hostile?))
+               (blocked? (or has-hostile? (and fail-on-stepup? req-stepup?)))
                (next-action (cond
                              (has-hostile? "reject-hostile-path")
                              (touched? "require-human-stepup-cosign")
                              (else "ready-for-policy-gate"))))
           (if json-mode?
             (begin
-              (emit-json-result! (not has-hostile?) "check-governance-core-diff"
+              (emit-json-result! (not blocked?) "check-governance-core-diff"
                 (if (pair? ordered) (car ordered) "") ""
                 (if has-hostile?
                   "hostile-repo-escaping-or-invalid-path-detected"
@@ -311,20 +321,29 @@
                       (cons "touchedGovernanceCoreFiles" touched)
                       (cons "hostilePaths" hostile)
                       (cons "requiresHumanStepUp" req-stepup?)
+                      (cons "failOnStepupRequired" fail-on-stepup?)
                       (cons "nextAction" next-action)))
-              (when has-hostile? (exit 1)))
+              (when blocked? (exit 1)))
             (begin
               (displayln "MULTI-METHOD-GOVERNANCE-CORE-DIFF"
                          " touched=" touched?
                          " hostile=" (length hostile)
                          " nextAction=" next-action)
-              (when has-hostile? (exit 1))))))
+              (when blocked? (exit 1))))))
+       ((equal? (car xs) "--fail-on-stepup-required")
+        (loop (cdr xs) files #t))
        ((equal? (car xs) "--file")
         (unless (pair? (cdr xs))
           (error "--file requires a file path argument"))
-        (loop (cddr xs) (cons (cadr xs) files)))
+        (loop (cddr xs) (cons (cadr xs) files) fail-on-stepup?))
+       ((and (string? (car xs))
+             (> (string-length (car xs)) 0)
+             (char=? (string-ref (car xs) 0) #\-))
+        (fail-cli! json-mode? "check-governance-core-diff" (car xs) ""
+          (string-append "Unknown --check-governance-core-diff option (fail-closed typo guard): "
+                         (car xs))))
        (else
-        (loop (cdr xs) (cons (car xs) files))))))
+        (loop (cdr xs) (cons (car xs) files) fail-on-stepup?)))))
    ((equal? mode "--verify-trust-store")
     (unless (= (length clean-args) 2)
       (error "usage: [--json] --verify-trust-store <trust-store.json>" args))

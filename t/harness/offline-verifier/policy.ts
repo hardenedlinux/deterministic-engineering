@@ -7,7 +7,7 @@
  * `notAfterEpoch` expiry, monotonic policy tightening, and strict AI/Human/Policy Role-SoD.
  */
 
-import {sign as cryptoSign} from 'node:crypto';
+import {createPrivateKey, sign as cryptoSign} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {
   canAssignDistinctKeysToRoles,
@@ -18,6 +18,7 @@ import {
 } from './canonical.ts';
 import {
   assertSafeStatementOutputPath,
+  decodeStrictBase64Utf8,
   ed25519VerifyBytes,
   isInlinePemString,
   isPlainObject,
@@ -25,7 +26,6 @@ import {
   readJsonObject,
   resolveTrustedPemPath,
   sha256Str,
-  STRICT_BASE64_RE,
   writeJsonFileAtomicOffline,
   type TrustPair,
 } from './crypto.ts';
@@ -183,6 +183,9 @@ export function assertPolicyFreshnessAndVersion(
   nowEpoch?: number,
 ): void {
   if (!policy) return;
+  if (nowEpoch !== undefined && (!Number.isInteger(nowEpoch) || nowEpoch < 0)) {
+    throw new Error(`--now-epoch must be a non-negative integer: ${String(nowEpoch)}`);
+  }
   const effNow = nowEpoch ?? Math.floor(Date.now() / 1000);
   if (minPolicyVersion !== undefined) {
     if (!Number.isInteger(minPolicyVersion) || minPolicyVersion < 1) {
@@ -195,7 +198,7 @@ export function assertPolicyFreshnessAndVersion(
     }
   }
   if (policy.notAfterEpoch !== undefined) {
-    if (!Number.isInteger(effNow) || effNow > policy.notAfterEpoch) {
+    if (!Number.isInteger(effNow) || effNow < 0 || effNow > policy.notAfterEpoch) {
       throw new Error(
         `Audit policy expired: nowEpoch=${effNow} > notAfterEpoch=${policy.notAfterEpoch}`,
       );
@@ -232,17 +235,14 @@ export function loadSignedAuditPolicyJson(
   }
   const payloadB64 = env.payload;
   const sigs = env.signatures;
-  if (
-    typeof payloadB64 !== 'string' ||
-    payloadB64.length === 0 ||
-    payloadB64.length % 4 !== 0 ||
-    !STRICT_BASE64_RE.test(payloadB64) ||
-    !Array.isArray(sigs) ||
-    sigs.length === 0
-  ) {
+  if (typeof payloadB64 !== 'string' || payloadB64.length === 0 || !Array.isArray(sigs) || sigs.length === 0) {
     throw new Error(`Malformed signed audit policy DSSE envelope: ${signedPolicyPath}`);
   }
-  const payloadBuf = Buffer.from(payloadB64, 'base64');
+  const decodedPayload = decodeStrictBase64Utf8(payloadB64);
+  if (!decodedPayload) {
+    throw new Error(`Non-canonical base64 or invalid UTF-8 payload in signed audit policy envelope: ${signedPolicyPath}`);
+  }
+  const {bytes: payloadBuf, text: payloadStr} = decodedPayload;
   const paeBuf = dsseV1Pae(AUDIT_POLICY_DSSE_PAYLOAD_TYPE, payloadBuf);
   const verifiedKeyIds: string[] = [];
   for (const sigEntry of sigs) {
@@ -290,7 +290,7 @@ export function loadSignedAuditPolicyJson(
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(payloadBuf.toString('utf8'));
+    parsed = JSON.parse(payloadStr);
   } catch {
     throw new Error(`Invalid JSON payload inside signed audit policy: ${signedPolicyPath}`);
   }
@@ -320,11 +320,21 @@ export function signAuditPolicyOffline(
   if (!admittedPub) {
     throw new Error(`Refusing to sign audit policy with untrusted or revoked keyId: ${signerKid}`);
   }
+  const signerRoles = trustPair.keyRoles?.[signerKid] ?? [];
+  if (hasForbiddenSodRoleCollision(signerRoles)) {
+    throw new Error(
+      `Refusing to sign audit policy with Role-SoD colluding keyId=${signerKid}: ${JSON.stringify(signerRoles)}`,
+    );
+  }
   const policyRaw = readFileSync(inPolicyPath, 'utf8');
   const payloadBuf = Buffer.from(policyRaw, 'utf8');
   const paeBuf = dsseV1Pae(AUDIT_POLICY_DSSE_PAYLOAD_TYPE, payloadBuf);
   const privPem = readFileSync(resolvedPriv, 'utf8');
-  const sigB64 = cryptoSign(null, paeBuf, privPem).toString('base64');
+  const privKey = createPrivateKey(privPem);
+  if (privKey.asymmetricKeyType !== 'ed25519') {
+    throw new Error(`Ed25519 signing failed: non-Ed25519 private key PEM: ${privPath}`);
+  }
+  const sigB64 = cryptoSign(null, paeBuf, privKey).toString('base64');
   if (!ed25519VerifyBytes(pubPem, paeBuf, sigB64)) {
     throw new Error(`Policy signer private/public keypair mismatch: ${signerKid}`);
   }
@@ -350,6 +360,18 @@ export function mergeAuditPolicyStrict(
   policy: AuditPolicyManifest | null,
   cli: FleetVerifyOptions,
 ): FleetVerifyOptions {
+  if (
+    cli.expectedSubjectCount !== undefined &&
+    (!Number.isInteger(cli.expectedSubjectCount) || cli.expectedSubjectCount < 1)
+  ) {
+    throw new Error(`CLI --expected-subject-count must be a positive integer: ${String(cli.expectedSubjectCount)}`);
+  }
+  if (
+    cli.minSignatures !== undefined &&
+    (!Number.isInteger(cli.minSignatures) || cli.minSignatures < 1)
+  ) {
+    throw new Error(`CLI --min-signatures must be a positive integer: ${String(cli.minSignatures)}`);
+  }
   if (!policy) return cli;
   if (
     policy.expectedSysmlSha256 !== undefined &&
