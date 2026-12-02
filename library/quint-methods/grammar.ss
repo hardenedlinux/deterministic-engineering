@@ -27,7 +27,12 @@
 ;; Parser-verified structural rewriting via gerbil-parser's SpanEdit engine:
 ;; inserts a new Quint declaration before the closing brace (UTF-8 byte offset)
 ;; and re-parses the resulting source through parse-quint-core (failing closed on syntax error).
+(def (require-non-empty-quint-fragment value ctx-label)
+  (unless (and (string? value) (> (string-length (string-trim value)) 0))
+    (error "Quint SpanEdit requires a non-empty fragment" ctx-label)))
+
 (def (quint-span-append-decl source decl-text)
+  (require-non-empty-quint-fragment decl-text "quint-span-append-decl")
   (def mod-info (quint-cst-module-info source))
   (def close-pos (cdr (assq 'close-brace mod-info)))
   (def edit (span-edit-insert close-pos (string-append "  " decl-text "\n") label: "append-decl"))
@@ -40,6 +45,7 @@
 ;; locates `val safety = <body>` via gerbil-parser CST events and rewrites it to
 ;; `val safety = (<body>) and (<extra-expr>)`.
 (def (quint-span-strengthen-safety source extra-expr)
+  (require-non-empty-quint-fragment extra-expr "quint-span-strengthen-safety")
   (def decls (quint-cst-declarations source))
   (def safety-decl (find-decl-by-name decls "safety"))
   (unless safety-decl
@@ -57,6 +63,7 @@
 ;; Parser-verified step extension via CST byte spans:
 ;; locates `action step = ...` via gerbil-parser CST events and merges `<extra-branch>`.
 (def (quint-span-extend-step source extra-branch)
+  (require-non-empty-quint-fragment extra-branch "quint-span-extend-step")
   (def decls (quint-cst-declarations source))
   (def step-decl (find-decl-by-name decls "step"))
   (unless step-decl
@@ -137,10 +144,11 @@
   (def edits '())
   (def (add-edit! e) (set! edits (cons e edits)))
 
-  ;; 0. Classify overlay declarations & reject non-mergeable symbol collisions.
+  ;; 0. Classify overlay declarations & reject non-mergeable or duplicate symbol collisions.
   (def ov-imports '())
   (def ov-mid-texts '())
   (def ov-run-texts '())
+  (def ov-seen-keys '())
   (def base-keys
     (let loop ((xs base-decls) (acc '()))
       (if (null? xs)
@@ -151,16 +159,20 @@
     (lambda (d)
       (let ((k (cdr (assq 'kind d)))
             (q (cdr (assq 'qualifier d)))
+            (ck (decl-collision-key d))
             (txt (utf8-byte-slice ov-bytes (cdr (assq 'start d)) (cdr (assq 'end d)))))
+        (when ck
+          (when (member ck ov-seen-keys)
+            (error "Overlay declares duplicate symbol" (cdr (assq 'name d)) (cdr (assq 'name ov-mod))))
+          (set! ov-seen-keys (cons ck ov-seen-keys)))
         (cond
          ((eq? k 'ImportDeclaration)
           (set! ov-imports (cons txt ov-imports)))
          ((mergeable-decl? d) #t)
          (else
-          (let ((ck (decl-collision-key d)))
-            (when (and ck (member ck base-keys))
-              (error "Overlay redeclares non-mergeable symbol from base module"
-                     (cdr (assq 'name d)) (cdr (assq 'name base-mod)))))
+          (when (and ck (member ck base-keys))
+            (error "Overlay redeclares non-mergeable symbol from base module"
+                   (cdr (assq 'name d)) (cdr (assq 'name base-mod))))
           (if (equal? q "run")
             (set! ov-run-texts (cons txt ov-run-texts))
             (set! ov-mid-texts (cons txt ov-mid-texts)))))))
@@ -183,17 +195,26 @@
           (filter (lambda (d) (eq? (cdr (assq 'kind d)) 'ImportDeclaration)) base-decls))
          (base-imp-norms
           (map (lambda (d)
-                 (let ((lex (cdr (assq 'source-lexeme d)))
-                       (ss (cdr (assq 'source-start d)))
-                       (se (cdr (assq 'source-end d))))
-                   (when (and import-rewriter lex ss se)
-                     (let* ((raw (unquote-quint-string lex))
-                            (rewritten (import-rewriter raw)))
-                       (when (and (string? rewritten) (not (equal? rewritten raw)))
-                         (add-edit!
-                           (span-edit-replace ss se (string-append "\"" rewritten "\"")
-                                              label: "compose-rewrite-import"))))))
-                 (normalize-ws (utf8-byte-slice base-bytes (cdr (assq 'start d)) (cdr (assq 'end d)))))
+                 (let* ((dstart (cdr (assq 'start d)))
+                        (dend (cdr (assq 'end d)))
+                        (lex (cdr (assq 'source-lexeme d)))
+                        (ss (cdr (assq 'source-start d)))
+                        (se (cdr (assq 'source-end d)))
+                        (eff-txt
+                         (if (and import-rewriter lex ss se)
+                           (let* ((raw (unquote-quint-string lex))
+                                  (rewritten (import-rewriter raw)))
+                             (if (and (string? rewritten) (not (equal? rewritten raw)))
+                               (let ((quoted (string-append "\"" rewritten "\"")))
+                                 (add-edit!
+                                   (span-edit-replace ss se quoted label: "compose-rewrite-import"))
+                                 (string-append
+                                   (utf8-byte-slice base-bytes dstart ss)
+                                   quoted
+                                   (utf8-byte-slice base-bytes se dend)))
+                               (utf8-byte-slice base-bytes dstart dend)))
+                           (utf8-byte-slice base-bytes dstart dend))))
+                   (normalize-ws eff-txt)))
                base-imports))
          (new-imports
           (filter (lambda (txt) (not (member (normalize-ws txt) base-imp-norms))) ov-imports)))
@@ -208,11 +229,13 @@
             (string-append "\n" (string-join (map (lambda (s) (string-append "  " s)) new-imports) "\n"))
             label: "compose-imports")))))
 
-  ;; 3. Merge overlay State fields into base State record type (rejecting type conflicts).
+  ;; 3. Merge overlay State fields into base State record type (rejecting type conflicts),
+  ;;    or preserve overlay State when base declares none.
   (def added-fields '())
   (let ((b-st (find-decl-by-name base-decls "State"))
         (o-st (find-decl-by-name ov-decls "State")))
-    (when (and b-st o-st)
+    (cond
+     ((and b-st o-st)
       (let* ((b-fields (quint-cst-type-fields base-source base-bytes
                                               (cdr (assq 'body-start b-st)) (cdr (assq 'body-end b-st))))
              (o-fields (quint-cst-type-fields overlay-source ov-bytes
@@ -238,14 +261,23 @@
               (span-edit-insert
                 (cdr b-bounds)
                 (string-append (if (pair? b-fields) ", " " ") (string-join new-decls ", ") " ")
-                label: "compose-state")))))))
+                label: "compose-state"))))))
+     ((and (not b-st) o-st)
+      (set! ov-mid-texts
+            (cons (utf8-byte-slice ov-bytes (cdr (assq 'start o-st)) (cdr (assq 'end o-st)))
+                  ov-mid-texts)))))
 
-  ;; 4. Merge/override overlay init record fields (requiring initializers for added State fields).
+  ;; 4. Merge/override overlay init record fields (requiring initializers for added State fields),
+  ;;    or preserve overlay init when base declares none.
   (let ((b-init (find-decl-by-name base-decls "init"))
         (o-init (find-decl-by-name ov-decls "init")))
     (cond
      ((and (not o-init) (pair? added-fields))
       (error "Overlay adds State field(s) but defines no 'action init'" added-fields))
+     ((and (not b-init) o-init)
+      (set! ov-mid-texts
+            (append ov-mid-texts
+                    (list (utf8-byte-slice ov-bytes (cdr (assq 'start o-init)) (cdr (assq 'end o-init)))))))
      ((and b-init o-init)
       (let* ((b-fields (quint-cst-record-fields base-source base-bytes
                                                 (cdr (assq 'body-start b-init)) (cdr (assq 'body-end b-init))))
@@ -437,6 +469,8 @@
         (let ((tok (qnt-first-token (qnt-after-prefix line "// @quint-model "))))
           (unless (> (string-length tok) 0)
             (error "parse-quint-model-spec: empty @quint-model identifier" line))
+          (when hdr-model-id
+            (error "parse-quint-model-spec: duplicate @quint-model directive" hdr-model-id tok line))
           (set! hdr-model-id (string->symbol tok))))
        ((string-prefix? "// @verify " line)
         (let ((ms (qnt-extract-kv line "max-steps")))

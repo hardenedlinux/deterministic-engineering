@@ -397,4 +397,36 @@
                           values: (.o require-countermodels?: #f)))))) ;; defense-audit:allow-negative-control
       (def gov-res (converge-quint-graph synth-graph hostile-gov-reg))
       (check-equal? (.ref gov-res 'status) 'ready)
-      (check-equal? (.ref (.ref (.ref gov-res 'effective-configs) 'leaf/stateful) 'require-countermodels?) #t))))
+      (check-equal? (.ref (.ref (.ref gov-res 'effective-configs) 'leaf/stateful) 'require-countermodels?) #t)
+
+      ;; 5. BUG-R53: non-string qualification, multi-module CST rejection, duplicate @quint-model,
+      ;;    empty SpanEdit fragments, duplicate overlay symbols, and State/init/rewritten-import composition
+      (check-equal? (quint-source-qualified? #f) #f)
+      (check-equal? (quint-source-qualified? 42) #f)
+      (def multi-mod-qnt "module a {\n  val x = 1\n}\nmodule b {\n  val y = 2\n}\n")
+      (check-exception (quint-cst-module-info multi-mod-qnt) true)
+      (check-exception (quint-span-append-decl simple-qnt "   ") true)
+      (check-exception (quint-span-strengthen-safety simple-qnt "") true)
+      (check-exception (quint-span-extend-step simple-qnt "  ") true)
+      (check-exception
+        (parse-quint-model-spec
+          "// @quint-model m1\n// @quint-model m2\nmodule m {\n  var x: int\n  action init = x' = 0\n  action step = x' = x\n  val safety = x >= 0\n}\n")
+        true)
+      ;; Overlay with duplicate internal symbol MUST fail closed
+      (def dup-ov-qnt "module ov_dup {\n  val h = 1\n  val h = 2\n}\n")
+      (check-exception (quint-span-compose-overlay simple-qnt dup-ov-qnt) true)
+      ;; Overlay adding State and init when base omits them MUST preserve both
+      (def stateless-base "module base_s {\n  import Foo.* from \"./foo\"\n  val ok = true\n}\n")
+      (def stateful-ov "module ov_s {\n  import Foo.* from \"./lib/foo\"\n  type State = { n: int }\n  var s: State\n  action init = s' = { n: 0 }\n  action step = s' = s\n  val safety = s.n >= 0\n}\n")
+      (def composed-res
+        (quint-span-compose-overlay stateless-base stateful-ov
+          import-rewriter: (lambda (p) (if (equal? p "./foo") "./lib/foo" p))))
+      (check-equal? (.get composed-res verified?) #t)
+      (def composed-src (.get composed-res source))
+      (check-equal? (quint-source-qualified? composed-src) #t)
+      (check-equal? (and (string-contains composed-src "type State") #t) #t)
+      (check-equal? (and (string-contains composed-src "action init") #t) #t)
+      ;; Post-rewrite duplicate import MUST NOT be emitted twice
+      (let* ((decls (quint-cst-declarations composed-src))
+             (imps (filter (lambda (d) (eq? (cdr (assq 'kind d)) 'ImportDeclaration)) decls)))
+        (check-equal? (length imps) 1)))))

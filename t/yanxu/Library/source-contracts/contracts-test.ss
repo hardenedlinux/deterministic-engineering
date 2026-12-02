@@ -432,7 +432,17 @@
           (check-exception
             (.call plan-library plan cbmc-exec
                    (.cc (.get profiles capacity-body) 'inputs '("unrelated.h")))
-            true))))))
+            true)
+          ;; BUG-R53: contract-plan rejects CLI flag injection, absolute paths & traversal in units/inputs
+          (for-each
+            (lambda (bad-unit)
+              (check-exception
+                (.call plan-library plan cbmc-exec
+                       (.cc (.get profiles capacity-body)
+                            'units (list bad-unit)
+                            'inputs (list bad-unit)))
+                true))
+            '("--no-bounds-check" "/etc/passwd" "../evil.c" "C:/Windows/win.c" "a\\b.c")))))))
 
 
 (def source-contract-tool-closure-test
