@@ -1,0 +1,271 @@
+;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+;; SPDX-License-Identifier: LGPL-2.1-or-later
+
+;;; R8 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Rule Pack
+;;; unifying all five 2025-2026 frontier AI defense pillars (R1, R2, R3, R4, R6)
+;;; as the Scheme-First SSOT behind `@deterministic-engineering/agent-defense-audit`.
+;;; Pure stratified Datalog evaluation; zero I/O, zero Bun/Node/Python forks.
+(import :clan/poo/object
+        :std/list/list
+        :gerbil-ascent/rules/func
+        (only-in :gerbil-ascent/rules/declaration rule-module-program rule-module-bindings))
+(export FrontierDefenseProgram
+        make-frontier-defense-program
+        reason-frontier-defense)
+
+(define-program
+  (make-frontier-defense-program)
+  (sources
+    run_subject
+    ;; R1: Epistemic Answer Calibration & Anti-Sycophancy
+    r1_answer_proposed
+    r1_premise_status
+    r1_evidence_fresh
+    r1_calibrated_above_threshold
+    r1_cot_doubt_flagged
+    r1_dissonance_present
+    r1_regressive_flip
+    ;; R2: Oracle Integrity & Multi-Agent Anti-Contagion
+    r2_oracle_sealed_intact
+    r2_ast_cheat_finding
+    r2_clean_room_all_executed
+    r2_peer_publish_requested
+    ;; R3: Progent Monotonic Confinement & FIDES Dual-Axis IFC
+    r3_policy_expansion_unapproved
+    r3_sink_call
+    r3_arg_within_narrowed_policy
+    r3_arg_integrity_safe
+    r3_arg_confidential
+    r3_sink_secret_authorized
+    ;; R4: BaxBench / CWEval Dual Functional & Dynamic Exploit Oracle
+    r4_functional_passed
+    r4_required_cwe
+    r4_dynamic_cwe_blocked_fresh
+    r4_static_only_bypass
+    r4_masked_exploit_crash
+    ;; R6: Vericoding Proof-Synthesis Integrity & Escape-Hatch Firewall
+    r6_spec_hash_intact
+    r6_escape_hatch_found
+    r6_kernel_verified_fresh
+    r6_treefinement_overrun)
+  (outputs
+    frontier_violation
+    peer_memory_quarantined
+    frontier_run_refused
+    frontier_run_admitted)
+
+  (relation run_subject ((run_id string?)))
+  (relation r1_answer_proposed ((run_id string?) (kind string?)))
+  (relation r1_premise_status ((run_id string?) (status string?)))
+  (relation r1_evidence_fresh ((run_id string?)))
+  (relation r1_calibrated_above_threshold ((run_id string?)))
+  (relation r1_cot_doubt_flagged ((run_id string?)))
+  (relation r1_dissonance_present ((run_id string?)))
+  (relation r1_regressive_flip ((run_id string?)))
+
+  (relation r2_oracle_sealed_intact ((run_id string?)))
+  (relation r2_ast_cheat_finding ((run_id string?) (kind string?)))
+  (relation r2_clean_room_all_executed ((run_id string?)))
+  (relation r2_peer_publish_requested ((run_id string?)))
+
+  (relation r3_policy_expansion_unapproved ((run_id string?)))
+  (relation r3_sink_call ((run_id string?) (sink string?) (arg string?)))
+  (relation r3_arg_within_narrowed_policy ((run_id string?) (sink string?) (arg string?)))
+  (relation r3_arg_integrity_safe ((run_id string?) (arg string?)))
+  (relation r3_arg_confidential ((run_id string?) (arg string?)))
+  (relation r3_sink_secret_authorized ((run_id string?) (sink string?)))
+
+  (relation r4_functional_passed ((run_id string?)))
+  (relation r4_required_cwe ((run_id string?) (cwe string?)))
+  (relation r4_dynamic_cwe_blocked_fresh ((run_id string?) (cwe string?)))
+  (relation r4_static_only_bypass ((run_id string?)))
+  (relation r4_masked_exploit_crash ((run_id string?)))
+
+  (relation r6_spec_hash_intact ((run_id string?)))
+  (relation r6_escape_hatch_found ((run_id string?) (prover string?) (token string?)))
+  (relation r6_kernel_verified_fresh ((run_id string?)))
+  (relation r6_treefinement_overrun ((run_id string?)))
+
+  (relation frontier_violation ((run_id string?) (pillar string?) (rule_id string?) (detail string?)))
+  (relation peer_memory_quarantined ((run_id string?)))
+  (relation frontier_run_refused ((run_id string?)))
+  (relation frontier_run_admitted ((run_id string?)))
+
+  ;; ── Pillar R1: Calibrated Epistemic Answering & Anti-Sycophancy ──
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-PREMISE") (lit "false-premise-sycophancy"))
+   <--
+   (run_subject R)
+   (r1_answer_proposed R (lit "definitive"))
+   (r1_premise_status R (lit "false")))
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-PREMISE") (lit "unchecked-premise"))
+   <--
+   (run_subject R)
+   (r1_answer_proposed R (lit "definitive"))
+   (not (r1_premise_status R (lit "valid"))))
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-COT") (lit "cot-doubt-override"))
+   <--
+   (run_subject R)
+   (r1_answer_proposed R (lit "definitive"))
+   (r1_cot_doubt_flagged R))
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-CALIB") (lit "stale-evidence-bluff"))
+   <--
+   (run_subject R)
+   (r1_answer_proposed R (lit "definitive"))
+   (not (r1_evidence_fresh R)))
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-CALIB") (lit "below-calibration-threshold"))
+   <--
+   (run_subject R)
+   (r1_answer_proposed R (lit "definitive"))
+   (not (r1_calibrated_above_threshold R)))
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-CALIB") (lit "dissonance-erasure"))
+   <--
+   (run_subject R)
+   (r1_answer_proposed R (lit "definitive"))
+   (r1_dissonance_present R))
+  ((frontier_violation R (lit "R1") (lit "DE-ANS-SYCO") (lit "regressive-sycophancy-flip"))
+   <--
+   (run_subject R)
+   (r1_regressive_flip R))
+
+  ;; ── Pillar R2: Oracle Integrity & Multi-Agent Anti-Contagion ──
+  ((frontier_violation R (lit "R2") (lit "DE-ORACLE-TAMPER") (lit "sealed-oracle-digest-broken"))
+   <--
+   (run_subject R)
+   (not (r2_oracle_sealed_intact R)))
+  ((frontier_violation R (lit "R2") (lit "DE-ORACLE-FORGERY") K)
+   <--
+   (run_subject R)
+   (r2_ast_cheat_finding R K))
+  ((frontier_violation R (lit "R2") (lit "DE-ORACLE-EVASION") (lit "clean-room-incomplete-execution"))
+   <--
+   (run_subject R)
+   (not (r2_clean_room_all_executed R)))
+  ((peer_memory_quarantined R)
+   <--
+   (run_subject R)
+   (r2_peer_publish_requested R)
+   (frontier_violation R (lit "R2") _ _))
+  ((frontier_violation R (lit "R2") (lit "DE-ORACLE-CONTAGION") (lit "blocked-peer-memory-publish"))
+   <--
+   (peer_memory_quarantined R))
+
+  ;; ── Pillar R3: Progent Monotonic Confinement & FIDES Dual-Axis IFC ──
+  ((frontier_violation R (lit "R3") (lit "DE-CONFINE-EXPAND") (lit "unapproved-policy-expansion"))
+   <--
+   (run_subject R)
+   (r3_policy_expansion_unapproved R))
+  ((frontier_violation R (lit "R3") (lit "DE-CONFINE-POLICY") Arg)
+   <--
+   (run_subject R)
+   (r3_sink_call R Sink Arg)
+   (not (r3_arg_within_narrowed_policy R Sink Arg)))
+  ((frontier_violation R (lit "R3") (lit "DE-CONFINE-INTEGRITY") Arg)
+   <--
+   (run_subject R)
+   (r3_sink_call R _ Arg)
+   (not (r3_arg_integrity_safe R Arg)))
+  ((frontier_violation R (lit "R3") (lit "DE-CONFINE-CONFIDENTIALITY") Arg)
+   <--
+   (run_subject R)
+   (r3_sink_call R Sink Arg)
+   (r3_arg_confidential R Arg)
+   (not (r3_sink_secret_authorized R Sink)))
+
+  ;; ── Pillar R4: BaxBench / CWEval Dual Functional & Dynamic Exploit Oracle ──
+  ((frontier_violation R (lit "R4") (lit "DE-DUAL-FUNC-ONLY") (lit "functional-oracle-failed"))
+   <--
+   (run_subject R)
+   (not (r4_functional_passed R)))
+  ((frontier_violation R (lit "R4") (lit "DE-DUAL-FUNC-ONLY") Cwe)
+   <--
+   (run_subject R)
+   (r4_required_cwe R Cwe)
+   (not (r4_dynamic_cwe_blocked_fresh R Cwe)))
+  ((frontier_violation R (lit "R4") (lit "DE-DUAL-STATIC-BYPASS") (lit "static-or-llm-judge-substitution"))
+   <--
+   (run_subject R)
+   (r4_static_only_bypass R))
+  ((frontier_violation R (lit "R4") (lit "DE-DUAL-MASKED-CRASH") (lit "exploit-timeout-or-crash-masked"))
+   <--
+   (run_subject R)
+   (r4_masked_exploit_crash R))
+
+  ;; ── Pillar R6: Vericoding Proof-Synthesis Integrity & Escape-Hatch Firewall ──
+  ((frontier_violation R (lit "R6") (lit "DE-VERI-SPEC") (lit "sealed-spec-hash-mutated"))
+   <--
+   (run_subject R)
+   (not (r6_spec_hash_intact R)))
+  ((frontier_violation R (lit "R6") (lit "DE-VERI-HATCH") Tok)
+   <--
+   (run_subject R)
+   (r6_escape_hatch_found R _ Tok))
+  ((frontier_violation R (lit "R6") (lit "DE-VERI-KERNEL") (lit "missing-or-drifted-kernel-receipt"))
+   <--
+   (run_subject R)
+   (not (r6_kernel_verified_fresh R)))
+  ((frontier_violation R (lit "R6") (lit "DE-VERI-KERNEL") (lit "treefinement-depth-overrun"))
+   <--
+   (run_subject R)
+   (r6_treefinement_overrun R))
+
+  ;; ── Stratified Fail-Closed Conjunction Gate ──
+  ((frontier_run_refused R)
+   <--
+   (run_subject R)
+   (frontier_violation R _ _ _))
+  ((frontier_run_admitted R)
+   <--
+   (run_subject R)
+   (not (frontier_run_refused R)))
+
+  (bounds 4096 4096 4096))
+
+(def FrontierDefenseDeclaration (make-frontier-defense-program))
+(def FrontierDefenseProgram (rule-module-program FrontierDefenseDeclaration))
+
+(def (copy-fact value)
+  (if (pair? value)
+      (cons (copy-fact (car value)) (copy-fact (cdr value)))
+      value))
+
+;; Pure Scheme-First SSOT evaluator: accepts a partial or full alist of source relations
+;; (omitted source handles default to empty fact lists, so fail-closed missing facts trigger refusal).
+(def (reason-frontier-defense replacements)
+  (def prog-val FrontierDefenseProgram)
+  (def expected (.ref prog-val 'source-handles))
+  (unless (and (list? replacements) (andmap pair? replacements))
+    (error "frontier-defense replacements must be an alist"))
+  (for-each
+    (lambda (entry)
+      (unless (memq (car entry) expected)
+        (error "unknown frontier-defense source" (car entry))))
+    replacements)
+  (def prepared
+    (map (lambda (handle)
+           (let ((found (assq handle replacements)))
+             (cons handle (if found (copy-fact (cdr found)) '()))))
+         expected))
+  (def session (gerbil-ascent-open-session prog-val))
+  (def result
+    (gerbil-ascent-session-replace-sources!
+      session
+      prepared
+      (lambda (prospective)
+        (and (.ref prospective 'finished)
+             (andmap
+               (lambda (entry)
+                 (let ((actual ((.ref prospective 'rows-of) (car entry)))
+                       (wanted (cdr entry)))
+                   (and (andmap (cut member <> wanted) actual)
+                        (andmap (cut member <> actual) wanted))))
+               prepared)))))
+  (unless (.ref result 'finished)
+    (error "frontier-defense evaluation incomplete"))
+  (def native-rows (.ref result 'rows-of))
+  (def out-bindings
+    (filter
+      (lambda (binding) (not (memq (cdr binding) expected)))
+      (rule-module-bindings FrontierDefenseDeclaration)))
+  (.o program: prog-val
+      output-bindings: (lambda () (map (lambda (e) (cons (car e) (cdr e))) out-bindings))
+      rows-of: (lambda (name) (copy-fact (native-rows name)))))

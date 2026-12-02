@@ -8,7 +8,9 @@
 ;;; Pure declarations; zero I/O or process launch.
 (import :clan/poo/object
         (only-in :clan/poo/type define-type Any Object Type Symbol Bool List Or Exactly Record)
-        (only-in :deterministic-engineering/types LibraryNonemptyString)
+        (only-in :deterministic-engineering/types
+                 LibraryNonemptyString
+                 LibraryImageProfileContract)
         (only-in :deterministic-engineering/library/defensive-boundaries/types
                  DefensivePathologyType PremiseMutabilityType))
 (export GuardWitnessKindType
@@ -86,5 +88,8 @@
             reason-policy-coevolution: [Any]
             meta-audit-program: [Any]
             reason-meta-audit: [Any]
+            frontier-defense-program: [Any]
+            reason-frontier: [Any]
+            image-profile: [LibraryImageProfileContract optional: #t]
             contracts: [Object])
     'identity 'defensive-governance/scope))

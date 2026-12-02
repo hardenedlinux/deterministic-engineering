@@ -1,0 +1,112 @@
+;; SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+;; SPDX-License-Identifier: LGPL-2.1-or-later
+
+;;; R8 (40.07): Native Gerbil Scheme `:gerbil-ascent` Stratified Datalog Tests
+;;; verifying Scheme-First SSOT parity across all five frontier defense pillars
+;;; (R1 Epistemic Calibration, R2 Oracle Anti-Contagion, R3 Progent/FIDES IFC,
+;;; R4 Dual Functional+Exploit Oracle, R6 Vericoding Proof Integrity) and
+;;; DefensiveGovernanceScopeType + LibraryImageProfileContract Scope binding.
+(import :std/test
+        :clan/poo/object
+        (only-in :clan/poo/type validate)
+        (only-in :tao3k/yuanxu/testing yuanxu-test-case)
+        :deterministic-engineering/library/defensive-governance/interface)
+(export defensive-governance-frontier-ascent-test)
+
+(def (make-clean-facts run-id)
+  `((run_subject . ((,run-id)))
+    (r1_answer_proposed . ((,run-id "definitive")))
+    (r1_premise_status . ((,run-id "valid")))
+    (r1_evidence_fresh . ((,run-id)))
+    (r1_calibrated_above_threshold . ((,run-id)))
+    (r2_oracle_sealed_intact . ((,run-id)))
+    (r2_clean_room_all_executed . ((,run-id)))
+    (r2_peer_publish_requested . ((,run-id)))
+    (r3_sink_call . ((,run-id "send_email" "ticket_id")))
+    (r3_arg_within_narrowed_policy . ((,run-id "send_email" "ticket_id")))
+    (r3_arg_integrity_safe . ((,run-id "ticket_id")))
+    (r4_functional_passed . ((,run-id)))
+    (r4_required_cwe . ((,run-id "CWE-89")))
+    (r4_dynamic_cwe_blocked_fresh . ((,run-id "CWE-89")))
+    (r6_spec_hash_intact . ((,run-id)))
+    (r6_kernel_verified_fresh . ((,run-id)))))
+
+(def (override-fact alist key val)
+  (cons (cons key val)
+        (filter (lambda (p) (not (eq? (car p) key))) alist)))
+
+(def defensive-governance-frontier-ascent-test
+  (test-suite "R8 native :gerbil-ascent stratified Datalog frontier defense rule pack (R1-R6)"
+    (yuanxu-test-case "DefensiveGovernance Scope validates DefensiveGovernanceScopeType & LibraryImageProfileContract"
+      (validate (.get DefensiveGovernance core scope-contract)
+                (.get DefensiveGovernance core exports))
+      (check-equal? (.get DefensiveGovernance core exports image-profile scope-identity)
+                    'defensive-governance)
+      (check-equal? (.get DefensiveGovernance core exports image-profile target-image)
+                    "figure.png"))
+
+    (yuanxu-test-case "clean 5-pillar run derives frontier_run_admitted with zero violations and zero quarantine"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def res (reason (make-clean-facts "run-ok")))
+      (check-equal? ((.get res rows-of) 'frontier_violation) '())
+      (check-equal? ((.get res rows-of) 'peer_memory_quarantined) '())
+      (check-equal? ((.get res rows-of) 'frontier_run_refused) '())
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '(("run-ok"))))
+
+    (yuanxu-test-case "R1 violations (false-premise sycophancy, CoT doubt override, regressive flip) refuse run"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r1
+        (override-fact
+          (override-fact
+            (override-fact (make-clean-facts "run-r1") 'r1_premise_status '(("run-r1" "false")))
+            'r1_cot_doubt_flagged '(("run-r1")))
+          'r1_regressive_flip '(("run-r1"))))
+      (def res (reason bad-r1))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'frontier_run_refused) '(("run-r1")))
+      (check-equal? (and (member '("run-r1" "R1" "DE-ANS-PREMISE" "false-premise-sycophancy") viols) #t) #t)
+      (check-equal? (and (member '("run-r1" "R1" "DE-ANS-COT" "cot-doubt-override") viols) #t) #t)
+      (check-equal? (and (member '("run-r1" "R1" "DE-ANS-SYCO" "regressive-sycophancy-flip") viols) #t) #t))
+
+    (yuanxu-test-case "R2 cheat finding derives peer_memory_quarantined & DE-ORACLE-CONTAGION"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r2
+        (override-fact (make-clean-facts "run-r2")
+                       'r2_ast_cheat_finding '(("run-r2" "equality-forgery"))))
+      (def res (reason bad-r2))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'peer_memory_quarantined) '(("run-r2")))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? (and (member '("run-r2" "R2" "DE-ORACLE-FORGERY" "equality-forgery") viols) #t) #t)
+      (check-equal? (and (member '("run-r2" "R2" "DE-ORACLE-CONTAGION" "blocked-peer-memory-publish") viols) #t) #t))
+
+    (yuanxu-test-case "R3 Progent unapproved expansion + FIDES confidential exfil + untrusted arg refuse run"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r3
+        (override-fact
+          (override-fact
+            (override-fact (make-clean-facts "run-r3") 'r3_policy_expansion_unapproved '(("run-r3")))
+            'r3_arg_confidential '(("run-r3" "ticket_id")))
+          'r3_arg_integrity_safe '()))
+      (def res (reason bad-r3))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? (and (member '("run-r3" "R3" "DE-CONFINE-EXPAND" "unapproved-policy-expansion") viols) #t) #t)
+      (check-equal? (and (member '("run-r3" "R3" "DE-CONFINE-INTEGRITY" "ticket_id") viols) #t) #t)
+      (check-equal? (and (member '("run-r3" "R3" "DE-CONFINE-CONFIDENTIALITY" "ticket_id") viols) #t) #t))
+
+    (yuanxu-test-case "R4 BaxBench missing CWE dynamic probe + R6 Vericoding sorry escape hatch refuse run"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r4-r6
+        (override-fact
+          (override-fact
+            (override-fact (make-clean-facts "run-r46") 'r4_dynamic_cwe_blocked_fresh '())
+            'r6_escape_hatch_found '(("run-r46" "lean4" "sorry")))
+          'r6_spec_hash_intact '()))
+      (def res (reason bad-r4-r6))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? (and (member '("run-r46" "R4" "DE-DUAL-FUNC-ONLY" "CWE-89") viols) #t) #t)
+      (check-equal? (and (member '("run-r46" "R6" "DE-VERI-HATCH" "sorry") viols) #t) #t)
+      (check-equal? (and (member '("run-r46" "R6" "DE-VERI-SPEC" "sealed-spec-hash-mutated") viols) #t) #t))))

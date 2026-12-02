@@ -4,7 +4,8 @@
 (import (only-in :clan/poo/object .def .o)
         "types.ss"
         "objects.ss"
-        "func.ss")
+        "func.ss"
+        "frontier-ascent.ss")
 (export DefensiveGovernance)
 
 (.def DefensiveGovernance
@@ -34,6 +35,28 @@
         reason-policy-coevolution: reason-hot-policy-coevolution
         meta-audit-program: DurableGovernanceMetaAuditProgram
         reason-meta-audit: reason-durable-governance-meta-audit
+        frontier-defense-program: FrontierDefenseProgram
+        reason-frontier: reason-frontier-defense
+        image-profile:
+        (.o scope-identity: 'defensive-governance
+            layout-archetype: 'multi-panel-paper
+            explanation-depth: 'mechanism-principle
+            mechanism-primitives:
+            '("Stratified :gerbil-ascent Datalog fixpoint unifying R1, R2, R3, R4, and R6 EDB fact tables"
+              "Derived frontier_violation(run, pillar, rule, detail) & peer_memory_quarantined(run) IDB relations"
+              "Stratified negation frontier_run_admitted(R) <-- run_subject(R), not(frontier_run_refused(R)) as Scheme-First SSOT")
+            gallery-commit: "52f0bb05681c49798af2d05795b029023827fcae"
+            reference-ids: '("icml2025-1070" "neurips2024-2813" "iclr2023-0646" "neurips2025-0408")
+            target-image: "figure.png"
+            profile-file: "figure.profile.json"
+            visual:
+            (.o style: 'schematic
+                text-density: 'minimal
+                metaphor-mode: 'literal
+                color-mood: 'academic-pastel
+                layout-archetype: 'multi-panel-paper
+                explanation-depth: 'mechanism-principle
+                max-words-per-label: 4))
         contracts: (.o witness-kind: GuardWitnessKindType
                        guard-admission: GuardAdmissionFiveTupleType
                        hallucination-class: AgentHallucinationClassType

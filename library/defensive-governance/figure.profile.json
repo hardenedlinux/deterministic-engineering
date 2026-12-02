@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "defensive-governance",
+  "scopeKind": "module",
+  "subjectPath": "defensive-governance",
+  "targetImage": "figure.png",
+  "imageSHA256": "33d99c3e69e805fb65a9cc1f38181720e49af3c9b094ad0fa9713c25bd6764f5",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Stratified :gerbil-ascent Datalog fixpoint unifying R1, R2, R3, R4, and R6 EDB fact tables",
+    "Derived frontier_violation(run, pillar, rule, detail) & peer_memory_quarantined(run) IDB relations",
+    "Stratified negation frontier_run_admitted(R) <-- run_subject(R), not(frontier_run_refused(R)) as Scheme-First SSOT"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "212bc722d6c54ad5e188e2e884884ecd5a50405b394aa692e5c29a15aa2a5f96",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-2813",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "conceptual",
+        "title": "Compact Proofs of Model Performance via Mechanistic Interpretability",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/90e73f3cf1a6c84c723a2e8b7fb2b2c1-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2813.jpg",
+        "sha256": "78a93010e8bd0035b8d3dfa2382b510c9392597758fe38a828eaa12650e10106",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-1623",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "pipeline",
+        "title": "Optimized Feature Generation for Tabular Data via LLMs with Decision Tree Reasoning",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/a7ebe2e8d8cfd2fcec6cd77f9e6fd34d-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-1623.jpg",
+        "sha256": "907fa74823dcd9b01ed6029b31639795737ce0b6010d69016d3ccb4afe138251",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "Stratified :gerbil-ascent Datalog fixpoint unifying R1, R2, R3, R4, and R6 EDB fact tables",
+      "Derived frontier_violation(run, pillar, rule, detail) & peer_memory_quarantined(run) IDB relations",
+      "Stratified negation frontier_run_admitted(R) <-- run_subject(R), not(frontier_run_refused(R)) as Scheme-First SSOT"
+    ]
+  },
+  "styleGrammar": {
+    "name": "POPL/OOPSLA 3-Stratum Stratified Datalog Fixpoint Architecture Grammar",
+    "sourceProfile": {
+      "venues": [
+        "icml",
+        "neurips",
+        "iclr"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "neurips2024-2813",
+        "iclr2023-0646",
+        "neurips2024-1623"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Three stacked top-to-bottom horizontal Datalog strata: Stratum 0 EDB relation boxes (R1/R2/R3/R4/R6) -> Stratum 1 monotonic IDB fixpoint (frontier_violation, peer_memory_quarantined) -> Stratum 2 stratified negation cut (frontier_run_refused vs frontier_run_admitted)",
+      "panelCount": 3,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with full-width pastel stratum bands and dashed horizontal stratification cut line"
+    },
+    "visualMetaphor": "Three-tier Datalog stratification diagram with explicit dashed Stratified Negation Cut separating monotonic IDB derivation from negated admission verdict",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title and Stratum 0/1/2 headers, crisp monospace Datalog relation signatures with underscores",
+      "labelStyle": "High-contrast charcoal ink monospace predicates without truncation",
+      "calloutStyle": "Crimson frontier_run_refused box and double-bordered emerald frontier_run_admitted box joined by dashed Stratified Negation Cut arrow"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F8FAFC",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white base; light cobalt Stratum 0 EDB, light amber Stratum 1 IDB, light emerald Stratum 2 Verdict; crimson strictly for frontier_run_refused"
+    },
+    "elements": {
+      "containerStyle": "Full-width rounded stratum bands with crisp flat white internal Horn-clause boxes and dashed horizontal stratum separator",
+      "connectorStyle": "Orthogonal downward join bus from 5 EDB boxes into Stratum 1 and dashed horizontal Stratified Negation Cut arrow in Stratum 2",
+      "iconStyle": "Zero cartoon illustrations or decorative shields; pure formal logic-programming architecture",
+      "focalHighlight": "Dashed Stratified Negation Cut and double-bordered emerald frontier_run_admitted(R) <-- run_subject(R) & not(frontier_run_refused(R))"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or golden shields",
+      "No misspelled underscore relation names",
+      "No cycles across negation boundary"
+    ],
+    "rationale": "Module-level Scope figure (scopeKind: module) for library/defensive-governance depicting the authoritative Scheme-First :gerbil-ascent stratified Datalog fixpoint unifying R1-R6.",
+    "grammarSHA256": "489d38e1953d73f9627819cb954ff80c5470b547c9484b884edddf81922f4588"
+  },
+  "briefSHA256": "8ad5dc5a52ae3ea5e2da96ce116c102622c61b61cee76ecfb8a251daac63042c",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "f7c9dcfd25ff97fc103940fb8d975fa0fc774f0177ca6349e41fbc297460309e"
+}
