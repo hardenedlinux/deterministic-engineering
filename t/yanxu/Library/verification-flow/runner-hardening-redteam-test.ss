@@ -22,7 +22,12 @@
         :deterministic-engineering/library/verification-flow/attestation
         (only-in :deterministic-engineering/library/verification-flow/func
                  adapter-result->raw-receipt
+                 compute-expired-steps
+                 partition-parallel-frontier-waves
                  make-step-admitter)
+        (only-in :deterministic-engineering/library/verification-flow/rules
+                 reason-verification-evidence-admission
+                 reason-incremental-reuse)
         "../../../support/repo-paths.ss"
         "../../../support/offline-verifier/crypto.ss"
         "../../../support/offline-verifier/verify.ss"
@@ -407,4 +412,60 @@
                   ("replayValid" #t)
                   ("admitted" #t)))
           (def f-alias (make-signed-fleet-fixture (path-expand "fleet-alias.json" fleet-dir) k1 (list valid-sub sub-alias)))
-          (check-equal? (verify-fleet-offline f-alias tp) #f))))))
+          (check-equal? (verify-fleet-offline f-alias tp) #f))))
+
+    (yuanxu-test-case "BUG-R50: compute-expired-steps, frontier-waves, dup ASCENT handles, premise_verified & IR04/IR08 fail closed"
+      ;; 1. compute-expired-steps refuses negative/non-integer TTL or non-integer clock when TTL enabled
+      (check-equal? (compute-expired-steps '((s1 . 100)) 200 #f) '())
+      (check-equal? (throws? (lambda () (compute-expired-steps '((s1 . 100)) 200 -1))) #t)
+      (check-equal? (throws? (lambda () (compute-expired-steps '((s1 . 100)) 200 1.5))) #t)
+      (check-equal? (throws? (lambda () (compute-expired-steps '((s1 . 100)) #f 60))) #t)
+      ;; 2. partition-parallel-frontier-waves refuses duplicate step identities and unknown pending-names
+      (def st-a (.o identity: 'step-a family: (.o identity: 'de-quint)))
+      (def st-b (.o identity: 'step-b family: (.o identity: 'de-lean-poo)))
+      (check-equal? (throws? (lambda () (partition-parallel-frontier-waves (list st-a st-a) '()))) #t)
+      (check-equal? (throws? (lambda () (partition-parallel-frontier-waves (list st-a st-b) '() '("step-ghost")))) #t)
+      (check-equal? (partition-parallel-frontier-waves (list st-a st-b) '() '(step-a)) '(("step-a")))
+      ;; 3. ER03 premise_verified refuses mismatched step_evidence (O/M/K mismatch) or failed supporter step
+      (def er-base
+        '((subject_obligation . (("sub" "obl-cons" "unbounded-invariant")))
+          (method_allows_claim . (("de-quint" "bounded-interleaving")
+                                  ("de-lean-poo" "unbounded-invariant")))
+          (flow_step . (("s-sup" "sub" "obl-sup" "de-quint" "bounded-interleaving")
+                        ("s-cons" "sub" "obl-cons" "de-lean-poo" "unbounded-invariant")))
+          (step_requires_premise . (("s-cons" "p1")))
+          (step_supports_premise . (("s-sup" "p1")))
+          (step_evidence . (("s-sup" "wrong-obl" "de-quint" "bounded-interleaving" "pass" "forged")
+                            ("s-cons" "obl-cons" "de-lean-poo" "unbounded-invariant" "pass" "ok")))))
+      (def er-res (reason-verification-evidence-admission er-base))
+      (check-equal? ((.ref er-res 'rows-of) 'premise_verified) '())
+      (check-equal? (pair? ((.ref er-res 'rows-of) 'er03_unverified_premise)) #t)
+      (check-equal? ((.ref er-res 'rows-of) 'verification_admitted) '())
+      ;; Duplicate source handle in run-ascent-program fails closed
+      (check-equal? (throws? (lambda () (reason-verification-evidence-admission (cons (cons 'step_evidence '()) er-base)))) #t)
+      ;; 4. IR04/IR08 fail closed on unclassified (missing mutability) and M2 expired witnesses; M1 stays timeless
+      (def ir-src
+        '((flow_step . (("s-m1" "sub" "o1" "de-lean-poo" "unbounded-invariant")
+                        ("s-m2" "sub" "o2" "de-quint" "bounded-interleaving")
+                        ("s-untagged" "sub" "o3" "de-native-oracle" "os-sigkill-oracle")))
+          (flow_dag_edge . ())
+          (step_requires_premise . ())
+          (step_supports_premise . ())
+          (step_mutability . (("s-m1" "M1-immutable")
+                              ("s-m2" "M2-negative-domain")))
+          (reuse_policy . (("require-fresh-m3")))
+          (step_input_digest . ())
+          (cached_witness . (("s-m1" "o1" "de-lean-poo" "unbounded-invariant" "pass" "ok")
+                             ("s-m2" "o2" "de-quint" "bounded-interleaving" "pass" "ok")
+                             ("s-untagged" "o3" "de-native-oracle" "os-sigkill-oracle" "pass" "ok")))
+          (cached_witness_input . ())
+          (step_toolchain_fingerprint . ())
+          (cached_witness_toolchain . ())
+          (cached_witness_attested . ())
+          (cached_witness_expired . (("s-m1") ("s-m2") ("s-untagged")))))
+      (def ir-res (reason-incremental-reuse ir-src))
+      (def inv-rows ((.ref ir-res 'rows-of) 'step_invalidated))
+      (check-equal? ((.ref ir-res 'rows-of) 'step_reusable) '(("s-m1")))
+      (check-equal? (and (member '("s-m2" "IR08-witness-ttl-expired") inv-rows) #t) #t)
+      (check-equal? (and (member '("s-untagged" "IR04-unclassified-mutability-refresh") inv-rows) #t) #t)
+      (check-equal? (and (member '("s-untagged" "IR08-witness-ttl-expired") inv-rows) #t) #t))))

@@ -41,6 +41,12 @@
 
 (def (run-dag-ascent-program prog decl label replacements)
   (def expected (.ref prog 'source-handles))
+  (unless (and (list? replacements)
+               (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+               (= (length replacements) (length (delete-duplicates/hash (map car replacements))))
+               (andmap (lambda (entry) (and (memq (car entry) expected) #t)) replacements)
+               (andmap (lambda (handle) (and (assq handle replacements) #t)) expected))
+    (error (string-append label " replacements must be a complete, duplicate-free symbol alist")))
   (def prepared (map (lambda (entry) (cons (car entry) (copy-dag-fact (cdr entry)))) replacements))
   (def session (gerbil-ascent-open-session prog))
   (def result

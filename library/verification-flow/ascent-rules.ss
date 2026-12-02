@@ -230,7 +230,9 @@
   ((premise_verified P)
    <--
    (step_supports_premise SupStep P)
-   (step_evidence SupStep _ _ _ (lit "pass") _))
+   (flow_step SupStep _ O M K)
+   (step_evidence SupStep O M K (lit "pass") _)
+   (not (er02_failed_step _ SupStep _)))
 
   ;; ER01: declared obligation lacks passing runtime evidence from its step.
   ((er01_missing_evidence S O K)
@@ -388,11 +390,16 @@
    (flow_dag_edge From To)
    (step_invalidated From _))
 
-  ;; IR04: M3 mutable-root boundary cannot claim M1 immutable cache reuse when fresh M3 policy is set.
+  ;; IR04: M3 mutable-root (and unclassified/missing mutability) cannot claim M1 cache reuse when fresh M3 policy is set.
   ((step_invalidated Step (lit "IR04-m3-mutable-root-refresh"))
    <--
    (flow_step Step _ _ _ _)
    (step_mutability Step (lit "M3-mutable-root"))
+   (reuse_policy (lit "require-fresh-m3")))
+  ((step_invalidated Step (lit "IR04-unclassified-mutability-refresh"))
+   <--
+   (flow_step Step _ _ _ _)
+   (not (step_mutability Step _))
    (reuse_policy (lit "require-fresh-m3")))
 
   ;; IR05: verifier toolchain, compiler, or host OS/arch drift invalidates cached proofs.
@@ -417,12 +424,12 @@
    (step_supports_premise SupStep P)
    (step_invalidated SupStep _))
 
-  ;; IR08: M3-mutable-root empirical witnesses expire after their bounded freshness TTL
-  ;;       (prevents replay of stale yet legitimately signed OS oracle receipts; M1 proofs are timeless).
+  ;; IR08: any non-M1 empirical witness expires after its bounded freshness TTL
+  ;;       (prevents replay of stale yet legitimately signed OS oracle or unclassified receipts; M1 proofs are timeless).
   ((step_invalidated Step (lit "IR08-witness-ttl-expired"))
    <--
    (flow_step Step _ _ _ _)
-   (step_mutability Step (lit "M3-mutable-root"))
+   (not (step_mutability Step (lit "M1-immutable")))
    (cached_witness_expired Step))
 
   ;; Partition every declared step into exactly pending or reusable.

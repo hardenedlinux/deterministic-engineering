@@ -9,6 +9,7 @@
 (import
   :clan/poo/object
   (only-in :clan/poo/type validate element?)
+  (only-in :std/list/list delete-duplicates/hash)
   :gerbil-ascent/program/session
   (only-in :gerbil-ascent/rules/declaration rule-module-bindings)
   (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
@@ -134,7 +135,13 @@
 ;; and `ttl-seconds` (or #f when TTL disabled), returns list of expired step-name strings
 ;; (also rejects future-dated timestamps where issued-epoch > now-epoch).
 (def (compute-expired-steps issued-alist now-epoch ttl-seconds)
-  (if (and (exact-integer? ttl-seconds) (>= ttl-seconds 0) (exact-integer? now-epoch))
+  (cond
+   ((not ttl-seconds) '())
+   ((not (and (exact-integer? ttl-seconds) (>= ttl-seconds 0)))
+    (error "compute-expired-steps: ttl-seconds must be #f or a non-negative exact integer" ttl-seconds))
+   ((not (exact-integer? now-epoch))
+    (error "compute-expired-steps: now-epoch must be an exact integer when TTL is enabled" now-epoch))
+   (else
     (filter-map
       (lambda (entry)
         (def st (sym->str (car entry)))
@@ -143,8 +150,7 @@
                  (> issued now-epoch)
                  (> (- now-epoch issued) ttl-seconds))
              st))
-      issued-alist)
-    '()))
+      issued-alist))))
 
 ;; Pure Multi-Key Trust Store admission predicate (delegates to zero-dependency `attestation.ss`).
 (def (trust-store-key-admitted? trust-store key-id)
@@ -160,9 +166,18 @@
 ;; Returns a list of waves, where each wave is a list of step-name strings safe to run concurrently.
 (def (partition-parallel-frontier-waves steps dag-edges (pending-names #f))
   (def all-names (map (lambda (st) (symbol->string (.get st identity))) steps))
+  (unless (= (length all-names) (length (delete-duplicates/hash all-names)))
+    (error "partition-parallel-frontier-waves: duplicate step identities" all-names))
+  (def norm-pending (and pending-names (map sym->str pending-names)))
+  (when norm-pending
+    (for-each
+      (lambda (p)
+        (unless (member p all-names)
+          (error "partition-parallel-frontier-waves: unknown pending step name" p)))
+      norm-pending))
   (def active-names
-    (if pending-names
-      (filter (lambda (n) (and (member n pending-names) #t)) all-names)
+    (if norm-pending
+      (filter (lambda (n) (and (member n norm-pending) #t)) all-names)
       all-names))
   (def (in-active? n) (and (member n active-names) #t))
   (def family-by-name
@@ -253,8 +268,10 @@
 
 (def (run-ascent-program prog decl label replacements)
   (def expected (.ref prog 'source-handles))
-  (unless (and (list? replacements) (andmap pair? replacements))
-    (error (string-append label " replacements must be an alist")))
+  (unless (and (list? replacements)
+               (andmap (lambda (entry) (and (pair? entry) (symbol? (car entry)))) replacements)
+               (= (length replacements) (length (delete-duplicates/hash (map car replacements)))))
+    (error (string-append label " replacements must be a duplicate-free symbol alist")))
   (for-each
     (lambda (entry)
       (unless (memq (car entry) expected)
