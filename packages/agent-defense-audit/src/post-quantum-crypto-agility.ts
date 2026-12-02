@@ -19,12 +19,39 @@
  *      non-reuse, Lamport preimage + Merkle leaf authentication, AND Ed25519 signature.
  */
 
-import {createHash, generateKeyPairSync, randomBytes, sign, verify, type KeyObject} from 'node:crypto';
+import {
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  sign,
+  timingSafeEqual,
+  verify,
+  type KeyObject,
+} from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+import {parseEd25519PublicKey} from './transparency-log-equivocation.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
+const STRICT_SHA256_HEX_RE = /^[0-9a-fA-F]{64}$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+function verifyClassicalEd25519HexStrict(
+  publicKeyPem: string,
+  message: Buffer,
+  signatureHex: string,
+): {kind: 'Proven'} | {kind: 'Refuted'; reason: string} {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(signatureHex)) {
+    return {kind: 'Refuted', reason: 'malformed-signature-hex'};
+  }
+  const parsed = parseEd25519PublicKey(publicKeyPem);
+  if (parsed.kind !== 'Proven') return parsed;
+  const ok = verify(null, message, parsed.keyObj, Buffer.from(signatureHex, 'hex'));
+  return ok ? {kind: 'Proven'} : {kind: 'Refuted', reason: 'signature-mismatch'};
+}
 
 export type CryptoSuiteId =
   | 'legacy-sha1'
@@ -90,18 +117,48 @@ function buildPqMerkleAuthPath(
   return path;
 }
 
+/**
+ * Verifies Lamport OTS leaf Merkle authentication path AND cryptographically binds
+ * `otsLeafIndex` and `otsPoolSize` to the exact path directions and tree depth (BUG-R72).
+ * Prevents OTS leaf-reuse bypass via mutating `envelope.otsLeafIndex` on a replayed envelope!
+ */
 function verifyPqMerkleAuthPath(
   leafHashHex: string,
+  leafIndex: number,
+  otsPoolSize: number,
   authPath: ReadonlyArray<{side: 'left' | 'right'; siblingHex: string}>,
   expectedRootHex: string,
 ): boolean {
+  if (
+    !Number.isSafeInteger(otsPoolSize) ||
+    otsPoolSize < 1 ||
+    !Number.isSafeInteger(leafIndex) ||
+    leafIndex < 0 ||
+    leafIndex >= otsPoolSize ||
+    !STRICT_LOWER_SHA256_HEX_RE.test(expectedRootHex)
+  ) {
+    return false;
+  }
   let acc = leafHashHex;
-  for (const step of authPath) {
+  let idx = leafIndex;
+  let levelLen = otsPoolSize;
+  let stepIdx = 0;
+  while (levelLen > 1) {
+    if (stepIdx >= authPath.length) return false;
+    const step = authPath[stepIdx]!;
+    const expectedSide: 'left' | 'right' = idx % 2 === 1 ? 'left' : 'right';
+    if (step.side !== expectedSide || !STRICT_LOWER_SHA256_HEX_RE.test(step.siblingHex)) {
+      return false;
+    }
     const left = step.side === 'left' ? step.siblingHex : acc;
     const right = step.side === 'left' ? acc : step.siblingHex;
     acc = sha256Digest({domain: 'b17-pq-node-v1', left, right});
+    levelLen = Math.ceil(levelLen / 2);
+    idx = Math.floor(idx / 2);
+    stepIdx += 1;
   }
-  return acc === expectedRootHex;
+  if (stepIdx !== authPath.length) return false;
+  return timingSafeEqual(Buffer.from(acc, 'hex'), Buffer.from(expectedRootHex, 'hex'));
 }
 
 interface LamportLeafSecret {
@@ -164,9 +221,16 @@ export type HybridPqVerificationVerdict =
       detail: string;
     };
 
+/**
+ * Unambiguous length-prefixed domain-bound digest (BUG-R72): prevents `::` delimiter
+ * collisions between `domainTag` and `payloadDigestHex`.
+ */
 function computeDomainBoundDigest(domainTag: string, payloadDigestHex: string): Buffer {
   return createHash('sha256')
-    .update(`b17-hybrid-v1::${domainTag}::${payloadDigestHex}`, 'utf8')
+    .update(
+      `b17-hybrid-v1|${domainTag.length}:${domainTag}|${payloadDigestHex.length}:${payloadDigestHex}`,
+      'utf8',
+    )
     .digest();
 }
 
@@ -292,7 +356,9 @@ export function verifyHybridPqSignatureOffline(params: {
 }): HybridPqVerificationVerdict {
   const {envelope, policy} = params;
 
-  // 1. Deprecated suite & anti-algorithm-downgrade floor:
+  // 1. Deprecated suite & anti-algorithm-downgrade floor (BUG-R72):
+  //    Uses hasOwnProperty + Number.isSafeInteger to defeat prototype suiteId ("toString")
+  //    and NaN minRequiredSuiteLevel bypasses!
   if (policy.deprecatedSuites.includes(envelope.suiteId)) {
     return {
       kind: 'Refuted',
@@ -300,8 +366,14 @@ export function verifyHybridPqSignatureOffline(params: {
       detail: `Suite '${envelope.suiteId}' is deprecated`,
     };
   }
-  const offeredLevel = SUITE_SECURITY_LEVELS[envelope.suiteId] ?? -1;
-  if (offeredLevel < policy.minRequiredSuiteLevel) {
+  const offeredLevel = Object.prototype.hasOwnProperty.call(SUITE_SECURITY_LEVELS, envelope.suiteId)
+    ? SUITE_SECURITY_LEVELS[envelope.suiteId]
+    : -1;
+  if (
+    !Number.isSafeInteger(policy.minRequiredSuiteLevel) ||
+    policy.minRequiredSuiteLevel < 0 ||
+    offeredLevel < policy.minRequiredSuiteLevel
+  ) {
     return {
       kind: 'Refuted',
       reason: 'algorithm-downgrade-refused',
@@ -310,7 +382,11 @@ export function verifyHybridPqSignatureOffline(params: {
   }
 
   // 2. Domain separation:
-  if (envelope.domainTag !== policy.expectedDomainTag) {
+  if (
+    policy.expectedDomainTag.trim().length === 0 ||
+    envelope.payloadDigestHex.trim().length === 0 ||
+    envelope.domainTag !== policy.expectedDomainTag
+  ) {
     return {
       kind: 'Refuted',
       reason: 'domain-separation-mismatch',
@@ -318,16 +394,27 @@ export function verifyHybridPqSignatureOffline(params: {
     };
   }
 
-  // 3. Signer registration & OTS leaf non-reuse:
-  const pub = policy.trustedSigners[envelope.signerId];
-  if (!pub) {
+  // 3. Signer registration, suite binding & OTS leaf non-reuse:
+  if (!Object.prototype.hasOwnProperty.call(policy.trustedSigners, envelope.signerId)) {
     return {
       kind: 'Refuted',
       reason: 'unregistered-signer',
       detail: `Signer '${envelope.signerId}' not in trustedSigners`,
     };
   }
-  const usedIndices = policy.usedOtsLeafIndicesBySigner?.[envelope.signerId] ?? [];
+  const pub = policy.trustedSigners[envelope.signerId]!;
+  if (envelope.suiteId !== pub.suiteId) {
+    return {
+      kind: 'Refuted',
+      reason: 'algorithm-downgrade-refused',
+      detail: `Envelope suite '${envelope.suiteId}' does not match registered signer suite '${pub.suiteId}'`,
+    };
+  }
+  const usedMap = policy.usedOtsLeafIndicesBySigner;
+  const usedIndices =
+    usedMap && Object.prototype.hasOwnProperty.call(usedMap, envelope.signerId)
+      ? usedMap[envelope.signerId]!
+      : [];
   if (usedIndices.includes(envelope.otsLeafIndex)) {
     return {
       kind: 'Refuted',
@@ -338,29 +425,21 @@ export function verifyHybridPqSignatureOffline(params: {
 
   const boundDigest = computeDomainBoundDigest(envelope.domainTag, envelope.payloadDigestHex);
 
-  // 4. Classical Leg (Ed25519):
-  let classicalOk = false;
-  let classicalErr = '';
-  try {
-    classicalOk = verify(
-      null,
-      boundDigest,
-      pub.classicalPublicKeyPem,
-      Buffer.from(envelope.classicalSignatureHex, 'hex'),
-    );
-  } catch (err) {
-    classicalOk = false;
-    classicalErr = err instanceof Error ? err.message : String(err);
-  }
-  if (!classicalOk) {
+  // 4. Classical Leg (strict Ed25519 key type + exact 128-hex signature):
+  const classicalVerdict = verifyClassicalEd25519HexStrict(
+    pub.classicalPublicKeyPem,
+    boundDigest,
+    envelope.classicalSignatureHex,
+  );
+  if (classicalVerdict.kind !== 'Proven') {
     return {
       kind: 'Refuted',
       reason: 'classical-ed25519-signature-invalid',
-      detail: `Classical Ed25519 verification failed${classicalErr ? `: ${classicalErr}` : ''}`,
+      detail: `Classical Ed25519 verification failed: ${classicalVerdict.reason}`,
     };
   }
 
-  // 5. Post-Quantum Leg (SHA-256 Lamport-Diffie OTS + Merkle Auth Path):
+  // 5. Post-Quantum Leg (SHA-256 Lamport-Diffie OTS + index-bound Merkle Auth Path):
   if (
     envelope.pqRevealedPreimagesHex.length !== 256 ||
     envelope.pqLeafPk0Hex.length !== 256 ||
@@ -372,12 +451,33 @@ export function verifyHybridPqSignatureOffline(params: {
       detail: 'Lamport-Diffie signature vectors must each contain 256 entries',
     };
   }
+  for (let bit = 0; bit < 256; bit++) {
+    if (
+      !STRICT_LOWER_SHA256_HEX_RE.test(envelope.pqLeafPk0Hex[bit]!) ||
+      !STRICT_LOWER_SHA256_HEX_RE.test(envelope.pqLeafPk1Hex[bit]!) ||
+      !STRICT_SHA256_HEX_RE.test(envelope.pqRevealedPreimagesHex[bit]!)
+    ) {
+      return {
+        kind: 'Refuted',
+        reason: 'pq-lamport-signature-invalid',
+        detail: `Malformed hex in Lamport OTS vector at bit ${bit}`,
+      };
+    }
+  }
   const leafHash = hashLeafPub(envelope.pqLeafPk0Hex, envelope.pqLeafPk1Hex);
-  if (!verifyPqMerkleAuthPath(leafHash, envelope.pqMerkleAuthPath, pub.pqMerkleRootHex)) {
+  if (
+    !verifyPqMerkleAuthPath(
+      leafHash,
+      envelope.otsLeafIndex,
+      pub.otsPoolSize,
+      envelope.pqMerkleAuthPath,
+      pub.pqMerkleRootHex,
+    )
+  ) {
     return {
       kind: 'Refuted',
       reason: 'pq-merkle-auth-path-invalid',
-      detail: 'OTS leaf public key does not authenticate to pinned pqMerkleRootHex',
+      detail: 'OTS leaf public key or otsLeafIndex does not authenticate to pinned pqMerkleRootHex',
     };
   }
   for (let bit = 0; bit < 256; bit++) {
@@ -385,7 +485,7 @@ export function verifyHybridPqSignatureOffline(params: {
     const bitVal = (byteVal >> (7 - (bit % 8))) & 1;
     const expectedHash = bitVal === 0 ? envelope.pqLeafPk0Hex[bit]! : envelope.pqLeafPk1Hex[bit]!;
     const actualHash = sha256Buf(Buffer.from(envelope.pqRevealedPreimagesHex[bit]!, 'hex')).toString('hex');
-    if (actualHash !== expectedHash) {
+    if (!timingSafeEqual(Buffer.from(actualHash, 'hex'), Buffer.from(expectedHash, 'hex'))) {
       return {
         kind: 'Refuted',
         reason: 'pq-lamport-signature-invalid',

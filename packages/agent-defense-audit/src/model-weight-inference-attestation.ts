@@ -24,10 +24,18 @@ import {
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+import {parseEd25519PublicKey} from './transparency-log-equivocation.ts';
+
+const STRICT_ED25519_SIG_HEX_RE = /^[0-9a-fA-F]{128}$/;
 
 export function computeModelWeightMerkleRoot(shardDigestsHex: readonly string[]): string {
   if (shardDigestsHex.length === 0) {
     throw new Error('Model weight shard list must be non-empty');
+  }
+  for (const shard of shardDigestsHex) {
+    if (shard.trim().length === 0) {
+      throw new Error('Model weight shard digest must be non-empty');
+    }
   }
   let level = shardDigestsHex.map((d, idx) =>
     sha256Digest({domain: 'b21-weight-shard-leaf-v1', index: idx, shardDigest: d}),
@@ -108,17 +116,23 @@ function verifyServingEd25519(
   digestHex: string,
   sigHex: string,
 ): {kind: 'Proven'} | {kind: 'Refuted'; detail: string} {
-  try {
-    const ok = verify(null, Buffer.from(digestHex, 'hex'), pubPem, Buffer.from(sigHex, 'hex'));
-    return ok
-      ? {kind: 'Proven'}
-      : {kind: 'Refuted', detail: 'Ed25519 signature mismatch on ModelInferenceTraceAttestation'};
-  } catch (err) {
+  if (!STRICT_ED25519_SIG_HEX_RE.test(sigHex)) {
     return {
       kind: 'Refuted',
-      detail: `Ed25519 verification error: ${err instanceof Error ? err.message : String(err)}`,
+      detail: 'Ed25519 signature must be strictly 128 hex characters',
     };
   }
+  const parsed = parseEd25519PublicKey(pubPem);
+  if (parsed.kind !== 'Proven') {
+    return {
+      kind: 'Refuted',
+      detail: `Invalid serving Ed25519 public key: ${parsed.reason}`,
+    };
+  }
+  const ok = verify(null, Buffer.from(digestHex, 'hex'), parsed.keyObj, Buffer.from(sigHex, 'hex'));
+  return ok
+    ? {kind: 'Proven'}
+    : {kind: 'Refuted', detail: 'Ed25519 signature mismatch on ModelInferenceTraceAttestation'};
 }
 
 /**
@@ -133,6 +147,9 @@ export class ModelWeightAttestationKey {
   private readonly privateKey: KeyObject;
 
   constructor(readonly servingKeyId: string) {
+    if (servingKeyId.trim().length === 0) {
+      throw new Error('Invalid servingKeyId: must be non-empty');
+    }
     this.capabilityId = `model-weight-attestation-key:${servingKeyId}`;
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     this.privateKey = privateKey;
@@ -182,9 +199,17 @@ export function verifyModelInferenceAttestationOffline(params: {
 }): ModelInferenceVerificationVerdict {
   const {attestation, policy} = params;
 
-  // 1. Non-revoked model & pinned base-weight Merkle root:
-  const pinnedRoot = policy.pinnedWeightRootsByModel[attestation.modelId];
-  if (!pinnedRoot || policy.revokedModelIds.includes(attestation.modelId)) {
+  // 1. Non-revoked model & pinned base-weight Merkle root (hasOwnProperty blocks prototype lookup, BUG-R73):
+  const hasPinnedModel = Object.prototype.hasOwnProperty.call(
+    policy.pinnedWeightRootsByModel,
+    attestation.modelId,
+  );
+  const pinnedRoot = hasPinnedModel ? policy.pinnedWeightRootsByModel[attestation.modelId]! : '';
+  if (
+    !hasPinnedModel ||
+    pinnedRoot.trim().length === 0 ||
+    policy.revokedModelIds.includes(attestation.modelId)
+  ) {
     return {
       kind: 'Refuted',
       reason: 'revoked-or-unpinned-model',
@@ -201,7 +226,7 @@ export function verifyModelInferenceAttestationOffline(params: {
 
   // 2. LoRA / PEFT adapter allowlist (empty list passes cleanly without P4 bloat):
   for (const adapter of attestation.attachedAdapterDigests) {
-    if (!policy.approvedAdapterDigests.includes(adapter)) {
+    if (adapter.trim().length === 0 || !policy.approvedAdapterDigests.includes(adapter)) {
       return {
         kind: 'Refuted',
         reason: 'unauthorized-lora-adapter',
@@ -210,30 +235,35 @@ export function verifyModelInferenceAttestationOffline(params: {
     }
   }
 
-  // 3. Deterministic sampling envelope (kernel digest + temperature cap + explicit integer seed):
+  // 3. Deterministic sampling envelope (kernel digest + strict integer temp cap + explicit integer seed, BUG-R73):
+  //    Blocks NaN/Infinity/fractional temperatureBps or maxAllowedTempBps where `NaN > cap === false`!
   if (
+    policy.pinnedKernelDigestHex.trim().length === 0 ||
     attestation.runtimeKernelDigestHex !== policy.pinnedKernelDigestHex ||
+    !Number.isSafeInteger(attestation.temperatureBps) ||
+    !Number.isSafeInteger(policy.maxAllowedTempBps) ||
+    policy.maxAllowedTempBps < 0 ||
     attestation.temperatureBps < 0 ||
     attestation.temperatureBps > policy.maxAllowedTempBps ||
     attestation.rngSeed === null ||
-    !Number.isInteger(attestation.rngSeed)
+    !Number.isSafeInteger(attestation.rngSeed)
   ) {
     return {
       kind: 'Refuted',
       reason: 'non-deterministic-sampling-config',
-      detail: 'Runtime kernel mismatch, temperature above deterministic cap, or missing PRNG seed',
+      detail: 'Runtime kernel mismatch, temperature above deterministic cap, or invalid/missing PRNG seed',
     };
   }
 
-  // 4. Registered serving key & Ed25519 signature verification:
-  const pubPem = policy.trustedServingPublicKeys[attestation.servingKeyId];
-  if (!pubPem) {
+  // 4. Registered serving key & strict Ed25519 signature verification:
+  if (!Object.prototype.hasOwnProperty.call(policy.trustedServingPublicKeys, attestation.servingKeyId)) {
     return {
       kind: 'Refuted',
       reason: 'unregistered-serving-key',
       detail: `Serving key '${attestation.servingKeyId}' not registered in trustedServingPublicKeys`,
     };
   }
+  const pubPem = policy.trustedServingPublicKeys[attestation.servingKeyId]!;
   const {signatureHex, ...body} = attestation;
   const sigRes = verifyServingEd25519(pubPem, inferenceSigningDigest(body), signatureHex);
   if (sigRes.kind !== 'Proven') {

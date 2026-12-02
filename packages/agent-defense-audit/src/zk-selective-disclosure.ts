@@ -22,12 +22,16 @@
  *      scalar `w` and all blinding salts; mechanically refused by `ContentAddressedKvStore`.
  */
 
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
 import {
   ContentAddressedKvStore,
   M3_NON_SERIALIZABLE_CAPABILITY,
   sha256Digest,
 } from './durable-merkle-store.ts';
+
+const STRICT_CANONICAL_BIGINT_HEX_RE = /^[1-9a-f][0-9a-f]*$/;
+const STRICT_LOWER_SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // RFC 3526 Section 3: 2048-bit MODP Safe Prime p = 2q + 1 (exact standard hex constant).
 const RFC3526_MODP_2048_P = BigInt(
@@ -195,16 +199,41 @@ function buildAttrMerkleAuthPath(
 
 function verifyAttrMerkleAuthPath(
   leafHash: string,
+  leafIndex: number,
+  leafCount: number,
   authPath: ReadonlyArray<{side: 'left' | 'right'; siblingHex: string}>,
   expectedRoot: string,
 ): boolean {
+  if (
+    !Number.isSafeInteger(leafCount) ||
+    leafCount < 1 ||
+    !Number.isSafeInteger(leafIndex) ||
+    leafIndex < 0 ||
+    leafIndex >= leafCount ||
+    !STRICT_LOWER_SHA256_HEX_RE.test(expectedRoot)
+  ) {
+    return false;
+  }
   let acc = leafHash;
-  for (const step of authPath) {
+  let idx = leafIndex;
+  let levelLen = leafCount;
+  let stepIdx = 0;
+  while (levelLen > 1) {
+    if (stepIdx >= authPath.length) return false;
+    const step = authPath[stepIdx]!;
+    const expectedSide: 'left' | 'right' = idx % 2 === 1 ? 'left' : 'right';
+    if (step.side !== expectedSide || !STRICT_LOWER_SHA256_HEX_RE.test(step.siblingHex)) {
+      return false;
+    }
     const left = step.side === 'left' ? step.siblingHex : acc;
     const right = step.side === 'left' ? acc : step.siblingHex;
     acc = sha256Digest({domain: 'b18-attr-node-v1', left, right});
+    levelLen = Math.ceil(levelLen / 2);
+    idx = Math.floor(idx / 2);
+    stepIdx += 1;
   }
-  return acc === expectedRoot;
+  if (stepIdx !== authPath.length) return false;
+  return timingSafeEqual(Buffer.from(acc, 'hex'), Buffer.from(expectedRoot, 'hex'));
 }
 
 function computeFiatShamirChallenge(params: {
@@ -246,7 +275,18 @@ export class ZkProverWitnessKey {
     readonly proverId: string,
     attributes: readonly ComplianceAttributeSpec[],
   ) {
+    if (proverId.trim().length === 0) throw new Error('ZkProverWitnessKey requires non-empty proverId');
     if (attributes.length === 0) throw new Error('ZkProverWitnessKey requires at least 1 attribute');
+    const seenFields = new Set<string>();
+    for (const attr of attributes) {
+      if (attr.fieldId.trim().length === 0 || FORBIDDEN_RECORD_KEYS.has(attr.fieldId)) {
+        throw new Error(`Invalid compliance attribute fieldId '${attr.fieldId}'`);
+      }
+      if (seenFields.has(attr.fieldId)) {
+        throw new Error(`Duplicate compliance attribute fieldId '${attr.fieldId}'`);
+      }
+      seenFields.add(attr.fieldId);
+    }
     this.capabilityId = `zk-prover-witness:${proverId}`;
     this.witnessScalarW = randomScalarModQ();
     this.publicKeyYHex = modPow(SUBGROUP_G, this.witnessScalarW, RFC3526_MODP_2048_P).toString(16);
@@ -361,15 +401,22 @@ export function verifyZkComplianceDisclosureOffline(params: {
   const {proof, policy} = params;
 
   // 1. Trusted prover registration & pinned commitment root:
-  const pub = policy.trustedProvers[proof.proverId];
-  if (!pub) {
+  if (!Object.prototype.hasOwnProperty.call(policy.trustedProvers, proof.proverId)) {
     return {
       kind: 'Refuted',
       reason: 'unregistered-prover',
       detail: `Prover '${proof.proverId}' not registered in trustedProvers`,
     };
   }
-  if (proof.commitmentRootHex !== pub.commitmentRootHex) {
+  const pub = policy.trustedProvers[proof.proverId]!;
+  if (
+    !STRICT_LOWER_SHA256_HEX_RE.test(pub.commitmentRootHex) ||
+    !STRICT_LOWER_SHA256_HEX_RE.test(proof.commitmentRootHex) ||
+    !timingSafeEqual(
+      Buffer.from(proof.commitmentRootHex, 'hex'),
+      Buffer.from(pub.commitmentRootHex, 'hex'),
+    )
+  ) {
     return {
       kind: 'Refuted',
       reason: 'commitment-root-mismatch',
@@ -379,6 +426,10 @@ export function verifyZkComplianceDisclosureOffline(params: {
 
   // 2. Domain separation, verifier challenge nonce & policy digest binding:
   if (
+    policy.expectedDomainTag.trim().length === 0 ||
+    policy.expectedVerifierNonce.trim().length === 0 ||
+    policy.expectedPolicyDigestHex.trim().length === 0 ||
+    proof.nullifierHex.trim().length === 0 ||
     proof.domainTag !== policy.expectedDomainTag ||
     proof.verifierNonce !== policy.expectedVerifierNonce ||
     proof.policyDigestHex !== policy.expectedPolicyDigestHex
@@ -399,8 +450,9 @@ export function verifyZkComplianceDisclosureOffline(params: {
     };
   }
 
-  // 4. Anti-over-disclosure fence & required public predicate check:
+  // 4. Anti-over-disclosure fence, duplicate fieldId refusal & required public predicate check:
   const disclosedFieldIds = proof.disclosedOpenings.map(o => o.fieldId);
+  const seenDisclosedFields = new Set<string>();
   for (const fid of disclosedFieldIds) {
     if (policy.forbiddenSecretFieldIds.includes(fid)) {
       return {
@@ -409,9 +461,17 @@ export function verifyZkComplianceDisclosureOffline(params: {
         detail: `Confidential field '${fid}' leaked in plaintext selective disclosure`,
       };
     }
+    if (fid.trim().length === 0 || FORBIDDEN_RECORD_KEYS.has(fid) || seenDisclosedFields.has(fid)) {
+      return {
+        kind: 'Refuted',
+        reason: 'merkle-opening-invalid',
+        detail: `Duplicate or disallowed fieldId '${fid}' in disclosedOpenings`,
+      };
+    }
+    seenDisclosedFields.add(fid);
   }
   for (const req of policy.requiredPublicFieldIds) {
-    if (!disclosedFieldIds.includes(req)) {
+    if (!seenDisclosedFields.has(req)) {
       return {
         kind: 'Refuted',
         reason: 'missing-required-public-field',
@@ -420,11 +480,26 @@ export function verifyZkComplianceDisclosureOffline(params: {
     }
   }
 
-  // 5. Salted Merkle Selective Opening verification:
+  // 5. Salted Merkle Selective Opening verification (with strict leafIndex & tree-depth binding, BUG-R71):
   const disclosedValues: Record<string, string | number | boolean> = {};
   for (const op of proof.disclosedOpenings) {
+    if (!STRICT_LOWER_SHA256_HEX_RE.test(op.saltHex)) {
+      return {
+        kind: 'Refuted',
+        reason: 'merkle-opening-invalid',
+        detail: `Invalid saltHex format for attribute '${op.fieldId}'`,
+      };
+    }
     const leafHash = hashSaltedAttributeLeaf(op.fieldId, op.value, op.saltHex);
-    if (!verifyAttrMerkleAuthPath(leafHash, op.authPath, pub.commitmentRootHex)) {
+    if (
+      !verifyAttrMerkleAuthPath(
+        leafHash,
+        op.leafIndex,
+        pub.attributeCount,
+        op.authPath,
+        pub.commitmentRootHex,
+      )
+    ) {
       return {
         kind: 'Refuted',
         reason: 'merkle-opening-invalid',
@@ -434,33 +509,39 @@ export function verifyZkComplianceDisclosureOffline(params: {
     disclosedValues[op.fieldId] = op.value;
   }
 
-  // 6. Real Fiat-Shamir Schnorr Sigma Verification: check G^s == R * Y^c (mod p)
-  let bigR: bigint;
-  let responseS: bigint;
-  let bigY: bigint;
-  try {
-    bigR = BigInt('0x' + proof.sigmaCommitmentRHex);
-    responseS = BigInt('0x' + proof.sigmaResponseSHex);
-    bigY = BigInt('0x' + pub.publicKeyYHex);
-  } catch (err) {
+  // 6. Real Fiat-Shamir Schnorr Sigma Verification (BUG-R71):
+  //    - Strict canonical lowercase hex without leading zeros/whitespace (blocks transcript malleability),
+  //    - Exact prime-order-q subgroup membership: R^q == 1 (mod p) AND Y^q == 1 (mod p)
+  //      (blocks order-2 small-subgroup element p-1 and non-quadratic-residue attacks!),
+  //    - Schnorr equation: G^s == R * Y^c (mod p).
+  if (
+    !STRICT_CANONICAL_BIGINT_HEX_RE.test(proof.sigmaCommitmentRHex) ||
+    !STRICT_CANONICAL_BIGINT_HEX_RE.test(proof.sigmaResponseSHex) ||
+    !STRICT_CANONICAL_BIGINT_HEX_RE.test(pub.publicKeyYHex)
+  ) {
     return {
       kind: 'Refuted',
       reason: 'zk-sigma-proof-invalid',
-      detail: `Malformed hex in Sigma proof: ${err instanceof Error ? err.message : String(err)}`,
+      detail: 'Non-canonical or malformed hex encoding in Sigma proof or prover public key',
     };
   }
+  const bigR = BigInt('0x' + proof.sigmaCommitmentRHex);
+  const responseS = BigInt('0x' + proof.sigmaResponseSHex);
+  const bigY = BigInt('0x' + pub.publicKeyYHex);
   if (
     bigR <= 1n ||
     bigR >= RFC3526_MODP_2048_P ||
     bigY <= 1n ||
     bigY >= RFC3526_MODP_2048_P ||
     responseS <= 0n ||
-    responseS >= RFC3526_MODP_2048_Q
+    responseS >= RFC3526_MODP_2048_Q ||
+    modPow(bigR, RFC3526_MODP_2048_Q, RFC3526_MODP_2048_P) !== 1n ||
+    modPow(bigY, RFC3526_MODP_2048_Q, RFC3526_MODP_2048_P) !== 1n
   ) {
     return {
       kind: 'Refuted',
       reason: 'zk-sigma-proof-invalid',
-      detail: 'Sigma group elements or scalar out of valid subgroup range',
+      detail: 'Sigma group elements or scalar outside prime-order-q MODP-2048 subgroup',
     };
   }
 
