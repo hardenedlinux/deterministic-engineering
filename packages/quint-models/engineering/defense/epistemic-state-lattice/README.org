@@ -11,7 +11,8 @@
 - *Model Identity*: =engineering.defense.epistemic-state-lattice=
 - *Subdomain*: =quint.engineering.defense=
 - *Quint Module*: =epistemic_state_lattice= (=[[file:EpistemicStateLattice.qnt][EpistemicStateLattice.qnt]]=)
-- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=, style =editorial-illustrated=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (Belnap 6-state Hasse lattice & truth-table contrast plate; archetype =state-transition-lattice=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & Gallery refs; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/epistemic-state-lattice/EpistemicStateLattice=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=8=
 

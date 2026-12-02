@@ -11,7 +11,8 @@
 - *Model Identity*: =engineering.defense.agent-patch-governance=
 - *Subdomain*: =quint.engineering.defense=
 - *Quint Module*: =agent_patch_governance= (=[[file:AgentPatchGovernance.qnt][AgentPatchGovernance.qnt]]=)
-- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=, style =story-storyboard=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (3-panel C2 repair automaton, G2 anti-evasion stack & AG33–AG36 persona matrix; archetype =multi-panel-paper=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & Gallery refs; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/agent-patch-governance/AgentPatchGovernance=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=6=
 

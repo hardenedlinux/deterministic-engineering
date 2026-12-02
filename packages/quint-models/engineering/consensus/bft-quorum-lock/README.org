@@ -11,7 +11,8 @@
 - *Model Identity*: =engineering.consensus.bft-quorum-lock=
 - *Subdomain*: =quint.engineering.consensus=
 - *Quint Module*: =consensus_bft_quorum_lock= (=[[file:BftQuorumLock.qnt][BftQuorumLock.qnt]]=)
-- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (Quorum Intersection theorem Venn proof + 3-phase lock timeline; archetype =multi-panel-paper=, depth =formal-proof=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & Gallery refs; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/consensus/bft-quorum-lock/BftQuorumLock=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=9=
 

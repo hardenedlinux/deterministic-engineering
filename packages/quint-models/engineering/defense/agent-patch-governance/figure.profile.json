@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.agent-patch-governance",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/agent-patch-governance",
+  "targetImage": "figure.png",
+  "imageSHA256": "946e883b56a3b8e0846b8e6ac734af1f90709c5c04b5622afba945367e8fe2d1",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Bounded C2 Closed-Loop Repair Automaton enforcing repairAttempts <= 2 with ADMIT vs ESCALATE TO HUMAN exits",
+    "Independent G2 AST & Diff-Delta Anti-Evasion Audit stack blocking E1 (log-and-swallow), E2 (@ts-ignore/cond-assert), and E3 (obligation deletion)",
+    "AG33-AG36 Adversarial Agent Persona Outcomes table contrasting Cooperative C2 ADMIT vs Evasive/Tamper/Self-Certifying refusals"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "e6bebe594965f5fc010e742e683bc3290c9960dce97a8ecf25fca8f3bb39415b",
+    "references": [
+      {
+        "id": "acl2026-2026.findings-acl.627",
+        "venue": "acl",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "M ed DCR : Learning to Design Agentic Workflows for Medical Coding",
+        "paperUrl": "https://aclanthology.org/2026.findings-acl.627/",
+        "imagePath": "images/acl/final/acl2026-2026.findings-acl.627.jpg",
+        "sha256": "6f845890c37c5929c6536a0359c9226667f446edbd4e2ea22a5f488112caf9fb",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-0703",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Improving Parallel Program Performance with LLM Optimizers via Agent-System Interfaces",
+        "paperUrl": "https://proceedings.mlr.press/v267/wei25j.html",
+        "imagePath": "images/icml/final/icml2025-0703.jpg",
+        "sha256": "fab0008858b2fa4715c841bf6f1a4fd1cb293f0bb8860b664d905a744e431bbf",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-0198",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Better than Your Teacher: LLM Agents that learn from Privileged AI Feedback",
+        "paperUrl": "https://openreview.net/forum?id=st7XqFgbAH",
+        "imagePath": "images/iclr/final/iclr2025-0198.jpg",
+        "sha256": "b64f44e41a1bb5699c4760a75134c789e93c5835cf3ab0afd3ad433e535df24f",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-1014",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "pipeline",
+        "title": "IterComp: Iterative Composition-Aware Feedback Learning from Model Gallery for Text-to-Image Generation",
+        "paperUrl": "https://openreview.net/forum?id=4w99NAikOE",
+        "imagePath": "images/iclr/final/iclr2025-1014.jpg",
+        "sha256": "0c723de4dfa979d2d734b150d658ce460faa0eab052ad14eaa9e9455fba3d346",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "Bounded C2 Closed-Loop Repair Automaton enforcing repairAttempts <= 2 with ADMIT vs ESCALATE TO HUMAN exits",
+      "Independent G2 AST & Diff-Delta Anti-Evasion Audit stack blocking E1 (log-and-swallow), E2 (@ts-ignore/cond-assert), and E3 (obligation deletion)",
+      "AG33-AG36 Adversarial Agent Persona Outcomes table contrasting Cooperative C2 ADMIT vs Evasive/Tamper/Self-Certifying refusals"
+    ]
+  },
+  "styleGrammar": {
+    "name": "ICML/ICLR Multi-Panel C2 Repair Automaton, G2 Detector Stack & Persona Matrix Grammar",
+    "sourceProfile": {
+      "venues": [
+        "acl",
+        "icml",
+        "iclr"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "acl2026-2026.findings-acl.627",
+        "icml2025-0703",
+        "iclr2025-0198",
+        "iclr2025-1014"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Three-panel systems paper layout: top-left bounded C2 repair automaton (repairAttempts<=2), top-right E1-E3 diff-hunk detector stack, bottom full-width AG33-AG36 persona benchmark table",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure crisp #FFFFFF canvas with balanced panel margins and crisp booktabs table spacing"
+    },
+    "visualMetaphor": "Formal finite-state feedback automaton paired with a stacked anti-evasion filter bank and empirical persona outcome matrix",
+    "typography": {
+      "hierarchy": "Bold sans-serif title and (a)/(b)/(c) headers, clean transition labels, crisp monospace identifiers (@ts-ignore, repairAttempts <= 2)",
+      "labelStyle": "High-contrast charcoal ink with crisp color-coded pill outcomes (ADMIT / ESCALATE / REFUSE / BLOCK)",
+      "calloutStyle": "Double-bordered emerald ADMIT accepting state, crimson BLOCK badges, and Band-5 invariant footer"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white canvas; cobalt for mechanical audit, amber for bounded retry & E1-E3 detectors, emerald for ADMIT, crimson strictly for BLOCK/ESCALATE/REFUSE"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate panel frames, formal state boxes, horizontal E1-E3 detector bars, and structured 4-column table",
+      "connectorStyle": "Crisp orthogonal feedback arrows for bounded C2 retry loop and straight directional exit arrows",
+      "iconStyle": "Zero cartoon shields or decorative metaphors; pure formal state machine, detector stack, and evaluation table",
+      "focalHighlight": "Double-bordered ADMIT state, attempts < 2 retry bound, and AG33-AG36 deterministic outcome column"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or decorative shields",
+      "No bottom row of cartoon red-X vignettes",
+      "No clipped arrows or misspelled persona codes"
+    ],
+    "rationale": "Upgraded from legacy shield template to a crisp ICML/ICLR multi-panel automaton + anti-evasion detector + AG33-AG36 persona matrix plate grounded in iterative repair agent figures.",
+    "grammarSHA256": "6d73f2458ff3bdcf7dd86c916cd2a3d838dd4bd7e4323a4a2c5f7afde3483d55"
+  },
+  "briefSHA256": "bf8890de64b11797913ee23ded78f8b72ef533ec442e17304a3a4c2d7c8ce7f9",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "9d2f83a09c5381a96b6b9a95b566f05d0bc09161f0431575aa20f613c688d0e2"
+}

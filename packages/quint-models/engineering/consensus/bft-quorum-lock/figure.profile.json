@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.consensus.bft-quorum-lock",
+  "scopeKind": "case",
+  "subjectPath": "engineering/consensus/bft-quorum-lock",
+  "targetImage": "figure.png",
+  "imageSHA256": "85e5ea1652f319b1851ea8c6a720f7022e48c2a95d9b2eb01d314065471faabd",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "formal-proof",
+  "mechanismPrimitives": [
+    "2-circle Quorum Intersection Venn theorem showing |Q1 intersect Q2| = (2f+1)+(2f+1)-(3f+1) = f+1 >= 1 honest locked node",
+    "2-step Fork Impossibility proof establishing invariant not(committed1 and committed2)",
+    "4-replica Three-Phase Lock-Before-Commit & View-Change space-time timeline rejecting Byzantine conflicting B2"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "7e564f60f0df8438413dd69e0182aca95e6894a4b2326802868ef1b2b267d006",
+    "references": [
+      {
+        "id": "iclr2024-2096",
+        "venue": "iclr",
+        "year": 2024,
+        "pattern": "architecture",
+        "title": "SpikePoint: An Efficient Point-based Spiking Neural Network for Event Cameras Action Recognition",
+        "paperUrl": "https://openreview.net/forum?id=7etoNfU9uF",
+        "imagePath": "images/iclr/final/iclr2024-2096.jpg",
+        "sha256": "fd8abac4dfa595bc0071d4f5a6df9c719f96698a8abccc8c84c2d5e5492207c9",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-0619",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "pipeline",
+        "title": "Divide-and-Conquer Meets Consensus: Unleashing the Power of Functions in Code Generation",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/7bc4f74e35bcfe8cfe43b0a860786d6a-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-0619.jpg",
+        "sha256": "b5761fd6ab4134cd29539aee497312dd3321f98c8e317009fe23450336dfff5a",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0175",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "ADEPT: RL-Aligned Agentic Decoding of Emotion via Evidence Probing Tools — From Consensus Learning to Ambiguity-Driven Emotion Reasoning",
+        "paperUrl": "https://openreview.net/forum?id=maA1s1S0db",
+        "imagePath": "images/icml/final/icml2026-0175.jpg",
+        "sha256": "f674cb23f3cfc51844604caa471d10b9b84d9af98d50b9cd4acd77cf1724dd0c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0008",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Agent Data Protocol: Unifying Datasets for Diverse, Effective Fine-tuning of LLM Agents",
+        "paperUrl": "https://openreview.net/forum?id=tG6301ORHd",
+        "imagePath": "images/iclr/final/iclr2026-0008.jpg",
+        "sha256": "588a13577a68f4aad564505923434099b3e31fc47f6074080145bc77424ffaf1",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "formal-proof",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "2-circle Quorum Intersection Venn theorem showing |Q1 intersect Q2| = (2f+1)+(2f+1)-(3f+1) = f+1 >= 1 honest locked node",
+      "2-step Fork Impossibility proof establishing invariant not(committed1 and committed2)",
+      "4-replica Three-Phase Lock-Before-Commit & View-Change space-time timeline rejecting Byzantine conflicting B2"
+    ]
+  },
+  "styleGrammar": {
+    "name": "SOSP/OSDI/ICLR Quorum Intersection Theorem & Three-Phase Space-Time Proof Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "neurips",
+        "icml"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "iclr2024-2096",
+        "neurips2024-0619",
+        "icml2026-0175",
+        "iclr2026-0008"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Two-row formal distributed-systems proof plate: top-left 2-circle Venn quorum intersection theorem, top-right 3-step contradiction proof, bottom full-width 4-replica space-time lock timeline",
+      "panelCount": 3,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with crisp thin slate panel borders, serif math equations, and generous timeline spacing"
+    },
+    "visualMetaphor": "Set-theoretic Venn overlap lens demonstrating pigeonhole intersection plus horizontal 4-replica Lamport space-time protocol lifelines",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title and (a)/(b)/(c) headers, mathematical serif variables (n, f, Q1, Q2, v), concise phase labels",
+      "labelStyle": "High-contrast charcoal ink with mathematical inequality symbols and crisp phase divider captions",
+      "calloutStyle": "Shaded mathematical Invariant badge, double-bordered emerald committed1=true bar, and crimson perpendicular Rejected bars"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white canvas; cobalt for Q1/Prepare, emerald for Q2/Honest Locked/Commit, amber for Venn overlap lens, crimson strictly for Byzantine R4 and blocked conflicting B2"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate panel borders, Venn circles with highlighted overlap lens, stacked proof step boxes, and 4 horizontal replica lifelines",
+      "connectorStyle": "Solid cobalt prepare messages, vertical dashed phase boundaries, and dashed crimson Byzantine proposal arrows severed at perpendicular bars",
+      "iconStyle": "Zero cartoon illustrations, shields, or literal cutlery; pure mathematical Venn diagram and Lamport space-time sequence diagram",
+      "focalHighlight": "Highlighted Venn overlap lens (|Q1 intersect Q2| >= f+1), >=1 Honest Locked Node ring, and Phase 4 Rejected: Locked on B1 bars"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds, golden shields, or literal dining forks",
+      "No bottom row of cartoon X cards",
+      "No overlapping timeline arrows or unreadable math formulas"
+    ],
+    "rationale": "Upgraded from legacy editorial shield figure to a pure formal-proof Venn intersection + Lamport space-time BFT safety plate grounded in Gallery consensus/protocol figures.",
+    "grammarSHA256": "7cfeb4bd85e3e4542e066c64be6294a424dbbc4c9c96245e1111f1cb08d773c9"
+  },
+  "briefSHA256": "92722a049de9dc613fa65db23fb963c5be76127511555ae43ce7c79797f78f5c",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "749dffd648a532f00ef277859431f54a1647162e01254baaf2fd70de534b72b1"
+}

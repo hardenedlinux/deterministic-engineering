@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.epistemic-state-lattice",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/epistemic-state-lattice",
+  "targetImage": "figure.png",
+  "imageSHA256": "955f2eb47e9ee559a85c16d61952384af5125ca163eb9f642036f7d7cf28c904",
+  "layoutArchetype": "state-transition-lattice",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Belnap-extended 6-state Hasse lattice (0: SetupDefect -> 1/2: Pending -> 3: Proven / 4: Refuted -> 5: Conflict)",
+    "Three red-X forbidden collapse arcs blocking Silent Fallback, Guessing Collapse, and LWW Erasure",
+    "Naive Binary Bool vs DE Six-State truth-table contrast with non-collapsing Invariant box"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "08d6fb294c83328393a32ed3394e255540e559019f2854f6891aebec7709356b",
+    "references": [
+      {
+        "id": "iclr2026-0161",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Reducing Belief Deviation in Reinforcement Learning for Active Reasoning of LLM Agents",
+        "paperUrl": "https://openreview.net/forum?id=r8hzDA3pUY",
+        "imagePath": "images/iclr/final/iclr2026-0161.jpg",
+        "sha256": "93ee55300f58e326f59e60dd8f7fc8ff20ad506cb86a95383b531556cc1cb862",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "acl2025-2025.findings-acl.287",
+        "venue": "acl",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Beyond Words: Integrating Theory of Mind into Conversational Agents for Human-Like Belief, Desire, and Intention Alignment",
+        "paperUrl": "https://aclanthology.org/2025.findings-acl.287/",
+        "imagePath": "images/acl/final/acl2025-2025.findings-acl.287.jpg",
+        "sha256": "670dbb2898443cb96f66f48515ef4582164134bfc3235a177e2830b004264772",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "acl2025-2025.acl-long.468",
+        "venue": "acl",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "KG -Agent: An Efficient Autonomous Agent Framework for Complex Reasoning over Knowledge Graph",
+        "paperUrl": "https://aclanthology.org/2025.acl-long.468/",
+        "imagePath": "images/acl/final/acl2025-2025.acl-long.468.jpg",
+        "sha256": "9385b32f05a4e9140630f119b8921803b2a8b4fc511f75137732fd04fc079e5b",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2025-3185",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "SAGE: A Unified Framework for Generalizable Object State Recognition with State-Action Graph Embedding",
+        "paperUrl": "https://openreview.net/forum?id=jRXgRC6fu7",
+        "imagePath": "images/neurips/final/neurips2025-3185.jpg",
+        "sha256": "08e014ccd154e903741e34b8ea09c58b70a35e4201351920333a2cd172249d67",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "state-transition-lattice",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "Belnap-extended 6-state Hasse lattice (0: SetupDefect -> 1/2: Pending -> 3: Proven / 4: Refuted -> 5: Conflict)",
+      "Three red-X forbidden collapse arcs blocking Silent Fallback, Guessing Collapse, and LWW Erasure",
+      "Naive Binary Bool vs DE Six-State truth-table contrast with non-collapsing Invariant box"
+    ]
+  },
+  "styleGrammar": {
+    "name": "NeurIPS/ICLR Belnap 6-State Hasse Lattice & Truth-Table Contrast Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "acl",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "iclr2026-0161",
+        "acl2025-2025.findings-acl.287",
+        "acl2025-2025.acl-long.468",
+        "neurips2025-3185"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Two side-by-side panels: left Belnap-extended 6-state Hasse lattice with crossed forbidden collapse arcs; right booktabs comparison table contrasting binary bool collapse vs six-state fidelity",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with generous lattice margins and crisp horizontal booktabs rules"
+    },
+    "visualMetaphor": "Formal Hasse partial-order graph with explicit red-X forbidden transition arcs paired with a comparative truth table",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title and (a)/(b) headers, numbered state badges (0..5), monospace invariant footer",
+      "labelStyle": "High-contrast charcoal ink with semantic color coding per lattice layer",
+      "calloutStyle": "Legend box distinguishing Valid Refinement vs Forbidden Collapse and shaded Invariant footer box"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white base; slate for SetupDefect, amber for Pending, emerald/cobalt for Proven/Refuted, purple for Belnap Conflict, crimson strictly for forbidden collapses and broken binary cells"
+    },
+    "elements": {
+      "containerStyle": "Thin slate panel frames, color-bordered rounded lattice nodes, and clean booktabs table rules",
+      "connectorStyle": "Solid dark-slate upward arrows for valid refinement; dashed crimson curved arcs with bold X markers for forbidden collapses",
+      "iconStyle": "Zero cartoon shields or decorative metaphors; pure formal logic lattice and truth table",
+      "focalHighlight": "Three red-X forbidden arcs (No Silent Fallback, No Guessing Collapse, No LWW Erasure) and bottom Invariant box"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or decorative shields",
+      "No bottom row of cartoon X cards",
+      "No overlapping Hasse arrows or ambiguous state indices"
+    ],
+    "rationale": "Upgraded from legacy shield template to a crisp formal Belnap 6-state Hasse lattice + truth-table plate grounded in ICLR/NeurIPS/ACL belief-state framework figures.",
+    "grammarSHA256": "f9b8a516215ac6d8f739de125d91ba78aab91c94c48b1f59c9133adfbb5a002d"
+  },
+  "briefSHA256": "7f72fd2f8ac9a3ac2f4a4092f59e5543d4b8d8bc31ad21014c08ce00b391881f",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "fcc06af968293bb298c3cc53ac56909e72baa619ab0c32e4ae2fa92f5b3e804d"
+}

@@ -11,7 +11,8 @@
 - *Model Identity*: =engineering.defense.difc-exfiltration-fence=
 - *Subdomain*: =quint.engineering.defense=
 - *Quint Module*: =difc_exfiltration_fence= (=[[file:DifcExfiltrationFence.qnt][DifcExfiltrationFence.qnt]]=)
-- *Gallery Figure*: =[[file:figure.png][figure.png]]= (declared via =gallery-profile:= in =[[file:objects.ss][objects.ss]]=, style =isometric-3d=)
+- *Gallery Figure*: =[[file:figure.png][figure.png]]= (2.5D isometric taint-stack & audited airlock plate; archetype =isometric-taint-stack=)
+- *Scope Image Profile*: =[[file:figure.profile.json][figure.profile.json]]= (SHA-256 bound to =figure.png= & Gallery refs; exported on Scope =[[file:interface.ss][interface.ss]]= via =image-profile:=)
 - *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/difc-exfiltration-fence/DifcExfiltrationFence=
 - *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=6=
 

@@ -1,0 +1,140 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.difc-exfiltration-fence",
+  "scopeKind": "case",
+  "subjectPath": "engineering/defense/difc-exfiltration-fence",
+  "targetImage": "figure.png",
+  "imageSHA256": "aba9b2ae78ebc92e708489bcea50669305c009e7b4a7b09a92bb68bb3b00d54f",
+  "layoutArchetype": "isometric-taint-stack",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "2.5D stacked Trusted Control Plane (CaMeL) isolated from Untrusted Data Plane by No Control Hijack glass barrier",
+    "Vertical No-Write-Down Confidentiality Fence blocking direct Secret Taint exfiltration to Public Sink",
+    "2-stage Audited Airlock (Gate 1 M3 Capability -> Gate 2 Redaction Sanitizer) producing Safe Public Output"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "4a6b51f4da10fafa3e9ee60f2d3267701f8fdb86b0831710b19ac746d3bf03de",
+    "references": [
+      {
+        "id": "neurips2025-0408",
+        "venue": "neurips",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "DRIFT: Dynamic Rule-Based Defense with Injection Isolation for Securing LLM Agents",
+        "paperUrl": "https://arxiv.org/abs/2506.12104",
+        "imagePath": "images/neurips/final/neurips2025-0408.jpg",
+        "sha256": "ebff6509c63dd683e7751d98bbec32f6895a8f9ae70eb54882b3a0286bdd43b1",
+        "licenseClassification": "arxiv-check-required"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2025-2324",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "architecture",
+        "title": "Going Deeper into Locally Differentially Private Graph Neural Networks",
+        "paperUrl": "https://proceedings.mlr.press/v267/he25k.html",
+        "imagePath": "images/icml/final/icml2025-2324.jpg",
+        "sha256": "f940bdb1ef04510fae902f93977fe75d766cbea45f6ee812f989a451cffcbbdc",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "cvpr2026-Haji-Ali_One_Model_Many_Budgets_Elastic_Latent_Interfaces_for_Diffusion_Transformers_CVPR_2026_paper",
+        "venue": "cvpr",
+        "year": 2026,
+        "pattern": "architecture",
+        "title": "One Model, Many Budgets: Elastic Latent Interfaces for Diffusion Transformers",
+        "paperUrl": "https://openaccess.thecvf.com/content/CVPR2026/html/Haji-Ali_One_Model_Many_Budgets_Elastic_Latent_Interfaces_for_Diffusion_Transformers_CVPR_2026_paper.html",
+        "imagePath": "images/cvpr/final/cvpr2026-Haji-Ali_One_Model_Many_Budgets_Elastic_Latent_Interfaces_for_Diffusion_Transformers_CVPR_2026_paper.jpg",
+        "sha256": "eb01d2f01c6c913dc09a7607e8728df6357342ce4655ee957c97f4fb5278e73c",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "isometric-3d",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "isometric-taint-stack",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 4,
+    "mechanismPrimitives": [
+      "2.5D stacked Trusted Control Plane (CaMeL) isolated from Untrusted Data Plane by No Control Hijack glass barrier",
+      "Vertical No-Write-Down Confidentiality Fence blocking direct Secret Taint exfiltration to Public Sink",
+      "2-stage Audited Airlock (Gate 1 M3 Capability -> Gate 2 Redaction Sanitizer) producing Safe Public Output"
+    ]
+  },
+  "styleGrammar": {
+    "name": "2.5D Isometric Dual-Plane Taint Stack & Audited Airlock Grammar",
+    "sourceProfile": {
+      "venues": [
+        "neurips",
+        "iclr",
+        "icml",
+        "cvpr"
+      ],
+      "pattern": "architecture",
+      "representativeRefIds": [
+        "neurips2025-0408",
+        "iclr2026-0160",
+        "icml2025-2324",
+        "cvpr2026-Haji-Ali_One_Model_Many_Budgets_Elastic_Latent_Interfaces_for_Diffusion_Transformers_CVPR_2026_paper"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Split 2.5D isometric architecture: left stacked 3-plane control/barrier/data sandwich (CaMeL) feeding right No-Write-Down Fence and cylindrical Audited Airlock declassifier",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Clean light neutral studio backdrop with clear spatial separation between control-flow isolation stack and confidentiality airlock"
+    },
+    "visualMetaphor": "Translucent 2.5D glass planes physically separating Trusted Control Plane from Untrusted Data Plane plus solid No-Write-Down barrier and 2-gate cylindrical Audited Airlock",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title, medium zone headers, concise 2-4 word mechanism callouts, crisp bottom invariant pills",
+      "labelStyle": "High-contrast charcoal ink labels positioned cleanly outside translucent planes",
+      "calloutStyle": "Three rounded pill badges along bottom edge stating exact zero-violation invariants (Exfiltration=0, Control Hijack=0, Unauthorized Declassify=0)"
+    },
+    "colorPalette": {
+      "background": "#FBFBF9",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Blue for Trusted Control Plane, copper/crimson for Untrusted Data & Secret Taint, gold for physical isolation barriers, emerald exclusively for declassified Safe Public Output"
+    },
+    "elements": {
+      "containerStyle": "2.5D isometric glass plates, solid amber/gold No-Write-Down wall, and transparent tubular 2-gate Airlock chamber",
+      "connectorStyle": "Crisp isometric vector arrows deflecting off barriers or traversing Gate 1 (M3 Capability) -> Gate 2 (Redaction Sanitizer)",
+      "iconStyle": "Clean technical 2.5D icons (chip, terminal, API gear, prism sanitizer, public cloud)",
+      "focalHighlight": "Sparks deflecting Prompt Injection at the middle barrier and Secret Taint passing only through the Audited Airlock"
+    },
+    "negativeConstraints": [
+      "No generic flat shield-and-cards template",
+      "No wall-of-text captions",
+      "No unguarded arrow bypassing No-Write-Down Fence to Public Sink"
+    ],
+    "rationale": "Distinct isometric-taint-stack archetype grounded in NeurIPS/ICLR/CVPR layered security & architecture figures so DIFC+CaMeL spatial separation is immediately legible.",
+    "grammarSHA256": "bc1631c498583b7a29dbd3f47c61c7113f137fd37a37371c3f4472a8b2eaae4b"
+  },
+  "briefSHA256": "9bfc8bc8ec1f171bfc748cde04e17b913c0aa2c780bf6f1bcf3d4239184df686",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "ddb6746065d208da7767fe8fd799d932fa2fbe95599f383b58807d0c1cf380f7"
+}
