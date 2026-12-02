@@ -36,6 +36,7 @@
     "./vericoding-proof-integrity": "./src/vericoding-proof-integrity.ts",
     "./frontier-defense-gate": "./src/frontier-defense-gate.ts",
     "./frontier-cross-layer-parity": "./src/frontier-cross-layer-parity.ts",
+    "./mcp-tool-supply-chain": "./src/mcp-tool-supply-chain.ts",
     "./package.json": "./package.json"
   },
   "files": [

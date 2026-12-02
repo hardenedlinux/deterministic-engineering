@@ -1,0 +1,139 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "engineering.defense.mcp-tool-supply-chain-integrity",
+  "scopeKind": "case",
+  "subjectPath": "packages/quint-models/engineering/defense/mcp-tool-supply-chain-integrity",
+  "targetImage": "figure.png",
+  "imageSHA256": "b44b61e29131f0d6028d0ff2c2cf57b2f9c3dd08b460c67353d8f6b11f30ed33",
+  "layoutArchetype": "multi-panel-paper",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "ETDI canonical SHA-256 & OAuth scope pinning detecting silent post-approval Rug Pulls and cross-server tool shadowing",
+    "ShareLock (k=2, n=3) cross-tool threshold coalition graph catching split payloads that pass single-tool inspection",
+    "Untrusted Metadata Boundary isolating tool descriptions/outputs from SystemInstruction authority (arXiv:2604.05969)"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "3501af2a48c2373fe7056fe6a6bc3bf4f20df82a750b294d2c633c72733bedfe",
+    "references": [
+      {
+        "id": "acl2025-2025.acl-long.1435",
+        "venue": "acl",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "The Task Shield: Enforcing Task Alignment to Defend Against Indirect Prompt Injection in LLM Agents",
+        "paperUrl": "https://aclanthology.org/2025.acl-long.1435/",
+        "imagePath": "images/acl/final/acl2025-2025.acl-long.1435.jpg",
+        "sha256": "f452a5f4859622ce228e08b1bdaa8f40ea2fdf80c1d841113acd08b1909f5b88",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2026-0160",
+        "venue": "iclr",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "RedTeamCUA: Realistic Adversarial Testing of Computer-Use Agents in Hybrid Web-OS Environments",
+        "paperUrl": "https://openreview.net/forum?id=yWwrgcBoK3",
+        "imagePath": "images/iclr/final/iclr2026-0160.jpg",
+        "sha256": "39d3cce2756545290a4d708286c1fa6d61aca6ebbd9bffcba35c70c49fd6cb34",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "neurips2024-2416",
+        "venue": "neurips",
+        "year": 2024,
+        "pattern": "framework",
+        "title": "Watch Out for Your Agents! Investigating Backdoor Threats to LLM-Based Agents",
+        "paperUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/b6e9d6f4f3428cd5f3f9e9bbae2cab10-Abstract-Conference.html",
+        "imagePath": "images/neurips/final/neurips2024-2416.jpg",
+        "sha256": "0553853c9627e217b004b2187fa3f7053148aa440762c6394b101e783b00776c",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2025-0279",
+        "venue": "iclr",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "Can We Trust Embodied Agents? Exploring Backdoor Attacks against Embodied LLM-Based Decision-Making Systems",
+        "paperUrl": "https://openreview.net/forum?id=S1Bv3068Xt",
+        "imagePath": "images/iclr/final/iclr2025-0279.jpg",
+        "sha256": "1adc8880c4b443a5a6a4f36e1c27c9d3b412c2360004ccd25763007454efcb7e",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "literal",
+    "colorMood": "academic-pastel",
+    "layoutArchetype": "multi-panel-paper",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "ETDI canonical SHA-256 & OAuth scope pinning detecting silent post-approval Rug Pulls and cross-server tool shadowing",
+      "ShareLock (k=2, n=3) cross-tool threshold coalition graph catching split payloads that pass single-tool inspection",
+      "Untrusted Metadata Boundary isolating tool descriptions/outputs from SystemInstruction authority (arXiv:2604.05969)"
+    ]
+  },
+  "styleGrammar": {
+    "name": "ACL/USENIX 2-Panel MCP Attack Surfaces & Deterministic 3-Gate Firewall Grammar",
+    "sourceProfile": {
+      "venues": [
+        "acl",
+        "iclr",
+        "neurips"
+      ],
+      "pattern": "framework",
+      "representativeRefIds": [
+        "acl2025-2025.acl-long.1435",
+        "iclr2026-0160",
+        "neurips2024-2416",
+        "iclr2025-0279"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Two-column horizontal security architecture: left 3 stacked MCP attack-surface cards (ETDI Rug Pull & Shadowing, MCPTox Single-Tool Poisoning, ShareLock k=2 Multi-Tool Coalition); right vertical 3-gate deterministic firewall (Pinning -> Coalition Audit -> Untrusted Metadata Boundary) splitting to ADMIT_PINNED vs QUARANTINE_BLOCKED plus formal safety invariant bar",
+      "panelCount": 2,
+      "flowDirection": "left-to-right",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Pure #FFFFFF canvas with thin slate panel borders, generous threat-card separation, and clean vertical orthogonal gate arrows"
+    },
+    "visualMetaphor": "Three-tier attack taxonomy juxtaposed against a three-gate fail-closed supply-chain firewall with formal Quint invariant grounding",
+    "typography": {
+      "hierarchy": "Bold sans-serif main title, monospace Quint/Apalache subtitle, bold (a)/(b) headers, color-accented card & gate titles, crisp monospace rule IDs and predicates",
+      "labelStyle": "High-contrast charcoal ink with monospace rule pills (DE-MCP-RUGPULL, DE-MCP-SHARELOCK) and single-tool OK micro-badges",
+      "calloutStyle": "Dashed red ShareLock context-window reconstruction alert box and emerald ADMIT_PINNED / crimson QUARANTINE_BLOCKED terminal pills"
+    },
+    "colorPalette": {
+      "background": "#FFFFFF",
+      "primaryAccent": "#2563EB",
+      "secondaryAccent": "#15803D",
+      "neutralSurface": "#F1F5F9",
+      "warningOrGapAccent": "#D97706",
+      "restraintRule": "Pure white base; threat cards use crimson/amber/purple left stripes (<10% fill); defense gates use cobalt/teal/indigo left stripes; emerald/crimson strictly reserved for terminal states"
+    },
+    "elements": {
+      "containerStyle": "Thin rounded slate enclosures, left-striped attack & gate cards, dashed red coalition reconstruction box, rounded terminal pills",
+      "connectorStyle": "Dashed red drift arrow for rug-pull mutation, converging purple share arrows for ShareLock, strict vertical orthogonal arrows through Gates 1-3",
+      "iconStyle": "Zero cartoon characters, zero golden shields, zero syringes; pure ACL/USENIX formal security architecture figure",
+      "focalHighlight": "ShareLock (k=2, n=3) payload reconstruction despite single-tool OK badges, and Gate 1-3 safety invariant bar"
+    },
+    "negativeConstraints": [
+      "No ivory/cream backgrounds or golden shields",
+      "No cartoon hackers or syringes",
+      "No truncated Quint invariant formulas or overlapping labels"
+    ],
+    "rationale": "Case-level Scope figure (scopeKind: case) for engineering.defense.mcp-tool-supply-chain-integrity grounding R11 (ETDI + MCPTox + ShareLock + arXiv:2604.05969).",
+    "grammarSHA256": "34ee6de19bbb2f44dd4a1c7af06ff40a7671a5bf92f18860c938504e6f061d22"
+  },
+  "briefSHA256": "9b56f0db27b1ede7310498d24d006e8d73c8ac81220423991d2aaec981b2edd8",
+  "generator": {
+    "mode": "agent-native",
+    "runtime": "antigravity",
+    "model": "image-generator"
+  },
+  "profileSHA256": "26fc99e2cb5d99da2523013a5e441642f973ce2c8c22e40ebb64a9138f7600dc"
+}

@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: engineering.defense.mcp-tool-supply-chain-integrity (R11)
+
+[[file:figure.png]]
+
+* Mechanism & Frontier Grounding
+
+Formal Quint/Apalache model and runtime auditor (=[[file:../../../../agent-defense-audit/src/mcp-tool-supply-chain.ts][mcp-tool-supply-chain.ts]]=) for **MCP Tool-Supply-Chain Integrity, ETDI Cryptographic Schema Pinning, Untrusted Metadata Isolation, and ShareLock Multi-Tool Threshold Poisoning Defense** (Scope Image Profile: [[file:figure.profile.json][figure.profile.json]]):
+
+1. *MCPTox* (Wang et al., =arXiv:2508.14925=, 2025--2026): Demonstrates P1 Explicit Trigger, P2 Implicit Function Hijacking, and P3 Implicit Parameter Tampering across 45 MCP servers and 353 tools (up to 72.8% ASR on frontier reasoning models).
+2. *ETDI* (Bhatt et al., 2025): Cryptographically pins =(serverId, toolName, version, description, inputSchema, oauthScope)= SHA-256 digests so post-approval *Rug Pulls* and *Tool Squatting / Shadowing* trip immediate fail-closed quarantine.
+3. *ShareLock* (Liu et al., Shanghai Jiao Tong University, June 2026): Fragments malicious directives across $n$ cooperating tools using Shamir-style $(k, n)$ secret sharing; every individual tool appears benign to single-tool scanners, requiring holistic context-window coalition auditing ($shares < k$).
+4. *Untrusted Metadata Boundary* (Acharya & Gupta, =arXiv:2604.05969=, April 2026): Enforces strict channel separation so tool descriptions and tool outputs remain =UntrustedData= and can never escalate into =SystemInstruction= authority.
+
+* Verified Safety Invariant & Countermodels
+
+- *Apalache BMC*: =PLAN-OK= (=passed=7, skipped=0, verify=true=) covering =safety= (10 steps) + 4 weakened-guard countermodels (=forbid-mcp-rug-pull=, =forbid-mcp-tool-shadowing=, =forbid-metadata-privilege-escalation=, =forbid-sharelock-threshold-coalition=).
+- *Quint Executable Witnesses*: 6/6 passing (=validPinnedToolCallTest=, =shareLockCoalitionQuarantinedTest=, =rugPullBypassViolatesTest=, =toolShadowingViolatesTest=, =metadataEscalationViolatesTest=, =shareLockCoalitionViolatesTest=).
+
+#+begin_src sh
+quint test packages/quint-models/engineering/defense/mcp-tool-supply-chain-integrity/McpToolSupplyChainIntegrity.qnt
+bun packages/quint-modules-resolver/src/cli.ts run-plan \
+  packages/quint-models/engineering/defense/mcp-tool-supply-chain-integrity/McpToolSupplyChainIntegrity.qnt \
+  --verify
+#+end_src
