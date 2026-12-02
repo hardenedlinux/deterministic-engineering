@@ -118,3 +118,12 @@ Community agentic formal verification systems such as MSRA's *Specula / Specular
 - **Magit & Harness Projection (=marlin-agent-tooling=, =marlin-agent-harness=)**:
   - Extended =AitiaMagitReviewSnapshot= with =itf_value_aligned_probes= and =itf_value_divergent_probes_rejected= and =AitiaReviewCallTelemetry= with =trace_conformance_itf_value_aligned=.
   - Verified end-to-end against live 7-state DE =FencedCoalescingMailbox= ITF counterexamples and isolated =go test= probes inside =nono-kernel-block-net= (positive LCS match + negative value-divergent rejection).
+
+* Phase 10: R3 Progent/FIDES Monotonic Argument Confinement & R4 Dual-Functional Exploit Oracle (=func-sec@1=)
+- **R4 Dual-Functional Exploit Oracle (=repro_sandbox.rs= & =formal_evidence.rs=)**:
+  - Materializes DE =engineering.defense.dual-functional-exploit-oracle= inside =run_repro_witness_sandbox= via allowlisted =functionalCommand= executed on the exact candidate worktree under =nono-kernel-block-net= alongside the exploit witness and native Scheme G2 audit.
+  - Emits =functionalOracleRan=, =functionalOraclePassed=, =probeFreshForCommit=, and =funcSecAt1Verified=; fail-closed rejects patches that "fix" an exploit by stubbing/breaking benign functionality (=verdict = "failed-functional-oracle"=, never masking timeouts/crashes), and binds the functional output digest into =witnessDigest=.
+- **R3 Progent/FIDES Monotonic Argument Confinement (=marlin-agent-harness/src/live_weaver/aitia_grpc.rs=)**:
+  - Materializes DE =engineering.defense.argument-monotonic-confinement= (=R3MonotonicConfinementState=) directly before every =asp-grpc= and =aitia-grpc= tool invocation in Marlin's Graph Loop: monotonic policy narrowing (=policy_level: 3 -> 2=) upon untrusted repository output ingestion, pinned target-repository scope enforcement (blocking cross-repo pivots), confidentiality secret-path fencing (=/.ssh=, =/.aws=, =.env=, etc.), and quarantined typed validation of Git refs, relative paths, and command arguments.
+- **Magit Telemetry & Cross-Repo Verification (=marlin-agent-tooling=, =marlin-agent-harness=)**:
+  - Extended =AitiaMagitReviewSnapshot= with =func_sec_at_1_verified_witnesses= and =failed_functional_oracles=, and verified both positive (=confirmed=, =funcSecAt1Verified=true=) and negative (=failed-functional-oracle=) =func-sec@1= controls + all 4 R3 countermodels end-to-end inside =nono-kernel-block-net=.

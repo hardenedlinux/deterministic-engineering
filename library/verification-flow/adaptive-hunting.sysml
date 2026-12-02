@@ -62,6 +62,7 @@ package AdaptiveFormalHuntingArchitecture {
         attribute rejectsJunkFormalization : Boolean;
         attribute rejectsConstantStateTraceProbe : Boolean;
         attribute enforcesItfValueLevelAlignment : Boolean;
+        attribute enforcesDualFunctionalExploitOracle : Boolean;
         assert constraint modelCodeConformance {
             runsOnlyInIsolatedWorktree
             and enforcesNonoKernelBlockNet
@@ -70,6 +71,7 @@ package AdaptiveFormalHuntingArchitecture {
             and rejectsJunkFormalization
             and rejectsConstantStateTraceProbe
             and enforcesItfValueLevelAlignment
+            and enforcesDualFunctionalExploitOracle
         }
     }
 
@@ -124,6 +126,7 @@ package AdaptiveFormalHuntingArchitecture {
         attribute bridgesAgenticAiLabSchemeGraphEngine : Boolean;
         attribute enforcesDetachedFencingEpochReconciliation : Boolean;
         attribute supportsGitopsWorktreeAndNonoSandbox : Boolean;
+        attribute enforcesR3MonotonicArgumentConfinement : Boolean;
         attribute hardcodedFixedRoundLoop : Boolean;
         attribute cedarWriteAllowed : Boolean;
         attribute drivesAspGrpcComponent : Boolean;
@@ -136,6 +139,7 @@ package AdaptiveFormalHuntingArchitecture {
             and bridgesAgenticAiLabSchemeGraphEngine
             and enforcesDetachedFencingEpochReconciliation
             and supportsGitopsWorktreeAndNonoSandbox
+            and enforcesR3MonotonicArgumentConfinement
             and (not hardcodedFixedRoundLoop)
             and (not cedarWriteAllowed)
             and drivesAspGrpcComponent
