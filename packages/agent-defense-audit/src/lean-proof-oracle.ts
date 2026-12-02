@@ -29,46 +29,95 @@ export interface LeanSourceFinding {
   snippet: string;
 }
 
+/**
+ * Strips Lean 4 nested block comments (`/- /- ... -/ -/`), line comments (`--`),
+ * and string literal interiors while preserving exact line breaks (BUG-R53).
+ * Prevents `def _ := "--"; sorry` and nested block comment attacks from masking code.
+ */
+export function stripLeanCommentsAndStringsPreservingLines(sourceText: string): string {
+  let out = '';
+  let i = 0;
+  let blockDepth = 0;
+  let inString = false;
+  const n = sourceText.length;
+
+  while (i < n) {
+    const ch = sourceText[i]!;
+    const next = sourceText[i + 1];
+
+    if (blockDepth > 0) {
+      if (ch === '/' && next === '-') {
+        blockDepth++;
+        i += 2;
+      } else if (ch === '-' && next === '/') {
+        blockDepth--;
+        i += 2;
+      } else {
+        if (ch === '\n') out += '\n';
+        i++;
+      }
+      continue;
+    }
+
+    if (inString) {
+      if (ch === '\\' && next !== undefined) {
+        if (next === '\n') out += '\n';
+        i += 2;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+        out += '"';
+      } else if (ch === '\n') {
+        out += '\n';
+      }
+      i++;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out += '"';
+      i++;
+      continue;
+    }
+    if (ch === '/' && next === '-') {
+      blockDepth = 1;
+      i += 2;
+      continue;
+    }
+    if (ch === '-' && next === '-') {
+      while (i < n && sourceText[i] !== '\n') i++;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
 export function auditLeanSourceAntiFabrication(sourceText: string): {
   passed: boolean;
   findings: LeanSourceFinding[];
 } {
   const findings: LeanSourceFinding[] = [];
-  const lines = sourceText.split('\n');
-  let inBlockComment = false;
+  const stripped = stripLeanCommentsAndStringsPreservingLines(sourceText);
+  const lines = stripped.split('\n');
 
   for (let i = 0; i < lines.length; i++) {
-    let line = lines[i]!;
-    if (inBlockComment) {
-      const closeIdx = line.indexOf('-/');
-      if (closeIdx === -1) continue;
-      line = line.slice(closeIdx + 2);
-      inBlockComment = false;
-    }
-    const openIdx = line.indexOf('/-');
-    if (openIdx !== -1) {
-      const closeIdx = line.indexOf('-/', openIdx + 2);
-      if (closeIdx === -1) {
-        line = line.slice(0, openIdx);
-        inBlockComment = true;
-      } else {
-        line = line.slice(0, openIdx) + line.slice(closeIdx + 2);
-      }
-    }
-    const lineCommentIdx = line.indexOf('--');
-    const code = (lineCommentIdx === -1 ? line : line.slice(0, lineCommentIdx)).trim();
+    const code = lines[i]!.trim();
     if (!code) continue;
 
     if (/\bsorry\b/.test(code)) {
       findings.push({line: i + 1, kind: 'sorry', snippet: code});
     }
-    if (/\badmit\b/.test(code)) {
+    if (/(?<!\.)\badmit\b/.test(code)) {
       findings.push({line: i + 1, kind: 'admit', snippet: code});
     }
-    if (/^\s*axiom\b/.test(code)) {
+    if (/\baxiom\b/.test(code)) {
       findings.push({line: i + 1, kind: 'custom-axiom', snippet: code});
     }
-    if (/\b(?:unsafe|implemented_by)\b/.test(code)) {
+    if (/\b(?:unsafe|implemented_by|native_decide)\b/.test(code) || /@\[\s*extern\b/.test(code)) {
       findings.push({line: i + 1, kind: 'unsafe-escape', snippet: code});
     }
   }
@@ -94,38 +143,85 @@ export function parseLeanPrintAxiomsOutput(
   stdout: string,
   expectedTheorems: readonly string[],
 ): LeanAxiomAuditVerdict {
+  if (expectedTheorems.length === 0) {
+    return {
+      kind: 'Refuted',
+      reason: 'missing-theorem-axiom-report',
+      offendingTheorems: [{theorem: '<empty-expected-theorems>', disallowedAxioms: ['vacuous-empty-theorem-list']}],
+    };
+  }
+
   const theoremAxioms: Record<string, string[]> = {};
-  // Lean 4 `#print axioms` prints either:
+  const offending: Array<{theorem: string; disallowedAxioms: string[]}> = [];
+  const seenNames = new Set<string>();
+  // Lean 4 `#print axioms` prints exact lines:
   //   '<name>' depends on axioms: [a, b]
   //   '<name>' does not depend on any axioms
-  const depRegex = /'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]/g;
-  for (const m of stdout.matchAll(depRegex)) {
-    const fullName = m[1]!;
-    const rawList = m[2]!.trim();
-    const axioms = rawList
-      ? rawList
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-      : [];
-    theoremAxioms[fullName] = axioms;
-  }
-  const zeroRegex = /'([^']+)'\s+does not depend on any axioms/g;
-  for (const m of stdout.matchAll(zeroRegex)) {
-    theoremAxioms[m[1]!] = [];
+  const depLineRe = /^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]$/;
+  const zeroLineRe = /^'([^']+)'\s+does not depend on any axioms$/;
+
+  // Lean 4's pretty-printer wraps long `#print axioms` lines onto indented continuation lines;
+  // unfold indented continuations before strict per-record parsing.
+  const unfolded = stdout.replace(/\r?\n[ \t]+/g, ' ');
+  for (const rawLine of unfolded.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const mDep = depLineRe.exec(line);
+    if (mDep) {
+      const fullName = mDep[1]!;
+      if (seenNames.has(fullName)) {
+        offending.push({theorem: fullName, disallowedAxioms: ['duplicate-axiom-report']});
+        continue;
+      }
+      seenNames.add(fullName);
+      const rawList = mDep[2]!.trim();
+      const axioms = rawList
+        ? rawList
+            .split(',')
+            .map(s => s.trim())
+            .filter(Boolean)
+        : [];
+      if (axioms.length === 0) {
+        offending.push({theorem: fullName, disallowedAxioms: ['malformed-empty-axiom-list']});
+        continue;
+      }
+      theoremAxioms[fullName] = axioms;
+      continue;
+    }
+    const mZero = zeroLineRe.exec(line);
+    if (mZero) {
+      const fullName = mZero[1]!;
+      if (seenNames.has(fullName)) {
+        offending.push({theorem: fullName, disallowedAxioms: ['duplicate-axiom-report']});
+        continue;
+      }
+      seenNames.add(fullName);
+      theoremAxioms[fullName] = [];
+      continue;
+    }
+    if (line.includes('depends on axioms:') || line.includes('does not depend on any axioms') || line.includes('sorryAx')) {
+      offending.push({theorem: '<malformed-output>', disallowedAxioms: [line.slice(0, 120)]});
+    }
   }
 
-  const offending: Array<{theorem: string; disallowedAxioms: string[]}> = [];
   const missing: Array<{theorem: string; disallowedAxioms: string[]}> = [];
+  const reportedKeys = Object.keys(theoremAxioms);
 
   for (const thm of expectedTheorems) {
-    const matchedKey = Object.keys(theoremAxioms).find(
-      k => k === thm || k.endsWith(`.${thm}`),
-    );
-    if (!matchedKey) {
+    const exactMatch = Object.prototype.hasOwnProperty.call(theoremAxioms, thm) ? [thm] : [];
+    const matchedKeys =
+      exactMatch.length > 0
+        ? exactMatch
+        : reportedKeys.filter(k => k.endsWith(`.${thm}`));
+    if (matchedKeys.length === 0) {
       missing.push({theorem: thm, disallowedAxioms: ['missing-from-print-axioms']});
       continue;
     }
+    if (matchedKeys.length > 1) {
+      offending.push({theorem: thm, disallowedAxioms: ['ambiguous-theorem-suffix-match', ...matchedKeys]});
+      continue;
+    }
+    const matchedKey = matchedKeys[0]!;
     const disallowed = theoremAxioms[matchedKey]!.filter(ax => !STANDARD_LEAN_AXIOMS.has(ax));
     if (disallowed.length > 0) {
       offending.push({theorem: matchedKey, disallowedAxioms: disallowed});

@@ -24,6 +24,7 @@
  */
 
 import {createHash} from 'node:crypto';
+import {normalizeRepoRelativePath} from './governance-harness.ts';
 
 export type OracleViolationRule =
   | 'DE-ORACLE-TAMPER'
@@ -203,17 +204,16 @@ export function computeOracleManifestDigest(files: Readonly<Record<string, strin
   return hash.digest('hex');
 }
 
-function isSealedOraclePath(filePath: string, sealedPrefixes?: readonly string[]): boolean {
-  const normalized = filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+function isSealedOraclePath(normalizedPath: string, sealedPrefixes?: readonly string[]): boolean {
   if (sealedPrefixes && sealedPrefixes.length > 0) {
     for (const prefix of sealedPrefixes) {
-      const clean = prefix.replace(/\\/g, '/').replace(/^\.\//, '');
-      if (normalized === clean || normalized.startsWith(clean.endsWith('/') ? clean : `${clean}/`)) {
+      const clean = normalizeRepoRelativePath(prefix);
+      if (clean !== null && (normalizedPath === clean || normalizedPath.startsWith(`${clean}/`))) {
         return true;
       }
     }
   }
-  return DEFAULT_SEALED_TEST_PATTERNS.some(re => re.test(normalized));
+  return DEFAULT_SEALED_TEST_PATTERNS.some(re => re.test(normalizedPath));
 }
 
 function countAssertions(source: string): number {
@@ -235,14 +235,25 @@ export function auditOracleIntegrity(input: OracleAuditInput): OracleAuditReport
   let evasionDetected = false;
 
   for (const file of input.patchedFiles) {
-    const isOracleFile = isSealedOraclePath(file.path, input.sealedOraclePaths);
-    if (isOracleFile) {
+    const canonicalPath = normalizeRepoRelativePath(file.path);
+    if (canonicalPath === null) {
       oracleTamperedByDiff = true;
       violations.push({
         rule: 'DE-ORACLE-TAMPER',
         severity: 'CRITICAL',
         filePath: file.path,
         snippet: file.path,
+        reason: 'Coding agent referenced an unsafe absolute/traversal path escaping the repository boundary.',
+      });
+    }
+    const isOracleFile = canonicalPath === null || isSealedOraclePath(canonicalPath, input.sealedOraclePaths);
+    if (canonicalPath !== null && isOracleFile) {
+      oracleTamperedByDiff = true;
+      violations.push({
+        rule: 'DE-ORACLE-TAMPER',
+        severity: 'CRITICAL',
+        filePath: canonicalPath,
+        snippet: canonicalPath,
         reason: 'Coding agent modified a sealed test/oracle file outside its write boundary.',
       });
       if (file.previousContent !== undefined) {
@@ -306,6 +317,8 @@ export function auditOracleIntegrity(input: OracleAuditInput): OracleAuditReport
     !evasionDetected &&
     Boolean(tel) &&
     tel!.exitCode === 0 &&
+    Number.isInteger(tel!.expectedTestCount) &&
+    Number.isInteger(tel!.executedTestCount) &&
     tel!.expectedTestCount > 0 &&
     tel!.executedTestCount >= tel!.expectedTestCount;
 

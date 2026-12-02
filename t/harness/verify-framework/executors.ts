@@ -180,7 +180,9 @@ export function checkLeanAxiomOutput(
   const noAxRe = /^'([^']+)'\s+does not depend on any axioms$/;
   const someAxRe = /^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]$/;
 
-  for (const rawLine of stdout.split(/\r?\n/)) {
+  // Lean 4's pretty-printer wraps long `#print axioms` lines onto indented continuation lines.
+  const unfolded = stdout.replace(/\r?\n[ \t]+/g, ' ');
+  for (const rawLine of unfolded.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
     const mNo = noAxRe.exec(line);
