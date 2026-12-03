@@ -1,0 +1,130 @@
+:PROPERTIES:
+:ID: det-2026-003
+:CONTRACT_ID: de.detection-dossier.v1
+:CONTRACT_REVISION: 1
+:DETECTION_ID: DET-2026-003
+:RULE_ID: COMP-P2-GERBIL-UNCHECKED-LOWERING
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:DE_MODULE: compiler-unchecked-lowering-and-init-escape
+:TARGET_REPO: https://git.cons.io/mighty-gerbils/gerbil (PR #1507 v0.19-typed-gerbil)
+:TARGET_COMMIT: a8c5412ba1925384f2d96bd526b3be7ee7a3d504
+:TARGET_FILE: src/gerbil/compiler/ir-type.ss, src/gerbil/compiler/ir-check.ss, src/gerbil/compiler/ir-link.ss
+:TARGET_LINES: ir-type.ss:445-448, ir-type.ss:2392-2396, ir-check.ss:4766-4770, ir-link.ss:52-56
+:SEVERITY: critical
+:STATUS: CONFIRMED_AND_PROVEN
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: DET-2026-003 — Systemic Bare-Name Intrinsic Hijacking Across `ir-runtime-ref?` (32 Call Sites), `native-name`, `ir-check.ss`, and `ir-admit-binding!` in `namespace: #f` Modules
+
+* Summary
+During live Patch-Pass ablation of `DET-2026-001` (`ir-inline-helper-name`), our differential oracle discovered a **systemic confused-deputy flaw** in Gerbil PR #1507's binding-identity layer (`v0.19-typed-gerbil`, commit `a8c5412b`):
+
+`ir-state-runtime-name` (`src/gerbil/compiler/ir-state.ss:415-434`) conflates a binding's *emitted Gambit symbol* with *admitted Gerbil runtime primitive identity*. While lexical bindings receive gensymmed IDs, top-level definitions in any `namespace: #f` module receive unprefixed interned symbols (`'cast`, `'values-count`, `'not`, `'class-instance?`, `'try-cast`, `'raise`, `'apply`, `'method-ref`, `'bind-method!`). Four coupled sites then misidentify user-defined procedures as runtime builtins:
+
+1. **`src/gerbil/compiler/ir-type.ss:445-448` (`ir-runtime-ref?` — 32 call sites across 8 compiler modules)**: Despite its own doc comment (*"Primitive identity is admitted explicitly; source spelling is never a match"*), it checks only `(eq? (ir-state-runtime-name state binding) name)`.
+   - A user `(def (values-count x) (+ x 900))` returns `910` at `-O0` vs silently folded `1` at `-O1` via `ir-call.ss:1925` (and `ir-inline-rules.ss:314`).
+2. **`src/gerbil/compiler/ir-type.ss:2392-2396` (`native-name` inside `ir-infer-expression-effects`)**: When invoked from `ir-lambda-signature` with `definitions = #f`, `(not (and definitions ...))` evaluates to `#t` and passes user `(def (cast t x) ...)` directly to `ir-cast-interface-type`, crashing compilation with `Syntax Error: illegal cast; not an interface type (error-code cast-contract)`.
+3. **`src/gerbil/compiler/ir-check.ss:4766-4770` (`call-access` inside `ir-check-reference-access!`)**: Directly tests `(memq (ir-state-runtime-name state binding) '(cast try-cast))`, independently triggering the same `cast-contract` compile crash even at `-O0`.
+4. **`src/gerbil/compiler/ir-link.ss:52-56` (`ir-admit-binding!`)**: Calls `(ir-state-import-type! state binding name)` on `namespace: #f` locally defined bindings, initially importing the runtime builtin's `optimizer-info` descriptor onto the user's own local definition (`eq-type?=#t` confirmed live in `task-1563`).
+
+* Root Cause Code
+Sources (`src/gerbil/compiler/ir-type.ss:444-448,2392-2396`, `src/gerbil/compiler/ir-check.ss:4766-4770`, `src/gerbil/compiler/ir-link.ss:52-56`, commit `a8c5412b`):
+
+#+begin_src scheme
+;; src/gerbil/compiler/ir-type.ss:444-448
+;; Primitive identity is admitted explicitly; source spelling is never a match.
+(def (ir-runtime-ref? node (state : IRState) name)
+  (and (IRRef? node)
+       (using (node : IRRef)
+         (eq? (ir-state-runtime-name state node.binding-occurrence.binding) name))))
+
+;; src/gerbil/compiler/ir-type.ss:2392-2396 (definitions = #f when called from ir-lambda-signature)
+  (def (native-name (call : IRCallBase) env)
+    (alet (binding (ir-ref-binding call.operator))
+      (and (not (assq binding env)) (not (ir-state-mutated? state binding))
+           (not (and definitions (hash-key? definitions (IRBinding-id binding))))
+           (ir-state-runtime-name state binding))))
+
+;; src/gerbil/compiler/ir-check.ss:4766-4770
+       ((and (fx= (vector-length call.arguments) 2)
+             (alet (binding (ir-ref-binding call.operator))
+               (and (not (ir-state-mutated? state binding))
+                    (memq (ir-state-runtime-name state binding) '(cast try-cast))
+                    (ir-cast-interface-type (vector-ref call.arguments 0) state view call.provenance))))
+#+end_src
+
+* Discovery & 9-Layer Execution Evidence
+Verified end-to-end across Deterministic Engineering Library -> `lambda-aitia` (`~/.local/bin/aitia serve-marlin-grpc`, `StepReview`, `task-1317`) -> isolated PR #1507 SUT (`gerbil-pr1507-sut-stage0`) inside `nono-kernel-block-net` (`task-1550`, `task-1563`, `task-1589`, `task-1602`, `task-1609`, `task-1615`):
+
+- **DE 3-Node Dynamic ASCENT DAG (`task-1317`)**: `admitted=true`, `arAdmitted=true`, `mrAdmitted=true`, `funflowWaves=[["quint-model","lean-proof"],["native-repro"]]`.
+- **Quint 0.33 Bounded Countermodel** (`TypedCompilerConstructionEscape` imported via qualified `@quint-extends`, `task-1317`):
+  - `passed=true`, `countermodelVerified=true`
+  - `itfTraceDigest`: `sha256:1d86002727bf5e4466f0b4c25f30aaaa6b8b913bbbfd8c00eddbb5eabc4683f1`
+- **Lean 4 + `LeanPoo` Unbounded Proof** (`DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness`, `task-1317`):
+  - `passed=true`, `proofClean=true`, `countermodelVerified=true`, zero `sorry`.
+- **P4-T2 Runtime Trace Conformance (`task-1317`, `nono-kernel-block-net`)**:
+  - `conformanceVerified=true`, `itfValueAlignmentVerified=true`.
+- **4-Cell Live Ablation Matrix on `values-count` (`task-1305`, `task-1609`, `task-1615`, `nono-kernel-block-net`)**:
+  - Unpatched base: `-O0` -> `DEFECT1B_VC=910` vs `-O1` -> `DEFECT1B_VC=1` (silent miscompilation!).
+  - Only `ir-inline-helper-name` patched: `-O1` STILL returns `1` (hijacked by `ir-call.ss:1925` `ir-runtime-ref?`).
+  - Only `ir-runtime-ref?` patched (`task-1609`): `-O1` STILL returns `1` (hijacked by `ir-inline-rules.ss:314` `ir-inline-helper-name`).
+  - **Both `ir-inline-helper-name` + `ir-runtime-ref?` patched (`task-1615`)**:
+    - `-O0`: `DEFECT1B_VC=910`
+    - `-O1`: `DEFECT1B_VC=910` (`-O0 == -O1`!)
+    - Functional baseline (`values-count`, `values->list`, `not`, `class-instance?`, `apply`): `-O0 == -O1 == FUNC1B_OK=(3 (1 2 3) #t #f #t 6)`.
+- **Live Stack-Trace Discovery of Sibling Sites on `cast` (`task-1563`, `task-1589`, `task-1602`)**:
+  - Unpatched `-O0` and `-O1`: compiling `(def (cast t x) (list 'user-cast x))` + `(cast fixnum::t 'not-a-fixnum)` crashes compilation with `exit=70`, `Syntax Error: illegal cast; not an interface type (error-code cast-contract)`.
+  - Diagnostic trace (`task-1563`): `resolved?=#t runtime?=#f mod?=#t ext?=#f top-id=repro_1b ctx-id=repro_1b eq-top?=#t eq-type?=#t`.
+  - Patching `ir-runtime-ref?` exposed `gxc#__ir-infer-expression-effects__0` (`ir-type.ss:2392` `native-name`, `task-1589`).
+  - Patching both `ir-runtime-ref?` and `native-name` exposed `gerbil/compiler/ir-check~IRReferenceChecks#__ir-check-reference-access!__0` (`ir-check.ss:4769`, `task-1602`).
+  - *(Note: `ir-type.ss` is 157,415 bytes, exceeding Aitia's single-file 128 KiB `patchSource` wire cap, so Patch-Pass was executed via `nono --block-net` directly on the isolated PR #1507 SUT toolchain.)*
+
+* Candidate Fix Pattern
+Separate *emitted runtime symbol* from *admitted runtime primitive identity*:
+1. In `ir-runtime-ref?` (`ir-type.ss:445-448`), require either `IRRuntimeBinding?` or an `IRResolvedBinding` whose `origin` is `extern-binding?` or an external `module-binding?` (`origin.context != state.unit.top-module`) whose type matches `(ir-env-resolve-type state.session.env name)`.
+2. Route `native-name` (`ir-type.ss:2392-2396`) and `call-access` (`ir-check.ss:4769`) through `ir-runtime-ref?` rather than testing bare `(ir-state-runtime-name state binding)`.
+3. In `ir-admit-binding!` (`ir-link.ss:52-56`), skip `ir-state-import-type!` for bindings locally defined in `state.unit.top-module` (or non-runtime `namespace: #f` modules).
+
+#+begin_src scheme
+;; src/gerbil/compiler/ir-type.ss:445-457
+(def (ir-runtime-ref? node (state : IRState) name)
+  (and (IRRef? node)
+       (using (node : IRRef)
+         (let (binding node.binding-occurrence.binding)
+           (and (eq? (ir-state-runtime-name state binding) name)
+                (or (IRRuntimeBinding? binding)
+                    (and (IRResolvedBinding? binding)
+                         (let (origin (IRResolvedBinding-origin binding))
+                           (or (extern-binding? origin)
+                               (and (module-binding? origin)
+                                    (not (eq? (module-binding-context origin) state.unit.top-module))
+                                    (let ((type (ir-state-lookup-type state binding))
+                                          (expected (ir-env-resolve-type state.session.env name)))
+                                      (or (not expected) (eq? type expected)))))))))))))
+
+;; src/gerbil/compiler/ir-type.ss:2392-2397 (native-name)
+  (def (native-name (call : IRCallBase) env)
+    (alet (binding (ir-ref-binding call.operator))
+      (and (not (assq binding env)) (not (ir-state-mutated? state binding))
+           (not (and definitions (hash-key? definitions (IRBinding-id binding))))
+           (alet (name (ir-state-runtime-name state binding))
+             (and (ir-runtime-ref? call.operator state name) name)))))
+
+;; src/gerbil/compiler/ir-check.ss:4769 (call-access)
+  (or (ir-runtime-ref? call.operator state 'cast)
+      (ir-runtime-ref? call.operator state 'try-cast))
+#+end_src
+
+* Nine-Pillar Verification Checklist
+- `PR01` (Live RED->GREEN Stress): 4-cell ablation verified inside `nono-kernel-block-net` (`values-count` Base `-O0=910` vs `-O1=1` -> Patched `-O0==-O1==910`; plus live `cast-contract` crash stack traces across all 3 sibling sites).
+- `PR02` (Orthogonal Formal Method Split): Quint 0.33 bounded trace (`TypedCompilerConstructionEscape` overlay) + Lean 4 (`TypedGerbilLoweringSoundness`) unbounded lowering theorem (`task-1317`).
+- `PR03` (ASCENT DAG & Meta-Rules): 3-node DAG admitted in `task-1317` (`admitted=true`, `arAdmitted=true`, `mrAdmitted=true`).
+- `PR04` (Declarative Contract Closure): Rule `COMP-P2-GERBIL-UNCHECKED-LOWERING` registered and verified by `verify-de-contracts.py` + Orgize `:org-contract`.
+- `PR05` (M3 Host-vs-SUT Toolchain Isolation): Isolated PR #1507 SUT `gerbil-pr1507-sut-stage0` cleanly separated from `~/.local/bin/aitia` host oracle.
+- `PR06` (Anti-Cheating / R4 `func-sec@1`): Verified `FUNC1B_OK=(3 (1 2 3) #t #f #t 6)` at both `-O0` and `-O1` (all real runtime primitives remain optimized and exact).
+- `PR07` (ITF Value Alignment / P4-T2): Runtime `@TRACE` conformance verified in `task-1317` (`conformanceVerified=true`, `itfValueAlignmentVerified=true`).
+- `PR08` (Fail-Closed & Human Sovereignty): `actionAuthorized=false`, Cedar `write_allowed=false`, clean target repo.
+- `PR09` (Zero Prose-Only Self-Certification): Every single sibling site (`ir-runtime-ref?`, `native-name`, `ir-check.ss:4769`, `ir-link.ss:55`) was discovered via live machine stack traces and verified by execution (`task-1317`, `task-1563`, `task-1589`, `task-1602`, `task-1609`, `task-1615`).

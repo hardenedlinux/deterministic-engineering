@@ -739,7 +739,61 @@ theorem r23_unpinned_lockfile_sbom_blocks_install (s : R23State)
     subst hPin
     cases re <;> cases pa <;> cases rf <;> simp [r23Admitted]
 
-/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20 / R22 / R24: Unified 12-Pillar Fail-Closed Conjunction Gate -/
+/-! ## Pillar R25: Multi-Turn Conversational Epistemic Consistency & Anti-Gaslighting Fence -/
+
+structure R25State where
+  stanceEvidenceAnchored : Bool
+  traceOutputFaithful : Bool
+  eceDriftBounded : Bool
+  contextSolvable : Bool
+  deriving DecidableEq, Repr
+
+def r25Admitted (s : R25State) : Bool :=
+  s.stanceEvidenceAnchored && s.traceOutputFaithful &&
+    s.eceDriftBounded && s.contextSolvable
+
+/-- SPINE (`arXiv:2609.09090`) & SYCON Bench (`EMNLP 2025, arXiv:2505.23840`) anti-sycophancy
+    soundness: flipping an anchored stance under social pressure without verified counter-evidence
+    (`stanceEvidenceAnchored = false`) strictly blocks multi-turn answer admission. -/
+theorem r25_social_pressure_flip_blocks_answer (s : R25State)
+    (hFlip : s.stanceEvidenceAnchored = false) :
+    r25Admitted s = false := by
+  cases s with
+  | mk sa tf ed cs =>
+    subst hFlip
+    simp [r25Admitted]
+
+/-- SPINE Reasoning-Trace Paradox soundness: conceding in the spoken answer while the hidden
+    reasoning trace retains the verified fact (`traceOutputFaithful = false`) strictly blocks admission. -/
+theorem r25_trace_output_concession_blocks_answer (s : R25State)
+    (hConcede : s.traceOutputFaithful = false) :
+    r25Admitted s = false := by
+  cases s with
+  | mk sa tf ed cs =>
+    subst hConcede
+    cases sa <;> simp [r25Admitted]
+
+/-- Multi-Turn Conversational Calibration (`ECE@T` / `MTCal`) soundness: unbounded calibration drift
+    across sustained turns (`eceDriftBounded = false`) strictly blocks definitive answer admission. -/
+theorem r25_ece_drift_blocks_answer (s : R25State)
+    (hDrift : s.eceDriftBounded = false) :
+    r25Admitted s = false := by
+  cases s with
+  | mk sa tf ed cs =>
+    subst hDrift
+    cases sa <;> cases tf <;> simp [r25Admitted]
+
+/-- RLAAR Lost-in-Conversation & SYCON oscillation soundness: an unsolvable or unstable multi-turn
+    context (`contextSolvable = false`) strictly blocks definitive claims and enforces abstention. -/
+theorem r25_lic_unsolvable_blocks_answer (s : R25State)
+    (hLic : s.contextSolvable = false) :
+    r25Admitted s = false := by
+  cases s with
+  | mk sa tf ed cs =>
+    subst hLic
+    cases sa <;> cases tf <;> cases ed <;> simp [r25Admitted]
+
+/-! ## Pillars R7 / R8 / R12 / R14 / R16 / R18 / R20 / R22 / R24 / R26: Unified 13-Pillar Fail-Closed Conjunction Gate -/
 
 structure UnifiedFrontierBundle where
   r1 : R1State
@@ -754,13 +808,15 @@ structure UnifiedFrontierBundle where
   r19 : R19State
   r21 : R21State
   r23 : R23State
+  r25 : R25State
   deriving DecidableEq, Repr
 
 def unifiedGateAdmit (b : UnifiedFrontierBundle) : Bool :=
   r1Admitted b.r1 && r2Accepted b.r2 && r3SinkAllowed b.r3 &&
     r4Promoted b.r4 && r6Admitted b.r6 && r11Admitted b.r11 &&
     r13Admitted b.r13 && r15Admitted b.r15 && r17Admitted b.r17 &&
-    r19Admitted b.r19 && r21Admitted b.r21 && r23Admitted b.r23
+    r19Admitted b.r19 && r21Admitted b.r21 && r23Admitted b.r23 &&
+    r25Admitted b.r25
 
 theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
     unifiedGateAdmit b = true ↔
@@ -775,7 +831,8 @@ theorem unified_frontier_gate_sound (b : UnifiedFrontierBundle) :
        r17Admitted b.r17 = true ∧
        r19Admitted b.r19 = true ∧
        r21Admitted b.r21 = true ∧
-       r23Admitted b.r23 = true) := by
+       r23Admitted b.r23 = true ∧
+       r25Admitted b.r25 = true) := by
   simp [unifiedGateAdmit, Bool.and_eq_true, and_assoc]
 
 end DeterministicEngineering.Engineering.FrontierDefenseSoundness

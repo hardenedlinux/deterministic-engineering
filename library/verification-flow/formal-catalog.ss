@@ -36,6 +36,12 @@
   quint-module: ""
   quint-import-path: ""
   lean-module: ""
+  quint-role: 'required
+  lean-role: 'required
+  lean-core-bases: '()
+  responsibility-bridge: 'itf-to-theorem-correspondence
+  quint-responsibility: "Finite-horizon interleaving exploration, dropped-guard countermodel hunting (MR05), and live ITF trace generation for P4-T2 runtime alignment."
+  lean-responsibility: "Unbounded forall-N algebraic invariants, LeanPoo ObjectContract.refine monotonicity, Core.Transport frame-rule reuse, and compiler/Aeneas soundness theorems."
   invariants: '()
   summary: "")
 
@@ -46,6 +52,12 @@
       quint-module: (quint-module "")
       quint-import-path: (quint-import-path "")
       lean-module: (lean-module "")
+      quint-role: (quint-role 'required)
+      lean-role: (lean-role 'required)
+      lean-core-bases: (lean-core-bases '())
+      responsibility-bridge: (responsibility-bridge 'itf-to-theorem-correspondence)
+      quint-responsibility: (quint-responsibility "")
+      lean-responsibility: (lean-responsibility "")
       invariants: (invariants '())
       summary: (summary ""))
   (.o (:: @ DeFormalLibraryEntry.)
@@ -55,6 +67,16 @@
       (quint-module := quint-module)
       (quint-import-path := quint-import-path)
       (lean-module := lean-module)
+      (quint-role := quint-role)
+      (lean-role := lean-role)
+      (lean-core-bases := lean-core-bases)
+      (responsibility-bridge := responsibility-bridge)
+      (quint-responsibility := (if (non-empty-str? quint-responsibility)
+                                 quint-responsibility
+                                 (.get DeFormalLibraryEntry. quint-responsibility)))
+      (lean-responsibility := (if (non-empty-str? lean-responsibility)
+                                lean-responsibility
+                                (.get DeFormalLibraryEntry. lean-responsibility)))
       (invariants := invariants)
       (summary := summary)))
 
@@ -329,6 +351,14 @@
       invariants: '("safety")
       summary: "PR01-PR09 nine-pillar engineering closure: scientific baseline parity, repo-wide root-cause sweep, bidirectional code-model static binding & G2 anti-AI defense.")
     (make-formal-entry
+      model-id: "engineering.defense.bidirectional-trace-conformance"
+      domain-module: "verification-flow"
+      quint-module: "bidirectional_trace_conformance"
+      quint-import-path: "./de-library/engineering/defense/bidirectional-trace-conformance/BidirectionalTraceConformance"
+      lean-module: "DeterministicEngineering.Engineering.BidirectionalTraceConformance"
+      invariants: '("safety")
+      summary: "TC01-TC08 bidirectional trace conformance: isolated worktree, nono-kernel-block-net, anti-junk & anti-shadow-import coverage, P4-T1 transitions, P4-T2 LCS value alignment, R4 func-sec@1, R3 confinement & human sovereignty.")
+    (make-formal-entry
       model-id: "engineering.defense.capability-attenuation"
       domain-module: "defensive-governance"
       quint-module: "capability_attenuation"
@@ -398,11 +428,78 @@
     (make-formal-entry
       model-id: "engineering.defense.vericoding-proof-integrity"
       domain-module: "frontier-defense-calibration"
+      org-modules: '("compiler-escape-hatch-and-aeneas-tcb-integrity")
       quint-module: "vericoding_proof_integrity"
       quint-import-path: "./de-library/engineering/defense/vericoding-proof-integrity/VericodingProofIntegrity"
-      lean-module: "DeterministicEngineering.Engineering.FrontierDefenseSoundness"
+      lean-module: "DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness"
+      quint-role: 'required
+      lean-role: 'required
+      lean-core-bases: '("LeanPoo.Functional.ObjectContract" "DeterministicEngineering.Core.Transport" "DeterministicEngineering.Engineering.FrontierDefenseSoundness")
+      responsibility-bridge: 'aeneas-llbc-to-lean
+      quint-responsibility: "Finite bounded Treefinement search, spec-hacking, escape-hatch admission, and post-proof drift countermodels."
+      lean-responsibility: "Unbounded DualToolchainTcb soundness for Aeneas (Charon LLBC -> Lean 4) and Typed Gerbil host/SUT isolation."
       invariants: '("safety")
-      summary: "R6: sealed spec lock, bounded Treefinement & multi-prover escape-hatch firewall.")
+      summary: "R6: sealed spec lock, bounded Treefinement, compiler escape-hatch firewall & Aeneas TCB integrity.")
+    (make-formal-entry
+      model-id: "engineering.concurrency.ci-cache-soundness-and-sharding"
+      domain-module: "compiler-ssxi-epoch-and-worker-isolation"
+      org-modules: '("compiler-ssxi-epoch-and-worker-isolation")
+      quint-module: "concurrency_ci_cache_soundness_and_sharding"
+      quint-import-path: "./de-library/engineering/concurrency/ci-cache-soundness-and-sharding/CiCacheSoundnessAndSharding"
+      lean-module: "DeterministicEngineering.Engineering.CiCacheSoundness"
+      quint-role: 'required
+      lean-role: 'required
+      lean-core-bases: '("LeanPoo.Functional.ObjectContract" "LeanPoo.Proof.Reuse" "DeterministicEngineering.Core.Order" "DeterministicEngineering.Core.Budget")
+      responsibility-bridge: 'typed-ir-to-lean-and-quint
+      quint-responsibility: "Finite shard-collision, stale-key false-hit, and cache-ratchet counterexample traces."
+      lean-responsibility: "Unbounded algebraic ActionKey/SSXI cryptographic key non-collision, shard disjointness, and LeanPoo certificate reuse."
+      invariants: '("safety")
+      summary: "SM18 / PR #1507 T4: hermetic engine+layout+rebind SSXI/CAS epoch fencing and disjoint shard GC.")
+    (make-formal-entry
+      model-id: "engineering.defense.typed-compiler-construction-escape"
+      domain-module: "compiler-unchecked-lowering-and-init-escape"
+      org-modules: '("compiler-unchecked-lowering-and-init-escape")
+      quint-module: "typed_compiler_construction_escape"
+      quint-import-path: "./de-library/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape"
+      lean-module: "DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness"
+      quint-role: 'required
+      lean-role: 'required
+      lean-core-bases: '("LeanPoo.Functional.ObjectContract" "DeterministicEngineering.Core.Transport")
+      responsibility-bridge: 'typed-ir-to-lean-and-quint
+      quint-responsibility: "Finite construction lifecycle interleavings (allocate -> write -> escape/seal -> unchecked lower) and 4 dropped-guard ITF countermodels."
+      lean-responsibility: "Exact iff soundness of Gambit unchecked lowering, C3 child offset specialization, rebind:#t dispatch, and 2-step LeanPoo contract refinement."
+      invariants: '("safety")
+      summary: "PR #1507 T1/T2: protected construction sealing, lazy slot init, C3 child offset & Gambit ##unchecked lowering soundness.")
+    (make-formal-entry
+      model-id: "engineering.defense.compiler-intrinsic-identity-and-paired-lowering"
+      domain-module: "compiler-intrinsic-identity-and-paired-lowering"
+      org-modules: '("compiler-intrinsic-identity-and-paired-lowering")
+      quint-module: "CompilerIntrinsicIdentityAndPairedLowering"
+      quint-import-path: "./de-library/engineering/defense/compiler-intrinsic-identity-and-paired-lowering/CompilerIntrinsicIdentityAndPairedLowering"
+      lean-module: "DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness"
+      quint-role: 'required
+      lean-role: 'required
+      lean-core-bases: '("LeanPoo.Functional.ObjectContractRefinement" "DeterministicEngineering.Core.Transport")
+      responsibility-bridge: 'typed-ir-to-lean-and-quint
+      quint-responsibility: "Finite multi-pass intrinsic hijacking, paired runtime/optimizer layout bypass, reflective MOP #f-offset/const smash, and mutual letrec lazy clobber countermodels."
+      lean-responsibility: "Unbounded all-pass admitted-identity soundness, LeanPoo Contract.refine paired runtime/optimizer bounds refinement, reflective MOP slot safety, and binding-form lazy flow preservation."
+      invariants: '("AllCompilerCoherenceInvariants")
+      summary: "Compiler intrinsic identity vs emitted symbol, paired runtime/optimizer lowering coherence, reflective MOP slot bounds/contracts, and letrec lazy flow order.")
+    (make-formal-entry
+      model-id: "engineering.defense.compiler-guard-hoist-alias-invalidation"
+      domain-module: "compiler-guard-hoist-footprint-and-continuation"
+      org-modules: '("compiler-guard-hoist-footprint-and-continuation")
+      quint-module: "compiler_guard_hoist_alias_invalidation"
+      quint-import-path: "./de-library/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation"
+      lean-module: "DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness"
+      quint-role: 'required
+      lean-role: 'required
+      lean-core-bases: '("LeanPoo.Proof.Reuse" "DeterministicEngineering.Core.Transport")
+      responsibility-bridge: 'typed-ir-to-lean-and-quint
+      quint-responsibility: "Finite guard-hoisting, 0-trip loop, alias write, call/cc reentry, SSXI drift, and dirty worker IRSession countermodels."
+      lean-responsibility: "Unbounded forall-N pass-DAG soundness and LeanPoo Core.Transport frame rule (disjoint footprint transports proof; alias write invalidates reuse)."
+      invariants: '("safety")
+      summary: "PR #1507 T3/T4/T6: O1 guard hoisting, footprint disjointness frame rule, call/cc reentry & worker session isolation.")
     (make-formal-entry
       model-id: "engineering.defense.mcp-tool-supply-chain-integrity"
       domain-module: "mcp-tool-supply-chain-integrity"

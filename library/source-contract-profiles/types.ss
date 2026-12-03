@@ -18,7 +18,8 @@
 (define-type
   (Languages @ (Record c: [LanguageConfig]
                        cpp: [LanguageConfig]
-                       quint: [Object optional: #t]))
+                       quint: [Object optional: #t]
+                       lean: [Object optional: #t]))
   sealed: #t)
 (define-type
   (EngineeringProgram @ (Record languages: [Languages]))

@@ -38,6 +38,7 @@ VALID_SUBDOMAINS = {
     "distributed-consensus",
     "search-indexing",
     "governance-closure",
+    "compiler-soundness",
 }
 VALID_DEFAULT_TOGGLES = {"on", "auto", "off"}
 

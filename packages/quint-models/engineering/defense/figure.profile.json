@@ -5,7 +5,7 @@
   "scopeKind": "subdomain",
   "subjectPath": "packages/quint-models/engineering/defense",
   "targetImage": "figure.png",
-  "imageSHA256": "99a39f663f1a61792725aaa2163e18fd61de08596675330af36e91051fec2e5f",
+  "imageSHA256": "43dceec3f8fa5b1f923abf39412feca29477fce6cdf75f4b01b600b62a513540",
   "layoutArchetype": "contrast-matrix",
   "explanationDepth": "mechanism-principle",
   "mechanismPrimitives": [
@@ -131,5 +131,5 @@
     "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
     "model": "divergent-midnight-observatory-twin-wings"
   },
-  "profileSHA256": "f1f87f4884eed6a0ed890caa32d355e020c53858ade5f6b5c749e6b9b3255a6f"
+  "profileSHA256": "27dc21ee1f17b1cad26129c07f7b510708653c78890713a086b84c4de14190c1"
 }

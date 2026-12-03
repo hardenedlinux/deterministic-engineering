@@ -107,7 +107,7 @@ Verify that parsers, diff hunks, and codecs never silently drop or truncate data
 :MUTABILITY: M1-immutable
 :G2_CLASS: subdomain-invariant-violation
 :SEVERITY: high
-:LANGUAGES: python, rust, go, ts, c, cpp
+:LANGUAGES: python, rust, go, ts, c, cpp, scheme
 :NL_TRIGGERS: api contract, boundary validation, off-by-one, integer overflow, underflow, invalid argument, precondition, postcondition, sentinel, default argument, invariant violation, state corruption
 :PATH_TOKENS: utils, api, contract, validate, schema, config, option, boundary
 :ASP_LENSES: defensive-swallow-candidate, storage-state-mutation
@@ -693,3 +693,133 @@ Verify that spawned async tasks and goroutines are tracked by structured scopes 
 :ORACLE_PROFILE: coalesce-single-slot, epoch-fence-commit, monotonic-applied-epoch
 :END:
 Verify that actor/worker mailboxes bound pending queue growth via coalescing or backpressure and fence worker completions by monotonic epoch so late out-of-order responses never overwrite newer state.
+
+* [P2] Typed Compiler Unchecked Lowering & Protected Construction Escape
+:PROPERTIES:
+:ID: de-mod:compiler-unchecked-lowering-and-init-escape
+:DE_MODULE: compiler-unchecked-lowering-and-init-escape
+:SUBDOMAIN: compiler-soundness
+:DEFAULT_TOGGLE: auto
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: scheme, c, rust
+:NL_TRIGGERS: unchecked structure ref, unchecked structure set, declare not safe, protected initializer, construction escape, init-only slot, lazy slot, rebind initializer, slot offset specialization, gambit lowering
+:PATH_TOKENS: compiler, gambit, ir-check, ir-lazy, ir-lower, ir-inline-rules, type.ss, mop
+:ASP_LENSES: unchecked-lowering-escape, init-escape-boundary, unsync-shared-mutation
+:QUINT_MODEL_ID: engineering.defense.typed-compiler-construction-escape
+:QUINT_MODULE: typed_compiler_construction_escape
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape
+:LEAN_MODULE: DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
+:QUINT_ROLE: required
+:LEAN_ROLE: required
+:DISPATCH_PROFILE: compiler-lowering-and-escape-soundness
+:INVARIANTS: safety
+:ORACLE_PROFILE: o0-vs-o1-differential, asan-ubsan-clean, sealed-init-before-unchecked-lower, c3-child-offset-verified
+:END:
+Verify that typed compilers never emit `##unchecked-structure-ref`, `##unchecked-structure-set!`, or `(declare (not safe))` before proving allocation, C3 child slot-offset validity, sealed protected/init-only or `lazy` slot initialization, and dynamic dispatch for `rebind: #t` initializers.
+
+* [P2] O1 Guard Hoisting, Footprint Alias Invalidation & Continuation Reentry
+:PROPERTIES:
+:ID: de-mod:compiler-guard-hoist-footprint-and-continuation
+:DE_MODULE: compiler-guard-hoist-footprint-and-continuation
+:SUBDOMAIN: compiler-soundness
+:DEFAULT_TOGGLE: auto
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: scheme, rust, c, cpp
+:NL_TRIGGERS: guard hoisting, loop specialization, zero-trip loop, footprint disjoint, alias mutation, call/cc reentry, continuation capture, check elimination, stable read, ir-guards, ir-flow
+:PATH_TOKENS: ir-guards, ir-flow, ir-check, ir-type, ir-optimize, ir-call
+:ASP_LENSES: toctou-check-mutate, continuation-reentry-boundary, state-reentry
+:QUINT_MODEL_ID: engineering.defense.compiler-guard-hoist-alias-invalidation
+:QUINT_MODULE: compiler_guard_hoist_alias_invalidation
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation
+:LEAN_MODULE: DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
+:QUINT_ROLE: required
+:LEAN_ROLE: required
+:DISPATCH_PROFILE: compiler-lowering-and-escape-soundness
+:INVARIANTS: safety
+:ORACLE_PROFILE: zero-trip-safe-hoist, footprint-disjoint-frame-rule, continuation-invalidation, o0-vs-o1-differential
+:END:
+Verify that O1 guard hoisting and redundant-check elimination only reuse cached type or slot proofs when callee write footprints are disjoint (LeanPoo `Core.Transport` frame rule), zero-trip predicates have no premature side effects, and mutable-alias or `call/cc` reentry invalidates stale facts.
+
+* [P2] Cross-Module SSXI Epoch Fencing & Parallel Compiler Worker Isolation
+:PROPERTIES:
+:ID: de-mod:compiler-ssxi-epoch-and-worker-isolation
+:DE_MODULE: compiler-ssxi-epoch-and-worker-isolation
+:SUBDOMAIN: compiler-soundness
+:DEFAULT_TOGGLE: auto
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: scheme, rust
+:NL_TRIGGERS: ssxi, ssi metadata, separate compilation, lifted arm abi, compiler worker session, session invalidation, stale optimizer metadata, ir-ssxi, ir-session
+:PATH_TOKENS: ir-ssxi, ssxi, ir-optimize, driver, worker, type-meta, compiler/type
+:ASP_LENSES: cross-module-ssxi-trust, resource-lease-unbounded, storage-state-mutation
+:QUINT_MODEL_ID: engineering.concurrency.ci-cache-soundness-and-sharding
+:QUINT_MODULE: concurrency_ci_cache_soundness_and_sharding
+:QUINT_IMPORT_PATH: ./de-library/engineering/concurrency/ci-cache-soundness-and-sharding/CiCacheSoundnessAndSharding
+:LEAN_MODULE: DeterministicEngineering.Engineering.CiCacheSoundness
+:QUINT_ROLE: required
+:LEAN_ROLE: required
+:DISPATCH_PROFILE: compiler-lowering-and-escape-soundness
+:INVARIANTS: safety
+:ORACLE_PROFILE: ssxi-digest-layout-rebind-epoch, poisoned-worker-session-discard, separate-compilation-invalidation
+:END:
+Verify that cross-module SSXI optimizer metadata binds module digest, class layout digest, `rebind: #t` policy, and ABI epoch fail-closed, and that parallel compiler workers discard poisoned `IRSession` state after any compilation exception.
+
+* [P4] Compiler Proof Escape Hatches, `with-debug` Admission Leaks & Aeneas TCB Integrity
+:PROPERTIES:
+:ID: de-mod:compiler-escape-hatch-and-aeneas-tcb-integrity
+:DE_MODULE: compiler-escape-hatch-and-aeneas-tcb-integrity
+:SUBDOMAIN: compiler-soundness
+:DEFAULT_TOGGLE: on
+:PATHOLOGY: P4-bloat
+:MUTABILITY: M1-immutable
+:G2_CLASS: floor-weakening
+:SEVERITY: high
+:LANGUAGES: scheme, rust, lean4
+:NL_TRIGGERS: with-debug admission, @unsafe, @effect self-certification, @type-assert, aeneas llbc, charon tcb, host sut isolation, compiler escape hatch, ir-verify, vericoding
+:PATH_TOKENS: ir-verify, ir-optimize, gambit, aeneas, charon, vericoding, audit
+:ASP_LENSES: compiler-self-cert-annotation, debug-only-admission-guard, defensive-swallow-candidate
+:QUINT_MODEL_ID: engineering.defense.vericoding-proof-integrity
+:QUINT_MODULE: vericoding_proof_integrity
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/vericoding-proof-integrity/VericodingProofIntegrity
+:LEAN_MODULE: DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
+:QUINT_ROLE: required
+:LEAN_ROLE: required
+:DISPATCH_PROFILE: compiler-lowering-and-escape-soundness
+:INVARIANTS: safety
+:ORACLE_PROFILE: host-sut-oracle-isolation, zero-debug-only-admission, zero-self-cert-escape-hatch, aeneas-llbc-lean-kernel-zero-sorry
+:END:
+Verify that compiler source-admission errors never hide inside removable `with-debug` blocks, authored `@unsafe`/`@effect`/`@type-assert` annotations cannot self-certify unproven lowering, Aeneas (`Charon LLBC -> Lean 4`) proofs carry zero escape hatches, and oracle hosts stay isolated from SUT toolchains.
+
+* [P2] Compiler Intrinsic Identity, Paired Lowering Coherence & Reflective MOP Slot Safety
+:PROPERTIES:
+:ID: de-mod:compiler-intrinsic-identity-and-paired-lowering
+:DE_MODULE: compiler-intrinsic-identity-and-paired-lowering
+:SUBDOMAIN: compiler-soundness
+:DEFAULT_TOGGLE: auto
+:PATHOLOGY: P2-misplaced
+:MUTABILITY: M3-mutable-root
+:G2_CLASS: subdomain-invariant-violation
+:SEVERITY: critical
+:LANGUAGES: scheme, c, rust
+:NL_TRIGGERS: namespace false, ir-inline-helper-name, ir-runtime-ref, bare symbol hijack, make-object bounds, ir-inline-make-object, paired lowering bypass, class-slot-ref, class-slot-set, unchecked-slot-ref, slot-set const bypass, object-fill, struct-instance-init, letrec lazy bind
+:PATH_TOKENS: ir-inline-rules, ir-type, ir-check, ir-link, ir-lazy, runtime/mop, mop.ss
+:ASP_LENSES: unchecked-lowering-escape, init-escape-boundary, unsync-shared-mutation
+:QUINT_MODEL_ID: engineering.defense.compiler-intrinsic-identity-and-paired-lowering
+:QUINT_MODULE: CompilerIntrinsicIdentityAndPairedLowering
+:QUINT_IMPORT_PATH: ./de-library/engineering/defense/compiler-intrinsic-identity-and-paired-lowering/CompilerIntrinsicIdentityAndPairedLowering
+:LEAN_MODULE: DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
+:QUINT_ROLE: required
+:LEAN_ROLE: required
+:DISPATCH_PROFILE: compiler-lowering-and-escape-soundness
+:INVARIANTS: AllCompilerCoherenceInvariants
+:ORACLE_PROFILE: o0-vs-o1-differential, dual-layer-ablation, runtime-optimizer-contract-refinement, reflective-slot-bounds-and-contract
+:END:
+Verify that every compiler pass separates emitted backend symbols from admitted runtime primitive identity (preventing `namespace: #f` user procedure hijacking), that `-O1` unchecked lowering rules refine the runtime allocator's full layout lower bound, that reflective MOP slot operations validate offset presence (`off != #f`) and typed `const:`/`lazy:` slot contracts before unchecked VM access, and that mutual `letrec` lazy flow pre-binds before sibling initializers.

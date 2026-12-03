@@ -166,12 +166,70 @@ package AdaptiveFormalHuntingArchitecture {
         }
     }
 
+    part def QuintBoundedExplorationRole {
+        attribute handlesBoundedInterleaving : Boolean;
+        attribute handlesCountermodelHunting : Boolean;
+        attribute handlesItfTraceGeneration : Boolean;
+        attribute claimsUnboundedAlgebraicProof : Boolean;
+        assert constraint quintBoundedScopeOnly {
+            handlesBoundedInterleaving
+            and handlesCountermodelHunting
+            and handlesItfTraceGeneration
+            and (not claimsUnboundedAlgebraicProof)
+        }
+    }
+
+    part def LeanPooUnboundedProofRole {
+        attribute builtOnLeanPooAndLibraryMath : Boolean;
+        attribute handlesUnboundedInvariants : Boolean;
+        attribute handlesContractRefinementAndTransport : Boolean;
+        attribute handlesAeneasAndLoweringSoundness : Boolean;
+        attribute replacesEmpiricalItfTrace : Boolean;
+        assert constraint leanPooUnboundedScope {
+            builtOnLeanPooAndLibraryMath
+            and handlesUnboundedInvariants
+            and handlesContractRefinementAndTransport
+            and handlesAeneasAndLoweringSoundness
+            and (not replacesEmpiricalItfTrace)
+        }
+    }
+
+    part def FormalMethodResponsibilityBoundary {
+        part quintRole : QuintBoundedExplorationRole;
+        part leanRole : LeanPooUnboundedProofRole;
+        attribute explicitDispatchProfileRequired : Boolean;
+        attribute ascentMr01EnforcesClaimSeparation : Boolean;
+        attribute forbidsBareOptionalMethodStrings : Boolean;
+        assert constraint orthogonalProverResponsibility {
+            explicitDispatchProfileRequired
+            and ascentMr01EnforcesClaimSeparation
+            and forbidsBareOptionalMethodStrings
+        }
+    }
+
+    part def CompilerAuditToolchainIsolation {
+        attribute hostOracleIsolatedFromSut : Boolean;
+        attribute bootstrapArtifactsFiltered : Boolean;
+        attribute enforcesO0O1AsanDifferential : Boolean;
+        attribute supportsAeneasLlbcLeanBridge : Boolean;
+        assert constraint trustingTrustFirewall {
+            hostOracleIsolatedFromSut
+            and bootstrapArtifactsFiltered
+            and enforcesO0O1AsanDifferential
+            and supportsAeneasLlbcLeanBridge
+        }
+    }
+
     part def AdaptiveFormalHuntingSystem {
         part de : DeterministicEngineeringLibrary;
+        part methodBoundary : FormalMethodResponsibilityBoundary;
+        part compilerIsolation : CompilerAuditToolchainIsolation;
         part orchestrator : MarlinAgentOrchestrator;
         part human : HumanDispositionBoundary;
 
         dependency aitiaImportsDe from orchestrator::aitia to de;
+        dependency deEnforcesMethodSplit from de to methodBoundary;
+        dependency aitiaEnforcesCompilerIsolation from orchestrator::aitia to compilerIsolation;
         dependency marlinDrivesAsp from orchestrator to orchestrator::asp;
         dependency marlinDrivesAitia from orchestrator to orchestrator::aitia;
         dependency marlinRoutesModel from orchestrator to orchestrator::modelRoute;

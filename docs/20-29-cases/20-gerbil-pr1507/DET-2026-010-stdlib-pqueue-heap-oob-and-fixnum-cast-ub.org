@@ -1,0 +1,121 @@
+:PROPERTIES:
+:ID: det-2026-010
+:CONTRACT_ID: de.detection-dossier.v1
+:CONTRACT_REVISION: 1
+:DETECTION_ID: DET-2026-010
+:RULE_ID: COMP-P2-GERBIL-UNCHECKED-LOWERING
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:DE_MODULE: compiler-intrinsic-identity-and-paired-lowering
+:TARGET_REPO: https://git.cons.io/mighty-gerbils/gerbil (PR #1507 v0.19-typed-gerbil)
+:TARGET_COMMIT: a8c5412ba1925384f2d96bd526b3be7ee7a3d504
+:TARGET_FILE: src/std/struct/pqueue.ss
+:TARGET_LINES: pqueue.ss:18, pqueue.ss:29-34, pqueue.ss:106-112, pqueue.ss:172-182
+:SEVERITY: critical
+:STATUS: CONFIRMED_AND_PROVEN
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: DET-2026-010 — `:std/struct/pqueue` Unchecked `isz <= 0` Heap Buffer Overflow (`SIGSEGV` / Arbitrary Heap Word Leak) + Bogus `heap-top`/`heap-prio => :fixnum` (`-O1` Flonum Miscompilation)
+
+* Summary
+`src/std/struct/pqueue.ss` compiles the entire module under `(declare (not safe))` (`line 18`) while documenting *"the module is statically type checked anyway"* and *"prio: function returning a real priority for objects inserted in the queue"* (`line 26`). Live execution and PR #1507 `-O0` vs `-O1` differential testing confirm **two independent critical soundness defects** in this single stdlib module:
+
+1. **Bug A1 — Heap Buffer Overflow (`SIGSEGV` exit 139 & Arbitrary Heap Word Leak `513`)**:
+   - `{:init! PQueue}` (`lines 29-34`) performs `(make-vector (fx1+ isz))` with zero validation on `isz`.
+   - For `isz = 0`, `e` has length `1` (index `0` stores `heap-size`). On the first `pqueue-push!`, `heap-resize!` (`line 179`) allocates `(make-vector (fxquotient (fx* 3 1) 2))` = **length `1`** (zero growth!). `heap-push!` (`line 154`) then executes an unchecked out-of-bounds write `(vector-set! e 1 (cons prio obj))`, corrupting adjacent Gambit heap memory; the second `pqueue-push!` crashes with **`SIGSEGV` (signal 11, exit 139)** (`PQUEUE-1`, `PQUEUE-3`).
+   - For `isz = -1`, `(make-vector 0)` is OOB-written at index `0` inside `:init!`; after `(##gc)`, `(pqueue-size pq)` reads arbitrary heap word **`513`** (`PQUEUE-2`).
+   - In addition, `(fx* 3 len)` risks intermediate fixnum overflow for large heap vectors.
+2. **Bug A2 — Bogus `=> :fixnum` / `(:- ... :fixnum)` Casts on `heap-top` & `heap-prio` (`lines 106-112`)**:
+   - `heap-top` returns arbitrary user element `obj` (`cdr`), and `heap-prio` returns arbitrary `real` priority (`car`, e.g. flonum `0.5` / `1.5`), yet both are annotated `=> :fixnum` and wrapped in `(:- ... :fixnum)`.
+   - Under PR #1507 `-O1` (`probe_pqueue_fixnum_ub.ss`, `task-3056`), the optimizer trusts the bogus `:fixnum` annotations, lowers `<`/`>` to fixnum comparisons on flonums, and constant-folds runtime type predicates:
+     - `-O0`: `PRIOS=.5,1.5 LT=#t GT=#f FLONUM?=#t FIXNUM?=#f`
+     - `-O1`: **`PRIOS=.5,1.5 LT=#f GT=#t FLONUM?=#f FIXNUM?=#t`** (silently inverted heap priority order!).
+
+* Root Cause Code
+#+begin_src scheme
+;; src/std/struct/pqueue.ss:18, 28-34
+(declare (not safe))
+(defmethod {:init! PQueue}
+  (lambda (self (prio : :procedure) (cmp : :procedure := <) (isz 15))
+    (let (e (make-vector (fx1+ isz)))      ;; BUG A1: unvalidated isz (0 -> len 1, -1 -> len 0)
+      (set! (heap-size e) 0)               ;; OOB write at index 0 when isz = -1
+      (set! self.e e)
+      (set! self.cmp cmp)
+      (set! self.prio prio))))
+
+;; src/std/struct/pqueue.ss:106-112
+(def (heap-top (e : :vector))
+  => :fixnum                               ;; BUG A2: returns arbitrary user object, NOT fixnum
+  (:- (cdr (vector-ref e 1)) :fixnum))
+
+(def (heap-prio (e : :vector) (i : :fixnum))
+  => :fixnum                               ;; BUG A2: line 26 specifies real priority (flonum/ratnum/bignum)
+  (:- (car (vector-ref e i)) :fixnum))
+
+;; src/std/struct/pqueue.ss:172-182
+(def (heap-resize! (e : :vector) (sz+1 : :fixnum))
+  => :vector
+  (let (len (vector-length e))
+    (if (fx< sz+1 len)
+      (begin (set! (heap-size e) sz+1) e)
+      (let (new (make-vector (fxquotient (fx* 3 len) 2))) ;; BUG A1: (3*1)/2 = 1 -> zero growth!
+        (set! (heap-size new) sz+1)
+        (##subvector-move! e 1 len new 1)
+        new))))
+#+end_src
+
+* Discovery & 9-Layer Execution Evidence
+Discovered in Round 3 on unexplored frontier target `src/std/struct/pqueue.ss` (prioritized by `agentic-ai-lab`'s bi-temporal + `gerbil-ascent` frontier reconciler composed in Marlin's `OrgContextSession`), live-reproduced with `SIGSEGV` (`exit=139`), heap read `513`, and `-O0` vs `-O1` flonum comparison flip (`task-3056`), and verified end-to-end through Deterministic Engineering Library -> Marlin POO `CompilerSUTReproSandboxConfig` -> `lambda-aitia` (`StepReview`) -> isolated PR #1507 SUT (`gerbil-pr1507-sut-stage0`) inside `nono-kernel-block-net` (`actionAuthorized == false`, `task-3457` + `task-3488`):
+
+- **Marlin POO Sandbox Limits Applied**: `appliedLimits={"defaultTimeoutSecs":120,"maxOutputBytes":32768,"maxPatchFiles":16,"maxPatchSourceBytes":1048576,"maxReproTestBytes":262144,"maxTimeoutSecs":600}`.
+- **Quint 0.33 Bounded Countermodel** (`PQueueBoundsAndCastOverlay.qnt` extending DE `compiler-intrinsic-identity-and-paired-lowering`):
+  - `passed=true`, `countermodelVerified=true`, `junkFormalizationFindings=[]`, `shadowImportOnlyCounterexample=false`
+  - `itfTraceDigest`: `sha256:aa53b1c4f41cd8e9533c18992dd2fd0e0249d6460d06c2212dbbaa725592987f`
+- **Lean 4 + `LeanPoo` Unbounded Proof** (`PQueueBoundsAndCastOverlay.lean` extending `DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness`, Theorem 12 `paired_lowering_refines_runtime_allocator_bounds` + `pqueue_old_resize_stalls_at_one` + unbounded `∀ len sz1, sz1 < max (sz1 + 1) (len + len / 2)`):
+  - `passed=true`, `kernelPassed=true`, `proofClean=true`, `countermodelVerified=true`, `theoremCount=3`, zero `sorry`.
+- **P4-T2 Runtime Trace Conformance** (`trace-pr1507-r3-d10-pqueue-bounds-and-cast`, `nono-kernel-block-net`, `gerbil-sut run`, `task-3457`):
+  - `conformanceVerified=true`, `itfValueAlignmentVerified=true`, `itfMatchedStepCount=3` (`overlayVarCoverage=["bogusFixnumCast","heapOobAlloc","phase"]`)
+  - `traceDigest`: `sha256:113d505423388428bd9c60b55355fa842ae54bf4e94b2bfcfa8ac8b21a23aca7`.
+- **Stage 2 Repro Witness + R4 `func-sec@1` (`wit-pr1507-r3-d10-pqueue-bounds-and-cast`, `task-3488`)**:
+  - **Base-Fail**: `baseExitCode=70`, `baseReproFailed=true` (unpatched `src/std/struct/pqueue.ss` fails check on bogus `:fixnum` cast; separate live host/SUT runs confirm `SIGSEGV` `exit=139` on `isz=0`, heap read `513` on `isz=-1`, and `-O1` `LT=#f GT=#t FLONUM?=#f FIXNUM?=#t` flip).
+  - **Patch-Pass**: `patchExitCode=0`, `patchReproPassed=true` (`DET_2026_010_ALL_4_OK` — `isz=-1` rejected, `isz=0` grows cleanly past 6 pushes + `(##gc)` with exact pop order `'(1 2 3)`, real flonum priorities `0.5, 1.5, 2.5` preserve exact min-heap order and `flonum?=#t` / `fixnum?=#f` at `-O1`, no bogus `:fixnum` casts).
+  - **R4 `func-sec@1`**: `functionalExitCode=0`, `functionalOraclePassed=true`, `funcSecAt1Verified=true` (`FUNC_D10_ALL_OK` — default `isz=15` resizes cleanly to 40 elements, `pqueue-copy` isolation, `pqueue-peek`, `pqueue-contents`, `pqueue-empty?`, max-heap `>`).
+  - **Native Scheme G2**: `patchG2Findings=0`, `g2DirtyReproPatches=[]`, `verdict="confirmed"`.
+  - **Witness Digest**: `sha256:beaffb5b579b3e1e8c2add79ae9c7a43b301092eef5b230831877b6c83dc4c5e`.
+
+* Candidate Fix Pattern
+#+begin_src scheme
+;; 1) Validate isz and allocate at least 2 slots (index 0 size + index 1 root)
+(defmethod {:init! PQueue}
+  (lambda (self (prio : :procedure) (cmp : :procedure := <) (isz 15))
+    (check-argument (and (fixnum? isz) (fx>= isz 0)) "non-negative fixnum initial size" isz)
+    (let (e (make-vector (fxmax 2 (fx1+ isz))))
+      (set! (heap-size e) 0)
+      (set! self.e e)
+      (set! self.cmp cmp)
+      (set! self.prio prio))))
+
+;; 2) Remove bogus :fixnum casts on arbitrary elements and real priorities
+(def (heap-top (e : :vector))
+  (cdr (vector-ref e 1)))
+
+(def (heap-prio (e : :vector) (i : :fixnum))
+  (car (vector-ref e i)))
+
+;; 3) Overflow-safe strictly growing resize (sz+1 < newLen for all len, sz+1 >= 0)
+(let (new (make-vector (fxmax (fx+ sz+1 1) (fx+ len (fxarithmetic-shift-right len 1)))))
+  ...)
+#+end_src
+
+* Nine-Pillar Verification Checklist
+- `PR01` (Live RED->GREEN Stress): Live `SIGSEGV` (`exit=139`) on `isz=0`, heap leak `513` on `isz=-1`, and `-O0` vs `-O1` flonum flip (`task-3056`); patched `pqueue.ss` passes `DET_2026_010_ALL_4_OK` (`task-3488`).
+- `PR02` (Orthogonal Formal Method Split): Quint 0.33 bounded countermodel (`PQueueBoundsAndCastOverlay.qnt`) + Lean 4 (`pqueue_old_resize_stalls_at_one`, unbounded `pqueue_patched_resize_strictly_in_bounds`, Theorem 12 witness).
+- `PR03` (ASCENT DAG & Meta-Rules): Qualified `@quint-extends` & `@lean-extends` against DE `compiler-intrinsic-identity-and-paired-lowering` and `TypedGerbilLoweringSoundness`.
+- `PR04` (Declarative Contract Closure): Rule `COMP-P2-GERBIL-UNCHECKED-LOWERING` validated by `verify-de-contracts.py` + Aitia Orgize `:org-contract`.
+- `PR05` (M3 Host-vs-SUT Toolchain Isolation): Isolated PR #1507 SUT `gerbil-pr1507-sut-stage0` cleanly separated from Aitia oracle host; limits sourced from Marlin POO `CompilerSUTReproSandboxConfig`.
+- `PR06` (Anti-Cheating / R4 `func-sec@1`): `funcSecAt1Verified=true`, `patchG2Findings=0`, `g2DirtyReproPatches=[]` (`FUNC_D10_ALL_OK`).
+- `PR07` (ITF Value Alignment / P4-T2): Runtime `@TRACE` events aligned 3/3 steps with normalized Quint ITF (`conformanceVerified=true`, `itfValueAlignmentVerified=true`).
+- `PR08` (Fail-Closed & Human Sovereignty): `actionAuthorized=false`, target repo untouched.
+- `PR09` (Zero Prose-Only Self-Certification): Machine-executed Aitia gRPC `StepReview` receipt `wit-pr1507-r3-d10-pqueue-bounds-and-cast` (`task-3488`).

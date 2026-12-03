@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Compiler Guard Hoisting, Footprint Alias Invalidation & SSXI Epoch Fencing
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =engineering.defense.compiler-guard-hoist-alias-invalidation=
+- *Subdomain*: =quint.engineering.defense=
+- *Quint Module*: =compiler_guard_hoist_alias_invalidation= (=[[file:CompilerGuardHoistAliasInvalidation.qnt][CompilerGuardHoistAliasInvalidation.qnt]]=)
+- *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation=
+- *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=6=
+
+* Emergent Safety Invariant
+
+No hoisted guard or IRCallUnchecked emission occurs unless a live guard witness holds, the guard is zero-trip safe, callee footprints are disjoint with zero alias mutation or call/cc reentry, cross-module SSXI epoch is fresh, the worker IRSession is clean, and the oracle host stays isolated from SUT toolchains.
+
+#+begin_src quint
+val safety = (
+    h.stepCount <= MAX_STEPS
+    and (not(h.uncheckedCallEmitted) or (
+      h.guardChecked
+      and h.loopZeroTripSafe
+      and h.footprintDisjoint
+      and not(h.aliasMutated)
+      and not(h.continuationReentered)
+      and h.ssxiEpochFresh
+      and h.workerSessionClean
+      and h.hostOracleIsolated
+    ))
+  )
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Expected ITF Counterexample Predicate |
+|----------+----------------------+---------------------------------------|
+| =forbid-alias-write-stale-guard= | =stepAliasWriteStaleGuard= | =h.uncheckedCallEmitted and (h.aliasMutated or not(h.footprintDisjoint))= |
+| =forbid-zero-trip-side-effect-hoist= | =stepZeroTripUnsafeHoist= | =h.uncheckedCallEmitted and not(h.loopZeroTripSafe)= |
+| =forbid-stale-ssxi-unchecked-call= | =stepStaleSsxiUncheckedCall= | =h.uncheckedCallEmitted and not(h.ssxiEpochFresh)= |
+| =forbid-continuation-reentry-or-dirty-worker= | =stepContinuationOrDirtyWorker= | =h.uncheckedCallEmitted and (h.continuationReentered or not(h.workerSessionClean) or not(h.hostOracleIsolated))= |
+
+* Grounded Papers & Specifications
+
+- *Gerbil Scheme PR #1507 (vyzo, 2026)*: O1 ir-guards loop-entry specialization, IRFootprints mutation disjointness, call/cc continuation capture limits, SSXI cross-module metadata transport, and IRSession worker isolation.
+- *Ho & Protzenko (ICFP 2022, Aeneas)*: Compiler-checked ownership/footprint invariants as TCB for pure functional Lean 4 verification.
+- *Deterministic Engineering (10.221 / 10.222 / 10.225)*: Host-vs-SUT oracle isolation, LeanPoo Core.Transport frame rule, and P4-T1/P4-T2 trace-aligned compiler hunting.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all weakened countermodels):
+quint-modules-resolver run-plan packages/quint-models/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation.qnt --verify
+
+# Emit --mbt ITF traces for downstream implementation refinement:
+quint-modules-resolver run packages/quint-models/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation.qnt --main=compiler_guard_hoist_alias_invalidation --invariant=safety --mbt --max-steps=10 --seed=7 --out-itf=trace.itf.json
+#+end_src
+
+* Explicit Limits
+
+Finite bounded single-site O1 guard-hoisting, footprint disjointness, continuation reentry, SSXI epoch fencing, and compiler worker/oracle isolation automaton (MAX_STEPS=10); formalizes PR #1507 T3/T4/T6 and M3 host-vs-SUT separation without modeling multi-module dependency graphs or full Scheme call/cc stack frames.

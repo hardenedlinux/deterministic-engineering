@@ -17,6 +17,7 @@
                    (project-nine-pillar-monitoring mp-project-nine-pillar-monitoring)
                    (project-adaptive-hunting-monitoring mp-project-adaptive-hunting-monitoring))
         (prefix-in "trace-conformance.ss" tc-)
+        "sub-agents.ss"
         (prefix-in "nine-pillars.ss" np-))
 (export VerificationFlow)
 
@@ -33,6 +34,12 @@
         config-type: VerificationFlowConfigType
         registry: DeVerificationTaskFamilyRegistry
         families: DeVerificationMethodFamilies
+        formal-method-matrix: FormalMethodResponsibilityMatrix
+        route-formal-method: route-formal-method-for-obligation
+        sub-agent-registry: DeSubAgentRegistry
+        lookup-sub-agent: de-lookup-sub-agent
+        route-sub-agents: de-route-sub-agents-for-obligation
+        sub-agent-roster->alist: de-sub-agent-roster->alist
         prototypes: (.o base: RunnableTarget.
                         quint: QuintRunnableTarget.
                         lean-poo: LeanPooRunnableTarget.
@@ -95,6 +102,10 @@
         contracts: (.o claim-kind: VerificationClaimKind
                        method-family-id: VerificationMethodFamilyId
                        method-family: VerificationMethodFamilyType
+                       formal-method-role: FormalMethodRole
+                       formal-method-bridge-kind: FormalMethodBridgeKind
+                       formal-method-dispatch-profile: FormalMethodDispatchProfileType
+                       lean-config: LeanConfigType
                        step: VerificationStepType
                        subject: VerificationSubjectType
                        input-envelope: VerificationInputEnvelopeType

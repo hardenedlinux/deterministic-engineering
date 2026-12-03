@@ -1,0 +1,92 @@
+:PROPERTIES:
+:ID: det-2026-005
+:CONTRACT_ID: de.detection-dossier.v1
+:CONTRACT_REVISION: 1
+:DETECTION_ID: DET-2026-005
+:RULE_ID: COMP-P2-GERBIL-SSXI-EPOCH-DRIFT
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:DE_MODULE: compiler-ssxi-epoch-and-worker-isolation
+:TARGET_REPO: https://git.cons.io/mighty-gerbils/gerbil (PR #1507 v0.19-typed-gerbil)
+:TARGET_COMMIT: a8c5412ba1925384f2d96bd526b3be7ee7a3d504
+:TARGET_FILE: src/gerbil/compiler/ir-ssxi.ss
+:TARGET_LINES: 1462-1545
+:SEVERITY: high
+:STATUS: CONFIRMED_AND_RECORDED
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: DET-2026-005 — Cross-Module Stale `.ssxi` Struct Layout Drift Causing Silent Field Misread and Out-of-Bounds Heap Read Under Default `-O1`
+
+* Summary
+In Gerbil PR #1507 (`v0.19-typed-gerbil`, commit `a8c5412b`), `-O1` is now the **default** compilation mode and aggressively compiles cross-module typed struct accesses `(S-b x)` against imported `.ssxi` slot offsets into unchecked Gambit primitives (`##structure-direct-instance-of? x 'mod_a#S::t` followed by `##unchecked-structure-ref x 2 ...`).
+
+However, neither `.ssxi` reading (`src/gerbil/compiler/ir-ssxi.ss:1462-1545`) nor emitted consumer modules (`mod_b~0.scm`) bind a load-time layout fingerprint or ABI epoch check against the producer's runtime class descriptor (`S::t`) or `mod_a::timestamp`. When a dependency module `mod_a` is recompiled separately without recompiling a consumer `mod_b` (e.g., incremental build drift or library upgrade):
+- **Shifted layout** (`(defstruct S (a b))` -> `(defstruct S (x a b))`): `mod_b` passes `(##structure-direct-instance-of? x 'mod_a#S::t)` and silently returns the wrong field (`A_VAL` instead of `B_VAL`).
+- **Shrunken layout** (`(defstruct S (a b))` -> `(defstruct S (a))`): `mod_b` passes `(##structure-direct-instance-of? x 'mod_a#S::t)` and performs an **out-of-bounds heap memory read** (`AFTER_SHRINK=513`, reading raw Gambit heap header bits past the end of the 2-word `S` structure).
+
+*Root-Cause Scope Note*: Separate-compilation ABI mismatch without rebuilding downstream dependents is an architectural ABI-versioning / load-time layout-stamp hardening gap (comparable to C++ header/ABI drift), elevated in risk by PR #1507 making cross-module unchecked slot lowering default at `-O1`.
+
+* Root Cause Code
+Source: `src/gerbil/compiler/ir-ssxi.ss:1462-1476` (commit `a8c5412ba1925384f2d96bd526b3be7ee7a3d504`):
+
+#+begin_src scheme
+(def (ir-read-ssxi! (path : :string) (id : :symbol) (env : optimizer-info))
+  (verbose "Loading ssxi " path)
+  (call-with-input-file path
+    (lambda (port)
+      (unless (equal? (read-line port) ssxi-format-header)
+        (raise-compile-error/code 'module-metadata
+          "incompatible compiled module metadata; rebuild dependency" path id))
+      (unless (equal? (read port) ['module id])
+        (raise-compile-error/code 'module-metadata "SSXI module identity mismatch" path id))
+      (let (declarations (read-all port))
+        ...))))
+#+end_src
+
+Emitted consumer `mod_b~0.scm` checks only nominal class symbol identity `'mod_a#S::t` without checking a layout digest or slot count against `mod_a#S::t`:
+
+#+begin_src scheme
+(define mod_b#read-b
+  (lambda (_%x2053%_)
+    (if (##structure-direct-instance-of? _%x2053%_ 'mod_a#S::t)
+        (let ((_%x2057%_ _%x2053%_)) (mod_b#__read-b _%x2057%_))
+        (begin (raise-contract-violation-error ...)))))
+#+end_src
+
+* Discovery & 9-Layer Execution Evidence
+Executed live against untouched PR #1507 HEAD `a8c5412b` using isolated `gerbil-pr1507-sut-stage0` (`task-1426`):
+
+- **Formal Grounding**:
+  - Quint 0.33 model: `packages/quint-models/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape.qnt` (cross-module SSXI epoch drift countermodel verified RED).
+  - Lean 4 + `LeanPoo` theorem: `DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.stale_ssxi_epoch_or_dirty_worker_blocks_lowering` (`SsxiEpochKey` checks `moduleDigest`, `layoutDigest`, `rebindPolicyTag`, `abiEpoch`; `lake build` clean, zero `sorry`).
+- **Live Separate-Compilation Witness (`task-1426`)**:
+  1. Compile `mod_a.ss` with `(defstruct S (a b) final: #t)` and `mod_b.ss` with `(def (read-b (x : S)) (S-b x))` at default `-O1`.
+  2. Baseline run: `BEFORE=beta`.
+  3. Recompile `mod_a.ss` alone with `(defstruct S (x a b) final: #t)` and invoke existing `mod_b`:
+     - Observed: `AFTER_SHIFT=A_VAL` (silent field confusion; no load-time or runtime error).
+  4. Recompile `mod_a.ss` alone with `(defstruct S (a) final: #t)` and invoke existing `mod_b`:
+     - Observed: `AFTER_SHRINK=513` (live out-of-bounds heap read past the 2-word `S` struct!).
+- **Status Classification**: `CONFIRMED_AND_RECORDED` (live OOB read reproduced; architectural load-time layout-stamp design recommendation recorded for upstream PR #1507 maintainers rather than claiming an unverified patch).
+
+* Candidate Fix Pattern
+Emit a deterministic layout/ABI fingerprint (e.g., hash of `(fields, final?, struct?, rebind-policies)`) in `.ssxi` and on the runtime `class-type-info` (or `mod_a::abi-stamp`), and emit a single O(1) module-load assertion in consumers that specialize cross-module unchecked slot offsets:
+
+#+begin_src scheme
+;; In consumer module init (once at module load time, zero per-call overhead):
+(unless (equal? (&class-type-slot-vector mod_a#S::t) '#(#f a b))
+  (error "ABI layout mismatch; rebuild dependent module against updated dependency"
+         'mod_b 'mod_a#S::t))
+#+end_src
+
+* Nine-Pillar Verification Checklist
+- `PR01` (Live RED->GREEN Stress): Live Base-Fail OOB witness executed on isolated PR #1507 SUT (`AFTER_SHIFT=A_VAL`, `AFTER_SHRINK=513` in `task-1426`). Recorded honestly as `CONFIRMED_AND_RECORDED` (awaiting upstream ABI-stamp design decision).
+- `PR02` (Orthogonal Formal Method Split): Quint bounded SSXI drift trace (`TypedCompilerConstructionEscape.qnt`) + Lean 4 `SsxiEpochKey` theorem (`stale_ssxi_epoch_or_dirty_worker_blocks_lowering`).
+- `PR03` (ASCENT DAG & Meta-Rules): Mapped to `compiler-ssxi-epoch-and-worker-isolation` (`compiler-lowering-and-escape-soundness` profile).
+- `PR04` (Declarative Contract Closure): Rule `COMP-P2-GERBIL-SSXI-EPOCH-DRIFT` registered in `catalog/rule-id-contract.org` and validated by `verify-de-contracts.py` + Orgize `:org-contract`.
+- `PR05` (M3 Host-vs-SUT Toolchain Isolation): Executed purely on isolated `gerbil-pr1507-sut-stage0` in a temporary directory; host oracle untouched.
+- `PR06` (Anti-Cheating / R4 `func-sec@1`): Recommended O(1) load-time slot-vector check preserves full `-O1` unchecked slot access throughput with zero per-call overhead.
+- `PR07` (ITF Value Alignment / P4-T2): Cross-module `storedSsxi != currentSsxi` state directly observed in live `BEFORE` -> `AFTER_SHIFT` -> `AFTER_SHRINK` run.
+- `PR08` (Fail-Closed & Human Sovereignty): Clean target repo, `actionAuthorized=false`, no unauthorized edits.
+- `PR09` (Zero Prose-Only Self-Certification): Backed by live SUT execution transcript (`task-1426`), not static speculation.

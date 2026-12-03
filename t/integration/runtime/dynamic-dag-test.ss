@@ -266,4 +266,57 @@
                            (claimKind . "unbounded-invariant"))))))
              (res (evaluate-dynamic-verification-dag dag-bad-rows)))
         (check-equal? (.get res admitted?) #f)
-        (check (>= (length (.get res schema-errors)) 3) => #t)))))
+        (check (>= (length (.get res schema-errors)) 3) => #t)))
+
+    (test-case "10.225: PR #1507 dual-prover compiler DAG admits cleanly while ASCENT MR01 blocks Quint inflation on Lean/Aeneas claims"
+      ;; 1. Positive control: Quint bounded traces + LeanPoo lowering/Aeneas proofs + pass-DAG + O0/O1+ASan differential
+      (let* ((dag-pr1507
+              `((subject . "gerbil-pr1507-compiler-audit")
+                (deModules . ("compiler-unchecked-lowering-and-init-escape"
+                              "compiler-guard-hoist-footprint-and-continuation"
+                              "compiler-ssxi-epoch-and-worker-isolation"
+                              "compiler-escape-hatch-and-aeneas-tcb-integrity"))
+                (nodes . (((step . "quint-init-escape")
+                           (obligation . "ob-init-escape")
+                           (method . "de-quint")
+                           (claimKind . "bounded-interleaving")
+                           (deLibraryRef . "engineering.defense.typed-compiler-construction-escape")
+                           (countermodels . ("forbid-unsealed-escape-unchecked-read"
+                                             "forbid-stale-parent-slot-offset")))
+                          ((step . "lean-lowering-soundness")
+                           (obligation . "ob-lowering-soundness")
+                           (method . "de-lean-poo")
+                           (claimKind . "lowering-soundness-proof")
+                           (deLibraryRef . "engineering.defense.typed-compiler-construction-escape"))
+                          ((step . "lean-aeneas-tcb")
+                           (obligation . "ob-aeneas-tcb")
+                           (method . "de-lean-poo")
+                           (claimKind . "aeneas-llbc-functional-proof")
+                           (deLibraryRef . "engineering.defense.vericoding-proof-integrity"))
+                          ((step . "static-pass-dag")
+                           (obligation . "ob-pass-dag")
+                           (method . "de-source-contract")
+                           (claimKind . "compiler-pass-dag-soundness"))
+                          ((step . "oracle-o0-o1-asan")
+                           (obligation . "ob-o0-o1-diff")
+                           (method . "de-native-oracle")
+                           (claimKind . "differential-o0-o1-oracle"))))))
+             (res (evaluate-dynamic-verification-dag dag-pr1507)))
+        (check-equal? (.get res admitted?) #t)
+        (check-equal? (.get res mr-admitted?) #t)
+        (check-equal? (.get res ar-admitted?) #t)
+        (check-equal? (.get res action-authorized?) #f)
+        (check-equal? (.get res unresolved-library-refs) '()))
+
+      ;; 2. Negative control (Anti-Quint-Inflation): assigning Aeneas or lowering soundness proof to de-quint MUST fail MR01!
+      (let* ((dag-quint-inflation
+              `((subject . "forbidden-quint-inflation")
+                (nodes . (((step . "bad-quint-aeneas")
+                           (obligation . "ob-aeneas-tcb")
+                           (method . "de-quint")
+                           (claimKind . "aeneas-llbc-functional-proof")
+                           (countermodels . ("dummy-cm")))))))
+             (res (evaluate-dynamic-verification-dag dag-quint-inflation)))
+        (check-equal? (.get res admitted?) #f)
+        (check-equal? (.get res mr-admitted?) #f)
+        (check (and (ormap (lambda (row) (equal? (car row) "MR01")) (.get res mr-findings)) #t) => #t)))))

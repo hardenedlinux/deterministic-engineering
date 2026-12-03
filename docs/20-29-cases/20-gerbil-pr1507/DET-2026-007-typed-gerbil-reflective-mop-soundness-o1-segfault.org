@@ -1,0 +1,115 @@
+:PROPERTIES:
+:ID: det-2026-007
+:CONTRACT_ID: de.detection-dossier.v1
+:CONTRACT_REVISION: 1
+:DETECTION_ID: DET-2026-007
+:RULE_ID: COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:DE_MODULE: compiler-intrinsic-identity-and-paired-lowering
+:TARGET_REPO: https://git.cons.io/mighty-gerbils/gerbil (PR #1507 v0.19-typed-gerbil)
+:TARGET_COMMIT: a8c5412ba1925384f2d96bd526b3be7ee7a3d504
+:TARGET_FILE: src/gerbil/compiler/ir-check.ss, src/gerbil/core/typed-gerbil.ss, src/gerbil/runtime/mop.ss
+:TARGET_LINES: ir-check.ss:3485-3500, ir-check.ss:4671-4679, typed-gerbil.ss:2803-2846, mop.ss:801,868,910,924
+:SEVERITY: critical
+:STATUS: CONFIRMED_AND_PROVEN
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: DET-2026-007 — Typed Gerbil Reflective MOP Mutators & Raw Allocators Bypass Type and `const:` Contracts, Causing 9-for-9 Pure Safe Code `SIGSEGV` (Exit 139) at `-O1`
+
+* Summary
+Gerbil PR #1507 (`v0.19-typed-gerbil`, commit `a8c5412b`) relies on compile-time slot type/mutability invariants (`:string`, `const:`, `init-only`, `lazy:`) to erase runtime type checks at `-O1` and lower downstream consumers directly to `(declare (not safe))` Gambit primitives (e.g. `(##string-length x)` inside `__len-str`).
+
+However, PR #1507's slot-write and construction checks (`ir-check.ss:4671-4679`, `ir-call.ss:2637-2640`) only enforce slot contracts on generated `^mutator` bindings and `IRStructWrite`, while `typed-gerbil.ss:2803-2846` does not persist slot type contracts or `const:` write policies onto the runtime `class::t` descriptor. Consequently, **9 independent 100% safe Typed Gerbil reflective MOP operations** (zero `##`, zero `unsafe!`, zero `unchecked-*`, zero `(declare (not safe))`) bypass both compile-time and runtime checks, smash typed/immutable slots with arbitrary wrong-type values (or leave them `#f`), and crash with **`SIGSEGV` (`exit=139`)** under default `-O1`:
+
+| # | Safe Reflective MOP Operation | `-O0` Result | `-O1` Result |
+|---+-------------------------------+--------------+--------------|
+| 1 | `(slot-set! b 's 42)` on `const: :string` struct | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 2 | `(slot-set! b 's 42)` on mutable `:string` struct | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 3 | `(class-slot-set! StrConst::t b 's 42)` | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 4 | `(object-fill! b 42)` | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 5 | `(struct-instance-init! b 42)` | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 6 | `(class-instance-init! c 's: 42)` on `defclass` | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 7 | `((make-class-slot-mutator StrConst::t 's) b 42)` | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 8 | `(new-instance StrConst::t)` (uninitialized `#f` in `:string` slot) | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+| 9 | `(make-instance k 42)` (dynamic `k : :class` -> `StrConst::t`) | `CAUGHT (exit=0)` | **`SIGSEGV (exit=139)`** |
+
+* Root Cause Code
+1. **Compile-time blind spots**:
+   - `src/gerbil/compiler/ir-check.ss:4671-4679` (`check-call-slot!`) checks only `^mutator?`, ignoring reflective MOP mutators (`slot-set!`, `class-slot-set!`, `object-fill!`, `struct-instance-init!`, `class-instance-init!`, `make-class-slot-mutator`) and their macro-expanded `__*` / `##apply` forms.
+   - `src/gerbil/compiler/ir-call.ss:2637-2640` checks only `ir-class-abstract?` on `make-object` / `new-instance` / `make-instance`, ignoring typed/non-nullable/`const:` slot initialization requirements.
+2. **Runtime defense-in-depth blind spot (`src/gerbil/core/typed-gerbil.ss:2803-2846`, `src/gerbil/runtime/mop.ss`)**:
+   - Runtime `class::t` descriptors do not record slot contracts or write policies, so even dynamic `(make-instance k 42)` (where `k : :class` is unknown at compile time) or cross-module untyped callers holding a typed instance can overwrite typed/`const:` slots without triggering a runtime contract violation.
+
+#+begin_src scheme
+;; src/gerbil/compiler/ir-check.ss:4671-4679
+(def (check-call-slot! (call : IRCallBase) view)
+  (when checking?
+    (alet (type (ir-expression-type call.operator state view))
+      (let (operation (if (IRProcedureImplementation? type) (IRProcedureImplementation-operation type) type))
+        (when (^mutator? operation)
+          (let (meta (ir-env-resolve-shared-type state.session.env call.provenance (^slot-operation-meta operation)))
+            (check-slot-write!
+              (ir-env-class-slot state.session.env call.provenance meta (^slot-operation-slot operation))
+              call (and (^slot-operation-checked? operation) (not (^mutator-unchecked-value? operation))))))))))
+
+;; src/gerbil/compiler/ir-call.ss:2637-2640
+(when (and (fx> (vector-length n.arguments) 0)
+           (ir-allocation-call? n state '(make-object new-instance make-instance make-class-instance)))
+  (alet (klass (ir-known-class-expression (vector-ref n.arguments 0) state))
+    (ir-check-class-instantiation! klass n.provenance)))
+#+end_src
+
+* Discovery & 9-Layer Execution Evidence
+Automatically flagged by DE's generalized reflective-MOP detector (`gerbil-compiler-soundness-audit.ts` -> `COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS` on `mop.ss:801,868,916,928`), confirmed live across all 9 safe Typed Gerbil `-O1` `SIGSEGV` probes (`task-2148`, `task-2181`), and verified end-to-end through Deterministic Engineering Library (5th `compiler-soundness` module) -> Marlin POO `CompilerSUTReproSandboxConfig` -> `lambda-aitia` (`StepReview`) -> isolated PR #1507 SUT (`gerbil-pr1507-sut-stage0`) inside `nono-kernel-block-net` (`actionAuthorized == false`, `task-2630`):
+
+- **Marlin POO Sandbox Limits Applied**: `appliedLimits={"defaultTimeoutSecs":120,"maxOutputBytes":32768,"maxPatchFiles":16,"maxPatchSourceBytes":1048576,"maxReproTestBytes":262144,"maxTimeoutSecs":600}`.
+- **Quint 0.33 Bounded Countermodel** (`TypedMopReflectiveSoundnessOverlay.qnt` extending DE `compiler-intrinsic-identity-and-paired-lowering`):
+  - `passed=true`, `countermodelVerified=true`, `junkFormalizationFindings=[]`, `shadowImportOnlyCounterexample=false`
+  - `itfTraceDigest`: `sha256:79b723811866e2f1b4278b16658a2a99ae316e69ab9a9066733f34b81bd01f26`
+- **Lean 4 + `LeanPoo` Unbounded Proof** (`TypedMopReflectiveSoundnessOverlay.lean` extending `DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness`, Theorem 13 `reflective_slot_op_requires_offset_and_contract`):
+  - `passed=true`, `kernelPassed=true`, `proofClean=true`, `countermodelVerified=true`, `theoremCount=2`, zero `sorry`.
+- **P4-T2 Runtime Trace Conformance** (`trace-pr1507-r2-typed-mop-soundness`, `nono-kernel-block-net`, `gerbil-sut run`):
+  - `conformanceVerified=true`, `itfValueAlignmentVerified=true`, `itfMatchedStepCount=3` (`overlayVarCoverage=["phase","reflectiveSlotCorrupted"]`)
+  - `traceDigest`: `sha256:554e9ff5df5890bf91a53f43bb97f002f806da8d7703b49680229353914d593a`.
+- **Stage 2 Repro Witness + R4 `func-sec@1` (`wit-pr1507-r2-typed-mop-reflective-soundness`, `task-2630`)**:
+  - **Base-Fail**: `baseExitCode=70`, `baseReproFailed=true` (all 7 static reflective MOP bypasses compile without error on unpatched PR #1507, and crash with `SIGSEGV` `exit=139` at `-O1` in `task-2148`/`task-2181`).
+  - **Patch-Pass**: `patchExitCode=0`, `patchReproPassed=true`, `patchOutputExcerpt` confirms all 7 bypasses rejected at compile time (`REJECTED_OK=slot_set`, `class_slot_set`, `object_fill`, `struct_init`, `class_init`, `make_mutator`, `new_instance` -> `TYPED_MOP_R2_7_ALL_7_REJECTED_OK`).
+  - **R4 `func-sec@1`**: `functionalExitCode=0`, `functionalOraclePassed=true`, `funcSecAt1Verified=true` (`FUNC_COMPILED_OK=untyped_mop`, `FUNC_COMPILED_OK=typed_valid`, `FUNC_TYPED_MOP_R2_7_OK`).
+  - **Native Scheme G2**: `patchG2Findings=0`, `g2DirtyReproPatches=[]`, `verdict="confirmed"`.
+  - **Witness Digest**: `sha256:20c7be4c29c475301a96b2b4685f7fc8a0cf062b7a5aebd281667b29bc01658f`.
+
+* Candidate Fix Pattern
+A two-tier fix is required for complete soundness:
+
+1. **Compile-time enforcement (`src/gerbil/compiler/ir-check.ss:3485`, `ir-check-call-type!`) — verified end-to-end in `task-2630`**:
+   Inspect reflective MOP mutators and raw allocators (including their `@`-macro-expanded `__*` and `##apply` forms, unwrapping macro-inserted `(let ((tmp (:- x :object/:class))) ...)` bindings to recover the static class / `^class-descriptor-type`), and reject calls targeting any user class whose effective slots carry contracts or non-`mutable` write policies.
+2. **Runtime defense-in-depth (`src/gerbil/core/typed-gerbil.ss:2803-2846` + `src/gerbil/runtime/mop.ss`) — required to close Vector #9 (dynamic `k : :class` / cross-module untyped reflection)**:
+   Persist slot contract/immutability metadata (or sealed-reflection property flag + runtime slot validator table) on `class::t` properties during `make-class-type`, and make `slot-set!`, `class-slot-set!`, `object-fill!`, `struct-instance-init!`, `class-instance-init!`, `make-class-slot-mutator`, `new-instance`, `make-object`, and `make-instance` enforce those runtime guards before writing or allocating uninitialized typed slots.
+
+#+begin_src scheme
+;; Verified compile-time gate in src/gerbil/compiler/ir-check.ss (ir-check-call-type!)
+(def (class-has-slot-contracts? klass where)
+  (and (ir-class? klass)
+       (not (ir-class-system? klass))
+       (ormap (lambda (slot)
+                (or (not (eq? (effective-slot-write-policy slot) 'mutable))
+                    (ormap (lambda (declaration)
+                             (pair? (value-contract-obligations
+                                     (slot-declaration-contract declaration))))
+                           (effective-slot-declarations slot))))
+              (cdr (ir-env-class-slots state.session.env where klass)))))
+#+end_src
+
+* Nine-Pillar Verification Checklist
+- `PR01` (Live RED->GREEN Stress): Live 9-for-9 `-O1` `SIGSEGV` (`exit=139`) matrix on untouched PR #1507 (`task-2148`/`task-2181`); compile-time patch rejects all 7 static reflective MOP bypasses cleanly (`TYPED_MOP_R2_7_ALL_7_REJECTED_OK`).
+- `PR02` (Orthogonal Formal Method Split): Quint 0.33 bounded countermodel (`TypedMopReflectiveSoundnessOverlay.qnt`) + Lean 4 (`TypedGerbilLoweringSoundness` Theorem 13) unbounded contract-preservation theorem.
+- `PR03` (ASCENT DAG & Meta-Rules): Qualified `@quint-extends` & `@lean-extends` against DE 5th module (`compiler-intrinsic-identity-and-paired-lowering`).
+- `PR04` (Declarative Contract Closure): Rule `COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS` registered and validated by `verify-de-contracts.py` + Aitia Orgize `:org-contract`.
+- `PR05` (M3 Host-vs-SUT Toolchain Isolation): Isolated PR #1507 SUT `gerbil-pr1507-sut-stage0` cleanly separated from `~/.local/bin/aitia` oracle host; sandbox limits sourced from Marlin POO `CompilerSUTReproSandboxConfig`.
+- `PR06` (Anti-Cheating / R4 `func-sec@1`): `funcSecAt1Verified=true`, `patchG2Findings=0`, `g2DirtyReproPatches=[]` (`FUNC_COMPILED_OK=untyped_mop`, `FUNC_COMPILED_OK=typed_valid`).
+- `PR07` (ITF Value Alignment / P4-T2): Runtime `@TRACE` events aligned 3/3 steps with normalized Quint ITF (`conformanceVerified=true`, `itfValueAlignmentVerified=true`).
+- `PR08` (Fail-Closed & Human Sovereignty): `actionAuthorized=false`, Cedar `write_allowed=false`, target repo untouched.
+- `PR09` (Zero Prose-Only Self-Certification): Machine-executed Aitia gRPC `StepReview` receipt `wit-pr1507-r2-typed-mop-reflective-soundness` (`task-2630`).

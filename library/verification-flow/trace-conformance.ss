@@ -668,7 +668,7 @@
       required-witness: "shadowImportOnlyCounterexample=#f (overlayDeclaredVars>0 => overlayVarsExercisedInItf>0)"
       refusal-condition: "shadow-import-only-counterexample"
       context-directive: "Ensure Quint overlays declaring project-specific state variables actually exercise overlay variables in the captured ITF counterexample rather than solely imported base state."
-      formal-model-ref: "engineering.defense.tool-sandbox-rpc-boundary")
+      formal-model-ref: "engineering.defense.bidirectional-trace-conformance")
     (make-tc-spec
       rule-id: "TC05"
       control-id: "p4-t1-anti-constant-state-trace"
@@ -678,7 +678,7 @@
       required-witness: "stepCount>=minTraceSteps stateTransitionCount>=1 mutatedStateKeys(non-empty) degenerateConstantTrace=#f"
       refusal-condition: "degenerate-constant-state-trace OR missing-runtime-state-transitions"
       context-directive: "Emit genuine runtime `@TRACE` state transitions across required state keys; identical repeated zero-valued snapshots are rejected fail-closed."
-      formal-model-ref: "engineering.defense.oracle-integrity-anti-cheating")
+      formal-model-ref: "engineering.defense.bidirectional-trace-conformance")
     (make-tc-spec
       rule-id: "TC06"
       control-id: "p4-t2-itf-lcs-value-alignment"
@@ -688,7 +688,7 @@
       required-witness: "itfValueAlignmentVerified=#t terminalStateMatched=#t itfValueDivergenceRejected=#f"
       refusal-condition: "itf-value-divergence-rejected OR missing-itf-lcs-value-alignment"
       context-directive: "Align normalized Quint ITF counterexample states against runtime `@TRACE` snapshots via stutter-tolerant LCS and match the terminal witness state."
-      formal-model-ref: "engineering.defense.oracle-integrity-anti-cheating")
+      formal-model-ref: "engineering.defense.bidirectional-trace-conformance")
     (make-tc-spec
       rule-id: "TC07"
       control-id: "r4-dual-functional-exploit-oracle"

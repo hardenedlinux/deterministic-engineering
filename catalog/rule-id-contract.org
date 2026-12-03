@@ -549,6 +549,58 @@ Required source-admission rejection (`raise-compile-error` / `raise-syntax-error
 :END:
 Unverified `@unsafe`/`@effect`/`@type-assert` self-certification, Aeneas/Lean proof escape hatch (`sorry`/`axiom`/`native_decide`), or `Host/SUT` oracle contamination.
 
+** COMP-P2-GERBIL-INTRINSIC-IDENTITY-CONFUSION
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-INTRINSIC-IDENTITY-CONFUSION
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-intrinsic-identity-and-paired-lowering
+:LANGUAGES: scheme
+:END:
+Conflating emitted backend symbol spelling (`ir-state-runtime-name` / `ir-binding-name`) with admitted runtime primitive identity across compiler passes (`ir-inline-helper-name`, `ir-runtime-ref?`, `native-name`, `ir-check.ss`, `ir-admit-binding!`), causing `namespace: #f` user procedures to be hijacked or rejected at compile time.
+
+** COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-intrinsic-identity-and-paired-lowering
+:LANGUAGES: scheme, c
+:END:
+Optimizer lowering rule (e.g. `ir-inline-make-object`) emitting unchecked VM/C primitives (`##structure`, `##make-structure`) under a weaker precondition than the runtime allocator's layout/bounds contract (`k >= 1 + field-count`), bypassing runtime safety fixes at `-O1`.
+
+** COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:SEVERITY: critical
+:DE_MODULE: compiler-intrinsic-identity-and-paired-lowering
+:LANGUAGES: scheme, c
+:END:
+Reflective MOP slot access/mutation (`class-slot-ref/set!`, `make-struct-subclass-slot-accessor`, `slot-set!`, `object-fill!`, `struct-instance-init!`, `class-instance-init!`) invoking unchecked structure primitives without verifying offset presence (`off != #f`) or typed `const:`/`lazy:` slot contracts.
+
+** API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS
+:PROPERTIES:
+:ENTRY_KIND: rule-id
+:RULE_ID: API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS
+:SUBDOMAIN: api-contracts
+:PROFILE: de/profile/api-contracts
+:PATHOLOGY: P1-masking
+:SEVERITY: medium
+:DE_MODULE: api-contract-and-boundary-validation
+:LANGUAGES: scheme, rust, go, python, typescript
+:END:
+Negative-lookup memoization caching a bare sentinel (`#!void`, `null`, `false`) that collapses subsequent strict boundary/cast failures to a generic error, silently discarding structured failure diagnostics (e.g., missing method name) emitted on the cold miss.
+
 * Native Org Contract Assertions (agentic-ai-lab org-contract compatible)
 :PROPERTIES:
 :ID: contract-de-rule-id-policy

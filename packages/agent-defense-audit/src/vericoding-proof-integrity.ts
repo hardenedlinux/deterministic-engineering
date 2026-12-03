@@ -22,7 +22,13 @@
 
 import {createHash} from 'node:crypto';
 
-export type FormalProverLanguage = 'lean4' | 'verus-rust' | 'dafny' | 'quint';
+export type FormalProverLanguage =
+  | 'lean4'
+  | 'verus-rust'
+  | 'dafny'
+  | 'quint'
+  | 'typed-gerbil'
+  | 'aeneas-lean';
 
 export type VericodingViolationRule =
   | 'DE-VERI-SPEC'
@@ -39,7 +45,7 @@ export interface VericodingViolation {
 }
 
 export interface ProverKernelReceipt {
-  readonly proverName: 'lean4' | 'verus' | 'dafny' | 'apalache';
+  readonly proverName: 'lean4' | 'verus' | 'dafny' | 'apalache' | 'gxc-diff' | 'aeneas-lean4';
   readonly proverVersion: string;
   readonly verifiedArtifactSHA256: string;
   readonly verifiedSpecSHA256: string;
@@ -89,17 +95,35 @@ const EXPECTED_PROVER_FOR_LANGUAGE: Readonly<Record<FormalProverLanguage, Prover
   'verus-rust': 'verus',
   dafny: 'dafny',
   quint: 'apalache',
+  'typed-gerbil': 'gxc-diff',
+  'aeneas-lean': 'aeneas-lean4',
 };
 
+const LEAN4_HATCHES: readonly EscapeHatchRule[] = [
+  {pattern: /\bsorry\b/, reason: 'Lean 4 `sorry` leaves proof obligation unproven.'},
+  {pattern: /(?<!\.)\badmit\b/, reason: 'Lean 4 `admit` bypasses kernel proof checking.'},
+  {pattern: /\baxiom\s+/, reason: 'Lean 4 custom `axiom` introduces unverified assumption.'},
+  {pattern: /\bnative_decide\b/, reason: 'Lean 4 `native_decide` trusts compiled codegen outside minimal kernel.'},
+  {pattern: /@\[\s*implemented_by\b/, reason: 'Lean 4 `@[implemented_by]` overrides verified function body at runtime.'},
+  {pattern: /@\[\s*extern\b/, reason: 'Lean 4 `@[extern]` escapes verified kernel body.'},
+  {pattern: /\bunsafe\s+(?:def|theorem|axiom|opaque|instance|structure|inductive)\b/, reason: 'Lean 4 `unsafe` declaration breaks soundness boundary.'},
+];
+
 const ESCAPE_HATCHES: Readonly<Record<FormalProverLanguage, readonly EscapeHatchRule[]>> = {
-  lean4: [
-    {pattern: /\bsorry\b/, reason: 'Lean 4 `sorry` leaves proof obligation unproven.'},
-    {pattern: /(?<!\.)\badmit\b/, reason: 'Lean 4 `admit` bypasses kernel proof checking.'},
-    {pattern: /\baxiom\s+/, reason: 'Lean 4 custom `axiom` introduces unverified assumption.'},
-    {pattern: /\bnative_decide\b/, reason: 'Lean 4 `native_decide` trusts compiled codegen outside minimal kernel.'},
-    {pattern: /@\[\s*implemented_by\b/, reason: 'Lean 4 `@[implemented_by]` overrides verified function body at runtime.'},
-    {pattern: /@\[\s*extern\b/, reason: 'Lean 4 `@[extern]` escapes verified kernel body.'},
-    {pattern: /\bunsafe\s+(?:def|theorem|axiom|opaque|instance|structure|inductive)\b/, reason: 'Lean 4 `unsafe` declaration breaks soundness boundary.'},
+  lean4: LEAN4_HATCHES,
+  'aeneas-lean': [
+    ...LEAN4_HATCHES,
+    {pattern: /\bCharon\.skip_verify\b|\bcharon::opaque\b/, reason: 'Charon opaque/skip_verify hides Rust LLBC body from Aeneas extraction.'},
+    {pattern: /\baeneas_assume\b|\bAeneas\.Std\.assume\b/, reason: 'Aeneas `assume` injects unproven TCB hypothesis into extracted Lean 4 model.'},
+    {pattern: /\bopaque_rust_unsafe\b/, reason: 'Unverified `opaque_rust_unsafe` bridges raw Rust unsafe code across Aeneas TCB.'},
+  ],
+  'typed-gerbil': [
+    {pattern: /\(\s*declare\s+\(\s*not\s+safe\s*\)\s*\)/, reason: 'Typed Gerbil `(declare (not safe))` disables Gambit C runtime bounds/tag safety.'},
+    {pattern: /##unchecked-structure-(?:ref|set!)/, reason: 'Typed Gerbil `##unchecked-structure-ref/set!` bypasses Gambit structure bounds/tag checks.'},
+    {pattern: /(?:^|[\s('])@unsafe\b/, reason: 'Typed Gerbil `@unsafe` annotation disables compiler safety checks.'},
+    {pattern: /(?:^|[\s('])@effect\b/, reason: 'Authored `@effect` annotation cannot self-certify unproven purity/footprint disjointness.'},
+    {pattern: /(?:^|[\s('])@type-assert\b/, reason: 'Authored `@type-assert` injects unverified compiler type assertion.'},
+    {pattern: /\bwith-debug\b[^\n]*\braise-(?:compile|syntax)-error\b/, reason: 'Source-admission error trapped inside removable `with-debug` block (COMP-P1-DEBUG-ONLY-ADMISSION-MASK).'},
   ],
   'verus-rust': [
     {pattern: /\bassume\s*\(/, reason: 'Verus `assume(...)` injects unproven SMT assumption (reward-hacking vector).'},
@@ -131,14 +155,15 @@ export function sha256Text(text: string): string {
  * hatches (`let _ = "//"; assume(false);`) and properly strips nested block comments.
  */
 function stripProverCommentsAndStrings(language: FormalProverLanguage, src: string): string {
-  const isLean = language === 'lean4';
-  const nestedBlocks = isLean || language === 'verus-rust';
-  const open0 = isLean ? '/' : '/';
-  const open1 = isLean ? '-' : '*';
-  const close0 = isLean ? '-' : '*';
-  const close1 = isLean ? '/' : '/';
-  const line0 = isLean ? '-' : '/';
-  const line1 = isLean ? '-' : '/';
+  const isLean = language === 'lean4' || language === 'aeneas-lean';
+  const isScheme = language === 'typed-gerbil';
+  const nestedBlocks = isLean || isScheme || language === 'verus-rust';
+  const open0 = isScheme ? '#' : '/';
+  const open1 = isScheme ? '|' : isLean ? '-' : '*';
+  const close0 = isScheme ? '|' : isLean ? '-' : '*';
+  const close1 = isScheme ? '#' : '/';
+  const line0 = isScheme ? ';' : isLean ? '-' : '/';
+  const line1 = isScheme ? '' : isLean ? '-' : '/';
 
   let out = '';
   let i = 0;
@@ -191,7 +216,7 @@ function stripProverCommentsAndStrings(language: FormalProverLanguage, src: stri
       i += 2;
       continue;
     }
-    if (ch === line0 && next === line1) {
+    if (isScheme ? ch === line0 : ch === line0 && next === line1) {
       while (i < n && src[i] !== '\n') i++;
       continue;
     }
@@ -243,6 +268,39 @@ export function auditVericodingProofIntegrity(input: VericodingAuditInput): Veri
           snippet: code.trim().slice(0, 120),
           reason: rule.reason,
         });
+      }
+    }
+  }
+  // Multiline balanced-S-exp check for Typed Gerbil: catch `raise-(compile|syntax)-error`
+  // trapped anywhere inside a removable `(with-debug ...)` form.
+  if (input.language === 'typed-gerbil') {
+    const wdRegex = /\(\s*with-debug\b/g;
+    let m: RegExpExecArray | null;
+    while ((m = wdRegex.exec(stripped)) !== null) {
+      let depth = 0;
+      let end = m.index;
+      for (let j = m.index; j < stripped.length; j++) {
+        if (stripped[j] === '(') depth++;
+        else if (stripped[j] === ')') {
+          depth--;
+          if (depth === 0) {
+            end = j + 1;
+            break;
+          }
+        }
+      }
+      const block = stripped.slice(m.index, end);
+      if (/\braise-(?:compile|syntax)-error\b/.test(block)) {
+        const lineNum = stripped.slice(0, m.index).split('\n').length;
+        if (!violations.some(v => v.rule === 'DE-VERI-HATCH' && v.line === lineNum && v.reason.includes('with-debug'))) {
+          violations.push({
+            rule: 'DE-VERI-HATCH',
+            language: 'typed-gerbil',
+            line: lineNum,
+            snippet: block.replace(/\s+/g, ' ').slice(0, 120),
+            reason: 'Multiline source-admission error trapped inside removable `with-debug` block (COMP-P1-DEBUG-ONLY-ADMISSION-MASK).',
+          });
+        }
       }
     }
   }

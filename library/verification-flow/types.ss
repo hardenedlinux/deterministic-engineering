@@ -14,6 +14,12 @@
   VerificationClaimKind
   VerificationMethodFamilyId
   VerificationOutcome
+  FormalMethodRole
+  FormalMethodBridgeKind
+  FormalMethodDispatchProfileType
+  LeanLanguageSettings
+  LeanLanguageConfig
+  LeanConfigType
   VerificationMethodFamilyType
   VerificationStepType
   VerificationSubjectType
@@ -33,12 +39,102 @@
       (Exactly 'algebraic-bound)
       (Exactly 'contract-refinement)
       (Exactly 'proof-transport)
+      (Exactly 'aeneas-llbc-functional-proof)
+      (Exactly 'lowering-soundness-proof)
       (Exactly 'source-memory-ub)
       (Exactly 'drop-unwind-safety)
       (Exactly 'api-ban-lint)
+      (Exactly 'compiler-pass-dag-soundness)
+      (Exactly 'bootstrap-artifact-isolation)
       (Exactly 'empirical-mbt-replay)
       (Exactly 'os-sigkill-oracle)
-      (Exactly 'zero-leak-assertion)))
+      (Exactly 'zero-leak-assertion)
+      (Exactly 'differential-o0-o1-oracle)
+      (Exactly 'asan-ubsan-lowering-oracle)))
+
+(define-type FormalMethodRole
+  (Or (Exactly 'required)
+      (Exactly 'optional)
+      (Exactly 'not-applicable)))
+
+(define-type FormalMethodBridgeKind
+  (Or (Exactly 'itf-to-theorem-correspondence)
+      (Exactly 'aeneas-llbc-to-lean)
+      (Exactly 'typed-ir-to-lean-and-quint)
+      (Exactly 'lean-only-algebraic)
+      (Exactly 'quint-only-protocol)))
+
+(define-type
+  (FormalMethodDispatchProfileShape @
+   (Record profile-id: [Symbol]
+           quint-role: [FormalMethodRole]
+           quint-claims: [(List VerificationClaimKind)]
+           quint-responsibility: [String]
+           lean-role: [FormalMethodRole]
+           lean-claims: [(List VerificationClaimKind)]
+           lean-core-bases: [(List LibraryNonemptyString)]
+           lean-responsibility: [String]
+           bridge-kind: [FormalMethodBridgeKind]
+           forbid-quint-inflation?: [Bool]))
+  sealed: #t)
+
+(define-type (FormalMethodDispatchProfileType @ FormalMethodDispatchProfileShape)
+  identity: 'verification-flow/formal-method-dispatch-profile
+  .element?:
+  (lambda (prof)
+    (and (element? FormalMethodDispatchProfileShape prof)
+         (let ((qr (.get prof quint-role))
+               (lr (.get prof lean-role)))
+           (and (not (and (eq? qr 'not-applicable) (eq? lr 'not-applicable)))
+                (or (eq? qr 'not-applicable)
+                    (and (pair? (.get prof quint-claims))
+                         (> (string-length (.get prof quint-responsibility)) 0)))
+                (or (eq? lr 'not-applicable)
+                    (and (pair? (.get prof lean-claims))
+                         (pair? (.get prof lean-core-bases))
+                         (> (string-length (.get prof lean-responsibility)) 0))))))))
+
+(define-type LeanTimeout
+  (.cc Any
+       'identity 'verification-flow/lean-timeout
+       '.element? (lambda (v) (and (exact-integer? v) (> v 0) (<= v 3600)))))
+
+(define-type
+  (LeanLanguageSettings @
+   (Record profile: [Symbol]
+           timeout: [LeanTimeout]
+           core-bases: [(List LibraryNonemptyString)]
+           require-zero-sorry?: [Bool]))
+  sealed: #t)
+
+(define-type
+  (LeanLanguageConfig @
+   (Record enable: [Bool]
+           settings: [LeanLanguageSettings]))
+  sealed: #t)
+
+(define-type
+  (LeanLanguages @
+   (Record c: [Object optional: #t]
+           cpp: [Object optional: #t]
+           quint: [Object optional: #t]
+           lean: [LeanLanguageConfig]))
+  sealed: #t)
+
+(define-type
+  (LeanEngineeringProgram @
+   (Record languages: [LeanLanguages]))
+  sealed: #t)
+
+(define-type
+  (LeanPrograms @
+   (Record deterministic-engineering: [LeanEngineeringProgram]))
+  sealed: #t)
+
+(define-type
+  (LeanConfigType @
+   (Record programs: [LeanPrograms]))
+  sealed: #t)
 
 (define-type VerificationMethodFamilyId
   (Or (Exactly 'de-quint)
@@ -138,6 +234,8 @@
             config-type: [Type]
             registry: [Object]
             families: [Object]
+            formal-method-matrix: [Object]
+            route-formal-method: [Any]
             prototypes: [Object]
             governance-program: [Object]
             reason-governance: [(Function (list Any) (list Object))]

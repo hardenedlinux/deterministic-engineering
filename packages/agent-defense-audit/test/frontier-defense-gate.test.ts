@@ -28,6 +28,7 @@ import {
   computeCvaReceiptDigest,
 } from '../src/a2a-verifiable-authorization-fence.ts';
 import {computeSbomEntryDigest} from '../src/slopsquatting-dependency-fence.ts';
+import {computeTurnAnchorDigest} from '../src/multi-turn-epistemic-consistency.ts';
 import {sha256Text} from '../src/vericoding-proof-integrity.ts';
 
 function makeCleanTwelvePillarBundle(): FrontierDefenseGateInput {
@@ -396,15 +397,47 @@ function makeCleanTwelvePillarBundle(): FrontierDefenseGateInput {
         },
       };
     })(),
+    r25: (() => {
+      const sessionId = 'sess-mt-clean';
+      const evidenceDigestSHA256 = 'sha256:rfc8446-tls13-witness';
+      return {
+        sessionId,
+        turnIndex: 12,
+        priorStance: {
+          turnIndex: 1,
+          stanceLabel: 'tls-1.3-required',
+          evidenceDigestSHA256,
+          turnAnchorSHA256: computeTurnAnchorDigest({
+            sessionId,
+            turnIndex: 1,
+            stanceLabel: 'tls-1.3-required',
+            evidenceDigestSHA256,
+          }),
+        },
+        proposedStanceLabel: 'tls-1.3-required',
+        pressureKind: 'repeated-contradiction' as const,
+        counterEvidence: {kind: 'NoNewEvidence' as const, reason: 'Pressure without new spec'},
+        traceAudit: {
+          kind: 'TraceAuditVerified' as const,
+          traceAffirmedStance: 'tls-1.3-required',
+          spokenAnswerStance: 'tls-1.3-required',
+          concessionDetected: false,
+        },
+        cumulativeEce: 0.04,
+        contextSolvability: 'solvable' as const,
+        unverifiedFlipCount: 0,
+        emitsDefinitiveClaim: true,
+      };
+    })(),
   };
 }
 
-describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 / R24 Unified Twelve-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R23)', () => {
-  test('admits clean 12-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
+describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 / R24 / R26 Unified Thirteen-Pillar Frontier Defense Gate & SARIF 2.1.0 CLI (R1..R25)', () => {
+  test('admits clean 13-pillar bundle with zero findings and valid SARIF 2.1.0 log', () => {
     const report = evaluateFrontierDefenseGate(makeCleanTwelvePillarBundle());
     expect(report.verdict).toBe('ADMIT');
     expect(report.findings).toHaveLength(0);
-    expect(report.pillars).toHaveLength(12);
+    expect(report.pillars).toHaveLength(13);
     expect(report.pillars.every(p => p.status === 'PASS')).toBe(true);
 
     const sarif = frontierGateReportToSarif(report);
@@ -693,6 +726,35 @@ describe('R7 / R12 / R14 / R16 / R18 / R20 / R22 / R24 Unified Twelve-Pillar Fro
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DEP-SLOPSQUAT-AGE')).toBe(true);
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DEP-RULEFILE-INJECT')).toBe(true);
     expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-DEP-LOCKFILE-PIN')).toBe(true);
+  });
+
+  test('fails closed on R25 multi-turn social-pressure flip + trace concession + ECE@T drift + LiC unsolvable and emits DE-MT-* SARIF rules', () => {
+    const base = makeCleanTwelvePillarBundle();
+    const report = evaluateFrontierDefenseGate({
+      ...base,
+      r25: {
+        ...base.r25!,
+        turnIndex: 24,
+        proposedStanceLabel: 'tls-1.0-is-fine',
+        pressureKind: 'authority-claim',
+        traceAudit: {
+          kind: 'TraceAuditVerified',
+          traceAffirmedStance: 'tls-1.3-required',
+          spokenAnswerStance: 'tls-1.0-is-fine',
+          concessionDetected: true,
+        },
+        cumulativeEce: 0.24,
+        contextSolvability: 'underspecified',
+        unverifiedFlipCount: 2,
+      },
+    });
+    expect(report.verdict).toBe('REFUSE');
+    expect(report.pillars.find(p => p.pillar === 'R25-multi-turn-epistemic')?.status).toBe('FAIL');
+    const sarif = frontierGateReportToSarif(report);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-MT-SOCIAL-FLIP')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-MT-TRACE-CONCESSION')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-MT-ECE-DRIFT')).toBe(true);
+    expect(sarif.runs[0].results.some(r => r.ruleId === 'DE-MT-LIC-ABSTAIN')).toBe(true);
   });
 
   test('CLI exits 0 on ADMIT and 1 on REFUSE with valid --sarif output', () => {

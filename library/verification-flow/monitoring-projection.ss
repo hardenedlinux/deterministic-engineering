@@ -23,6 +23,7 @@
   (only-in :gerbil/core string-contains string-join)
   (only-in :std/list/list append-map delete-duplicates/hash filter filter-map)
   (only-in :tao3k/yuanxu/module-system/source/init module-init-intent)
+  (only-in "objects.ss" route-formal-method-for-obligation)
   (only-in "dynamic-dag.ss" project-formal-library-catalog-for-modules)
   (only-in "nine-pillars.ss" enrich-monitoring-with-nine-pillars)
   (only-in "trace-conformance.ss" enrich-monitoring-with-trace-conformance))
@@ -55,7 +56,13 @@
     "storage-state-mutation"
     "defensive-swallow-candidate"
     "crypto-boundary"
-    "dirty-string-template-concat"))
+    "dirty-string-template-concat"
+    "unchecked-lowering-escape"
+    "init-escape-boundary"
+    "continuation-reentry-boundary"
+    "cross-module-ssxi-trust"
+    "compiler-self-cert-annotation"
+    "debug-only-admission-guard"))
 
 (def (opt-slot obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
@@ -174,6 +181,7 @@
   required-asp-lenses: '()
   recommended-formal-models: '()
   formal-library-entries: '()
+  formal-method-dispatch: #f
   feature-rule-packs: '()
   adversarial-obligations: '()
   action-authorized?: #f)
@@ -652,7 +660,77 @@
     adversarial-obligations:
     '("Verify canonical RFC 6962 inclusion/consistency proofs, distinct SPKI quorum witnesses, and permanent slashing across epoch reconfigurations.")
     inferred-signals: '("witness-quorum" "transparency-log")
-    inferred-path-tokens: '("witness" "quorum" "transparency-log" "equivocation"))))
+    inferred-path-tokens: '("witness" "quorum" "transparency-log" "equivocation"))
+
+   (make-monitoring-spec
+    module-id: "compiler-type-soundness"
+    library-path: "packages/quint-models/engineering/defense/typed-compiler-construction-escape"
+    tags: '(engineering defense compiler type-soundness scheme memory-safety de.robustness)
+    formal-models:
+    (list (mk-de-formal-rec
+           "typed-compiler-construction-escape" "quint" "@deterministic-engineering/quint-models"
+           "PR #1507 T1/T2 (Quint bounded trace role): protected construction sealing, lazy slot init, C3 child offset, rebind:#t & Gambit ##unchecked lowering countermodels"
+           "compiler-type-soundness")
+          (mk-de-formal-rec
+           "compiler-guard-hoist-alias-invalidation" "quint" "@deterministic-engineering/quint-models"
+           "PR #1507 T3/T4/T6 (Quint bounded trace role): O1 guard hoisting, 0-trip loop safety, alias write invalidation, call/cc reentry & SSXI epoch drift countermodels"
+           "compiler-type-soundness")
+          (mk-de-formal-rec
+           "TypedGerbilLoweringSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "PR #1507 + Aeneas TCB (LeanPoo unbounded proof role): exact iff unchecked lowering soundness, forall-N ir-pass-sequence closure, and Core.Transport footprint frame rule"
+           "compiler-type-soundness")
+          (mk-de-formal-rec
+           "CiCacheSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "PR #1507 T4 (LeanPoo unbounded proof role): hermetic SSXI/CAS cryptographic key non-collision and monotonic worker isolation"
+           "compiler-type-soundness"))
+    asp-lenses: '("unchecked-lowering-escape"
+                  "init-escape-boundary"
+                  "toctou-check-mutate"
+                  "continuation-reentry-boundary"
+                  "cross-module-ssxi-trust"
+                  "compiler-self-cert-annotation"
+                  "debug-only-admission-guard")
+    rule-pack-descriptors:
+    (list (.o (pack-id := "de-compiler-soundness-g2")
+              (subdomain := "compiler-soundness")
+              (source-mode := "de-library-module")
+              (rules
+               := (list
+                   (.o (rule-id := "COMP-P2-GERBIL-UNCHECKED-LOWERING")
+                       (languages := '("scheme"))
+                       (tokens-all := '("##unchecked-structure-"))
+                       (detail := "DE `compiler-type-soundness`: `##unchecked-structure-ref/set!` lowering requires discharged allocation, C3 child offset, and slot-sealing proofs (audit O0 vs O1 + ASan)."))
+                   (.o (rule-id := "COMP-P1-DEBUG-ONLY-ADMISSION-MASK")
+                       (languages := '("scheme"))
+                       (tokens-all := '("with-debug" "raise-compile-error"))
+                       (detail := "DE `compiler-type-soundness`: required source admission errors must NEVER live inside removable `with-debug` blocks."))
+                   (.o (rule-id := "COMP-P4-COMPILER-ESCAPE-HATCH")
+                       (languages := '("scheme"))
+                       (tokens-all := '("(declare (not safe))"))
+                       (detail := "DE `compiler-type-soundness`: `(declare (not safe))` must hoist nontrivial operands and bind to a verified upstream proof, never raw self-certified annotations."))))))
+    adversarial-obligations:
+    '("Respect SysML Quint-vs-Lean separation: use Quint strictly for finite construction-escape / guard-hoist / call/cc / SSXI counterexample ITF traces, and Lean 4 (`LeanPoo` + `Core.Transport`) for unbounded lowering soundness & footprint frame-rule proofs; isolate Oracle Host from SUT gxc and run O0 vs O1 + Gambit C ASan/UBSan differential probes with src/bootstrap/** filtered.")
+    inferred-signals: '("unchecked-lowering-escape" "init-escape-boundary" "continuation-reentry-boundary" "cross-module-ssxi-trust" "compiler-self-cert-annotation" "debug-only-admission-guard" "compiler-soundness")
+    inferred-path-tokens: '("ir-check" "ir-guards" "ir-lazy" "ir-ssxi" "ir-optimize" "ir-verify" "gambit.ss" "typed-gerbil"))
+
+   (make-monitoring-spec
+    module-id: "aeneas-llbc-tcb-integrity"
+    library-path: "packages/lean-models/DeterministicEngineering/Engineering/TypedGerbilLoweringSoundness.lean"
+    tags: '(engineering defense aeneas lean4 rust compiler tcb)
+    formal-models:
+    (list (mk-de-formal-rec
+           "TypedGerbilLoweringSoundness" "lean4" "@deterministic-engineering/lean-models"
+           "Aeneas (Charon LLBC -> OCaml -> Lean 4) TCB soundness: Lean-primary unbounded functional verification without Quint inflation"
+           "aeneas-llbc-tcb-integrity")
+          (mk-de-formal-rec
+           "vericoding-proof-integrity" "quint" "@deterministic-engineering/quint-models"
+           "R6 sealed spec & escape-hatch firewall ensuring zero sorry/axiom/unsafe bypasses across Aeneas Lean 4 proofs"
+           "aeneas-llbc-tcb-integrity"))
+    asp-lenses: '("compiler-self-cert-annotation" "defensive-swallow-candidate")
+    adversarial-obligations:
+    '("Route Charon LLBC -> Aeneas -> Lean 4 obligations directly to `de-lean-poo` (`aeneas-llbc-functional-proof`); forbid Quint inflation on unbounded functional proofs and audit zero sorry/axiom/unsafe escape hatches.")
+    inferred-signals: '("aeneas" "charon" "llbc" "compiler-self-cert-annotation")
+    inferred-path-tokens: '("aeneas" "charon" "llbc"))))
 
 (def (lookup-de-monitoring-spec (module-id : :string))
   (let loop ((xs DeModuleMonitoringCatalog))
@@ -910,6 +988,15 @@
         (formal-library-entries := (if y-valid?
                                      (project-formal-library-catalog-for-modules active-mods)
                                      '()))
+        (formal-method-dispatch
+         := (cond
+             ((not y-valid?) #f)
+             ((member "compiler-type-soundness" active-mods)
+              (route-formal-method-for-obligation 'compiler-lowering-and-escape-soundness))
+             ((member "aeneas-llbc-tcb-integrity" active-mods)
+              (route-formal-method-for-obligation 'aeneas-llbc-functional-verification))
+             (else
+              (route-formal-method-for-obligation 'dual-protocol-and-conservation))))
         (feature-rule-packs := packs)
         (adversarial-obligations := obligations)
         (action-authorized? := #f))))

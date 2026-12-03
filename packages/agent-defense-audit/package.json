@@ -34,6 +34,7 @@
     "./argument-monotonic-confinement": "./src/argument-monotonic-confinement.ts",
     "./dual-functional-exploit-oracle": "./src/dual-functional-exploit-oracle.ts",
     "./vericoding-proof-integrity": "./src/vericoding-proof-integrity.ts",
+    "./gerbil-compiler-soundness-audit": "./src/gerbil-compiler-soundness-audit.ts",
     "./frontier-defense-gate": "./src/frontier-defense-gate.ts",
     "./frontier-cross-layer-parity": "./src/frontier-cross-layer-parity.ts",
     "./mcp-tool-supply-chain": "./src/mcp-tool-supply-chain.ts",

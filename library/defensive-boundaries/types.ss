@@ -42,6 +42,8 @@
            deterministic-replacement: [LibraryNonemptyString]
            enforcement-kinds: [(List CheckEnforcementKindType)]
            quint-model-ref: [Symbol optional: #t]
+           lean-model-ref: [LibraryNonemptyString optional: #t]
+           formal-dispatch-profile: [Symbol optional: #t]
            contrast-subject-ref: [LibrarySafeRelativePath optional: #t]))
   sealed: #t)
 

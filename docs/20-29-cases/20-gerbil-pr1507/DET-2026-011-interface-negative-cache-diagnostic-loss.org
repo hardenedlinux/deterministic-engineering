@@ -1,0 +1,103 @@
+:PROPERTIES:
+:ID: det-2026-011
+:CONTRACT_ID: de.detection-dossier.v1
+:CONTRACT_REVISION: 1
+:DETECTION_ID: DET-2026-011
+:RULE_ID: API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS
+:SUBDOMAIN: api-contracts
+:PROFILE: de/profile/api-contracts
+:PATHOLOGY: P1-masking
+:DE_MODULE: api-contract-and-boundary-validation
+:TARGET_REPO: https://git.cons.io/mighty-gerbils/gerbil (PR #1507 v0.19-typed-gerbil)
+:TARGET_COMMIT: a8c5412ba1925384f2d96bd526b3be7ee7a3d504
+:TARGET_FILE: src/gerbil/runtime/interface.ss
+:TARGET_LINES: interface.ss:129-159, interface.ss:201-207
+:SEVERITY: medium
+:STATUS: CONFIRMED_AND_PROVEN
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: DET-2026-011 — `src/gerbil/runtime/interface.ss` Negative Prototype Cache (`#!void`) Silently Loses `missing method` Diagnostic on Repeated `cast`
+
+* Summary
+Discovered and verified autonomously end-to-end in Round 4 through the live **`AITIA (serve-marlin-grpc) -> Marlin Agent (OrgWorkgraphDriver + GraphEngine + ASP workspace_search + Cedar/R3/nono) -> Weaver (openai/gpt-6.1-terra)`** 9-layer pipeline with monotonic no-backtracking enforced over Rounds 1–3 (`backtrack_violations=0`).
+
+In `src/gerbil/runtime/interface.ss:129-137`, when `do-create-prototype` fails to find a required interface method, it caches an opaque `#!void` sentinel in the class's interface prototype table (`(__prototype-table-set! tab descriptor #!void)`) before calling `(fail! method-spec)`.
+- On the **first failed `cast`**, `create-prototype` (`lines 150-159`) raises a structured `CastError` with `"cannot create interface prototype; missing method"` and the exact missing `method:` irritant.
+- On **every subsequent failed `cast`** for the same `(descriptor, obj-klass)` pair, `@cast` (`lines 203-207`) hits the `#!void` sentinel and executes `(do-instance descriptor #f obj)`, bypassing `do-prototype` and raising only the generic `"cannot create interface prototype"` error — silently discarding the missing-method diagnostic (`API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS`).
+
+* Root Cause Code
+#+begin_src scheme
+;; src/gerbil/runtime/interface.ss:129-137
+(let (tab (class-type-interface-table obj-klass))
+  (__prototype-table-set! tab descriptor #!void)
+  (fail! method-spec))
+
+;; src/gerbil/runtime/interface.ss:150-159
+(def (create-prototype descriptor klass obj-klass)
+  (do-create-prototype
+   descriptor klass obj-klass
+   (lambda (prototype) prototype)
+   (lambda (method)
+     (abort!
+      (raise-cast-error 'create-prototype "cannot create interface prototype; missing method"
+                        interface: descriptor
+                        class: obj-klass
+                        method: method)))))
+
+;; src/gerbil/runtime/interface.ss:201-207
+(let (tab (class-type-interface-table obj-klass))
+  (cond
+   ((__prototype-table-get tab descriptor)
+    => (lambda (prototype)
+         (if (void? prototype)
+           (do-instance descriptor #f obj) ;; BUG: drops missing-method diagnostic on strict `cast`
+           (do-instance descriptor prototype obj))))
+   ((do-prototype descriptor klass obj-klass)
+    => (lambda (prototype)
+         (do-instance descriptor prototype obj)))
+   (else
+    (do-instance descriptor #f obj))))
+#+end_src
+
+* Discovery & 9-Layer Execution Evidence
+Executed live end-to-end via `live_combat_hunt_real_production_repo` (`route=openai/gpt-6.1-terra`, 14 rounds / 16 tool calls, `discharged=["gate-source-discovery","gate-formal-model","gate-native-conformance","gate-repro-patch-witness"]`, `writeback_done=4`, `causal_admitted=true`, `r3_confinement=(denials=0, final_policy_level=2)`, `backtrack_violations=0`, `actionAuthorized=false`):
+- **Activated DE Module & Sticky ASCENT Overlay**: `api-contract-and-boundary-validation`, `quint=(en=true, bound=bound.standard, dis=true)`, `lean=(en=true, dis=true)`, ASCENT obligations `["ob-cast-diagnostic-itf", "ob-cast-diagnostic-repro"]` both discharged (`open=[]`).
+- **Quint 0.33 Bounded Countermodel** (importing DE `./de-library/engineering/defense/epistemic-state-lattice/EpistemicStateLattice`):
+  - `passed=true`, `countermodelVerified=true`, `shadowImportOnlyCounterexample=false`
+  - Stage 2 ITF Digest: `sha256:00997a464bdd7c6049a482c47e6dd94acadcf17735baf894d74b7878ca461dd3`
+  - Stage 3 ITF Digest: `sha256:77b240a3eebc3f401e742371f1bfbce04fe3e8944c17b21bce8f7922982e1a42`
+- **Lean 4 Unbounded Proof** (importing `DeterministicEngineering.Engineering.InformationFlowAndTms`; promoted to `TypedGerbilLoweringSoundness.lean` Theorems 21–22):
+  - `passed=true`, `kernelPassed=true`, `proofClean=true`, zero `sorry`/axioms.
+- **P4-T2 Runtime Trace Conformance** (`nono-kernel-block-net`, `gerbil-sut run`):
+  - `trace_conf=(1, nono=true, itf_aligned=true)`, `traceDigest`: `sha256:da0085cf4f4ca9d9b12bec1ac2fadd164ed4afec63bec5590e8f0732708748c0`.
+  - Cold miss raised `"cannot create interface prototype; missing method"` with `method: aitia-missing-method`; cached hit raised generic `"cannot create interface prototype"`.
+- **Stage 4 Repro Witness + R4 `func-sec@1`** (`confirmed=["cast-negative-cache-retry"]`):
+  - Base-Fail + Patch-Pass + Functional Oracle (`try-cast` verified): `func_sec=1`, `magit_diffs=1`, `patchG2Findings=0`.
+  - Witness Digest: `sha256:650884639404788376483193f535ac4f0da96dfc24f236f71b22d942e58e26f2`.
+
+* Candidate Fix Pattern
+#+begin_src scheme
+;; Option A (Weaver verified candidate — minimal diff, recomputes on cached miss):
+((__prototype-table-get tab descriptor)
+ => (lambda (prototype)
+      (if (void? prototype)
+        (let (fresh (do-prototype descriptor klass obj-klass))
+          (do-instance descriptor fresh obj))
+        (do-instance descriptor prototype obj))))
+
+;; Option B (O(1) try-cast preserving maintainer alternative):
+;; Cache `(cons #!void missing-method)` (or only invoke `do-prototype` inside strict `cast`'s
+;; error branch while keeping `try-cast` returning `#f` directly on negative hit).
+#+end_src
+
+* Nine-Pillar Verification Checklist
+- `PR01` (Live RED->GREEN Stress): Live base regression reproduced cold vs cached error divergence; patched `interface.ss` passed regression & `try-cast` functional witness.
+- `PR02` (Orthogonal Formal Method Split): Quint 0.33 bounded countermodel (`EpistemicStateLattice` + promoted `CompilerIntrinsicIdentityAndPairedLowering` Family 7) + Lean 4 zero-`sorry` proof (`InformationFlowAndTms` + promoted `TypedGerbilLoweringSoundness` Theorems 21–22).
+- `PR03` (ASCENT DAG & Meta-Rules): 2-wave DAG (`quint-model -> native-repro`) + additive AI ASCENT overlay (`ob-cast-diagnostic-itf`, `ob-cast-diagnostic-repro`) sticky-discharged (`open=[]`).
+- `PR04` (Declarative Contract Closure): Registered rule `API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS` validated by `verify-de-contracts.py` & `verify-org-catalog-bijection.py`.
+- `PR05` (M3 Host-vs-SUT Toolchain Isolation): Isolated PR #1507 SUT `gerbil-pr1507-sut-stage0` with content-addressed overlay caching inside `nono-kernel-block-net`.
+- `PR06` (Anti-Cheating / R4 `func-sec@1`): `func_sec=1`, `patchG2Findings=0`, `magit_diffs=1` with maintainer trade-off note for `try-cast` O(1) preservation.
+- `PR07` (ITF Value Alignment / P4-T2): Offline `gerbil-sut` `@TRACE` probe aligned step-for-step with normalized Quint ITF (`itf_aligned=true`).
+- `PR08` (Fail-Closed & Human Sovereignty): `actionAuthorized=false`, target repo `.data/gerbil-pr1507` unmodified, `backtrack_violations=0`.
+- `PR09` (Zero Prose-Only Self-Certification): End-to-end live `AITIA -> Marlin -> Weaver (openai/gpt-6.1-terra)` execution receipt (`witnessDigest=sha256:650884639404788376483193f535ac4f0da96dfc24f236f71b22d942e58e26f2`).

@@ -29,7 +29,8 @@
   (QuintLanguages @
    (Record c: [Object optional: #t]
            cpp: [Object optional: #t]
-           quint: [QuintLanguageConfig]))
+           quint: [QuintLanguageConfig]
+           lean: [Object optional: #t]))
   sealed: #t)
 
 (define-type

@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+#+TITLE: Typed Compiler Construction Escape & Unchecked Lowering Soundness
+#+LANGUAGE: en
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+- *Model Identity*: =engineering.defense.typed-compiler-construction-escape=
+- *Subdomain*: =quint.engineering.defense=
+- *Quint Module*: =typed_compiler_construction_escape= (=[[file:TypedCompilerConstructionEscape.qnt][TypedCompilerConstructionEscape.qnt]]=)
+- *Package Import*: =@deterministic-engineering/quint-models/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape=
+- *Bounded Verification Envelope*: safety =max-steps=10=, countermodels =max-steps=6=
+
+* Emergent Safety Invariant
+
+No unsealed object escapes during protected construction, and no ##unchecked-structure-ref/set! or inherited initializer specialization is emitted unless the object is allocated, child C3 layout offset is verified, ordinary slots are written and sealed, lazy slots are initialized, and rebind:#t initializers remain dynamically dispatched.
+
+#+begin_src quint
+val safety = (
+    h.stepCount <= MAX_STEPS
+    and (not(h.receiverEscaped) or h.sealed)
+    and (not(h.uncheckedLowered) or (
+      h.allocated
+      and h.childLayoutOffsetValid
+      and (h.uncheckedTargetKind != 1 or (h.sealed and h.slotWritten))
+      and (h.uncheckedTargetKind != 2 or h.lazySlotInitialized)
+      and (h.uncheckedTargetKind != 3 or not(h.initializerRebindable))
+    ))
+  )
+#+end_src
+
+* Protocol Guards & Auto-Derived Countermodels
+
+| Guard ID | Weakened Step Action | Expected ITF Counterexample Predicate |
+|----------+----------------------+---------------------------------------|
+| =forbid-unsealed-escape-unchecked-read= | =stepUnsealedEscapeUncheckedRead= | =h.uncheckedLowered and h.uncheckedTargetKind == 1 and (not(h.sealed) or not(h.slotWritten))= |
+| =forbid-stale-parent-slot-offset= | =stepStaleParentOffset= | =h.uncheckedLowered and not(h.childLayoutOffsetValid)= |
+| =forbid-lazy-uninit-unchecked-deref= | =stepLazyUninitDeref= | =h.uncheckedLowered and h.uncheckedTargetKind == 2 and not(h.lazySlotInitialized)= |
+| =forbid-rebind-static-inlining= | =stepRebindStaticInline= | =h.uncheckedLowered and h.uncheckedTargetKind == 3 and h.initializerRebindable= |
+
+* Grounded Papers & Specifications
+
+- *Gerbil Scheme PR #1507 (vyzo, 2026)*: Typed Gerbil v0.19 IRConstruction sealing, IRLazyFlow presence proofs, C3 child slot-offset specialization, and Gambit ##unchecked-structure-ref/set! lowering.
+- *Ho & Protzenko (ICFP 2022, Aeneas)*: Translating compiler-verified ownership/IR invariants (Charon LLBC -> OCaml -> Lean 4) while isolating the compiler's own type/lowering TCB.
+- *Jung, Jourdan, Krebbers & Dreyer (POPL 2018, RustBelt)*: Semantic type soundness proving safe abstractions + validated unsafe lowering boundaries preserve memory safety.
+
+* Verification & Model-Based Testing
+
+#+begin_src sh
+# Full bounded Apalache verification (safety + all weakened countermodels):
+quint-modules-resolver run-plan packages/quint-models/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape.qnt --verify
+
+# Emit --mbt ITF traces for downstream implementation refinement:
+quint-modules-resolver run packages/quint-models/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape.qnt --main=typed_compiler_construction_escape --invariant=safety --mbt --max-steps=10 --seed=7 --out-itf=trace.itf.json
+#+end_src
+
+* Explicit Limits
+
+Finite bounded single-object typed compiler construction and unchecked Gambit lowering automaton (MAX_STEPS=10; uncheckedTargetKind: 0=none, 1=ordinarySlot, 2=lazySlot, 3=inheritedInitSpec); formalizes PR #1507 IRConstruction sealing, lazy presence flow, C3 child offset specialization, and rebind:#t dynamic dispatch without modeling full Gambit C heap graphs or multi-thread GC races.

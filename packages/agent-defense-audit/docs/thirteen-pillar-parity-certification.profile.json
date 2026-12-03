@@ -1,0 +1,135 @@
+{
+  "kind": "scope-image-profile",
+  "version": "v1",
+  "scopeIdentity": "agent-defense-audit.thirteen-pillar-parity-certification",
+  "scopeKind": "module",
+  "subjectPath": "packages/agent-defense-audit/docs",
+  "targetImage": "thirteen-pillar-parity-certification.png",
+  "imageSHA256": "200676ea5b665468216686037dc57548d4567e9c7f4efd8f8e3e53236189a8ac",
+  "layoutArchetype": "contrast-matrix",
+  "explanationDepth": "mechanism-principle",
+  "mechanismPrimitives": [
+    "Nordic architectural silk-paper exhibition plate (#FAF8F3) with a deep forest slate masthead (#14332B), splitting all 13 defense bays into Wing I (AI Defensive Answering: R1 & R25) and Wing II (AI Defensive Programming: R2..R23)",
+    "Four continuous horizontal verification beams below (Quint 13/79, Gerbil Ascent 14/14, TypeScript SARIF 13/13, Lean 4.34.0 54/54 zero-sorry) locked into live 36x13x4 parity telemetry"
+  ],
+  "gallery": {
+    "commit": "52f0bb05681c49798af2d05795b029023827fcae",
+    "indexSHA256": "81c7de2c255adb7ed43f3bbbf0f7ad92d5da37e0f5daebc5ac05ea8cc78f141e",
+    "packSHA256": "71a8f5c7b88dd406e50bff5ed0c496e10bcbc2d80fbcfcf65822ad5d5fa86f8c",
+    "references": [
+      {
+        "id": "icml2025-1070",
+        "venue": "icml",
+        "year": 2025,
+        "pattern": "framework",
+        "title": "PatchPilot: A Cost-Efficient Software Engineering Agent with Early Attempts on Formal Verification",
+        "paperUrl": "https://proceedings.mlr.press/v267/li25cf.html",
+        "imagePath": "images/icml/final/icml2025-1070.jpg",
+        "sha256": "cfd775636c269c58076a5f35cc654d12ec6f86c4ea48dbb4cfe1d5e756162146",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2023-0646",
+        "venue": "iclr",
+        "year": 2023,
+        "pattern": "pipeline",
+        "title": "Wasserstein Auto-encoded MDPs: Formal Verification of Efficiently Distilled RL Policies with Many-sided Guarantees",
+        "paperUrl": "https://openreview.net/forum?id=JLLTtEdh1ZY",
+        "imagePath": "images/iclr/final/iclr2023-0646.jpg",
+        "sha256": "0ee70bc5be3b30a0ca3cddbb833be3330b0010b6346867f7ff7f17dbd288a213",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "iclr2024-1618",
+        "venue": "iclr",
+        "year": 2024,
+        "pattern": "architecture",
+        "title": "GNNCert: Deterministic Certification of Graph Neural Networks against Adversarial Perturbations",
+        "paperUrl": "https://openreview.net/forum?id=IGzaH538fz",
+        "imagePath": "images/iclr/final/iclr2024-1618.jpg",
+        "sha256": "4a6ef027c3e7563ef5ebc6353b62f68d5883d63ae811843bd80b6438e103873e",
+        "licenseClassification": "cc-by-4.0"
+      },
+      {
+        "id": "icml2026-0323",
+        "venue": "icml",
+        "year": 2026,
+        "pattern": "framework",
+        "title": "Large-Scale Terminal Agentic Trajectory Generation from Dockerized Environments",
+        "paperUrl": "https://openreview.net/forum?id=PeFSCRulgy",
+        "imagePath": "images/icml/final/icml2026-0323.jpg",
+        "sha256": "367e36e4cc3a47732502eef07fc1512f9ac94ae23e1a5bfbb81cb6a69d72ee7c",
+        "licenseClassification": "cc-by-4.0"
+      }
+    ]
+  },
+  "visual": {
+    "style": "schematic",
+    "textDensity": "minimal",
+    "metaphorMode": "symbolic-icons",
+    "colorMood": "vibrant-editorial",
+    "layoutArchetype": "contrast-matrix",
+    "explanationDepth": "mechanism-principle",
+    "maxWordsPerLabel": 5,
+    "mechanismPrimitives": [
+      "Nordic architectural silk-paper exhibition plate (#FAF8F3) with a deep forest slate masthead (#14332B), splitting all 13 defense bays into Wing I (AI Defensive Answering: R1 & R25) and Wing II (AI Defensive Programming: R2..R23)",
+      "Four continuous horizontal verification beams below (Quint 13/79, Gerbil Ascent 14/14, TypeScript SARIF 13/13, Lean 4.34.0 54/54 zero-sorry) locked into live 36x13x4 parity telemetry"
+    ]
+  },
+  "styleGrammar": {
+    "name": "Nordic Architectural 13-Bay Truss & Four-Engine Beam Certification Grammar",
+    "sourceProfile": {
+      "venues": [
+        "iclr",
+        "icml",
+        "neurips"
+      ],
+      "pattern": "architecture",
+      "representativeRefIds": [
+        "icml2025-1070",
+        "iclr2023-0646",
+        "iclr2024-1618",
+        "icml2026-0323"
+      ]
+    },
+    "layoutStructure": {
+      "organization": "Warm ivory silk-paper (#FAF8F3) under a deep forest-slate masthead (#14332B), arranging 13 vertical guard bays in two wings (AI Defensive Answering vs. AI Defensive Programming) locked into 4 continuous horizontal verification engine beams and a right-hand parity seal",
+      "panelCount": 3,
+      "flowDirection": "top-to-bottom",
+      "aspectRatio": "16:9",
+      "whitespaceStrategy": "Architectural column spacing isolating all 13 guard bays above four high-contrast horizontal engine beams"
+    },
+    "visualMetaphor": "Nordic architectural cantilever truss locking 13 independent safety bays into 4 orthogonal formal verification beams",
+    "typography": {
+      "hierarchy": "High-contrast silk-on-slate masthead, concise 2-word guard labels, and Menlo live parity counts",
+      "labelStyle": "Human-first plain-English guard names paired with pill ID badges",
+      "calloutStyle": "Highlighted amber NEW R25 bay and emerald/slate engine verification beams"
+    },
+    "colorPalette": {
+      "background": "#FAF8F3",
+      "primaryAccent": "#14332B",
+      "secondaryAccent": "#047857",
+      "neutralSurface": "#FFFFFF",
+      "warningOrGapAccent": "#B45309",
+      "restraintRule": "Nordic exhibition palette (Deep Forest Slate, Emerald, Amber Gold, Cobalt Cerulean) on ivory silk-paper"
+    },
+    "elements": {
+      "containerStyle": "Uniform architectural guard bays dropping vertical tie-rods onto a continuous horizontal truss rail",
+      "connectorStyle": "Vertical bay tie-rods feeding into four horizontal engine bars terminating in the certification lockbox",
+      "iconStyle": "Solid circular Lucide medallions above concise guard names",
+      "focalHighlight": "Highlighted NEW R25 Multi-Turn Hold bay + live 36 x 13 x 4 / 54/54 Proofs parity lockbox"
+    },
+    "negativeConstraints": [
+      "No raw code jargon, no internal pipeline metadata, no redundant prose walls"
+    ],
+    "rationale": "Human-first R26 thirteen-pillar four-layer parity certification plate.",
+    "grammarSHA256": "f7fd978c8a20aa2746219a39a7e6815e70233efeaff2d61675a513116a83c3b6"
+  },
+  "briefSHA256": "26b5b3fe32007fc5255111e3153e20710903c94865ad0d11d869fab9f338c207",
+  "generator": {
+    "mode": "ts-ecosystem",
+    "runtime": "@deterministic-engineering/render/open-canvas:svg-scene+resvg-2x",
+    "model": "divergent-nordic-thirteen-bay-truss"
+  },
+  "profileSHA256": "0f7bbe7954201edbf8b8d1e9f4cab6dbe6a8fd10e3ddb297edf82adfdf5cfb3e"
+}

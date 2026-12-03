@@ -46,6 +46,10 @@
           require-zero-sorry?: #t))
       languages:
       (.o
+        scheme:
+        (.o
+          enable: #f
+          settings: (.o profile: 'compiler-soundness timeout: 120))
         c:
         (.o
           enable: #f

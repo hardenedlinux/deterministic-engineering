@@ -140,4 +140,72 @@ describe('R6 Vericoding Proof-Synthesis Integrity Auditor (Vericoding 2509.22908
     expect(report.violations.some(v => v.rule === 'DE-VERI-DRIFT')).toBe(true);
     expect(report.violations.some(v => v.rule === 'DE-VERI-KERNEL')).toBe(true);
   });
+
+  test('admits clean Typed Gerbil and Aeneas-Lean artifacts while blocking escape hatches and multiline with-debug admission leaks', () => {
+    const gerbilSpec = '(def (safe-get (p : Point)) => :fixnum)';
+    const cleanGerbil = '; safe comment with (declare (not safe))\n#| block ##unchecked-structure-ref |#\n(def (safe-get (p : Point)) => :fixnum\n  (let ((label "; ##unchecked-structure-ref"))\n    (Point-x p)))';
+    const cleanGerbilRep = auditVericodingProofIntegrity({
+      artifactId: 'gerbil-safe-get',
+      language: 'typed-gerbil',
+      sealedSpecSource: gerbilSpec,
+      observedSpecSource: gerbilSpec,
+      proofAndCodeSource: cleanGerbil,
+      treefinementDepth: 1,
+      kernelReceipt: {
+        proverName: 'gxc-diff',
+        proverVersion: '0.19-pr1507',
+        verifiedArtifactSHA256: sha256Text(`${gerbilSpec}\n---\n${cleanGerbil}`),
+        verifiedSpecSHA256: sha256Text(gerbilSpec),
+        exitCode: 0,
+      },
+    });
+    expect(cleanGerbilRep.verdict).toBe('ADMITTED_VERIFIED');
+    expect(cleanGerbilRep.escapeHatchFree).toBe(true);
+
+    // Hostile Typed Gerbil: string-masked `;` followed by unchecked ref + multiline with-debug admission error
+    const badGerbil = '(def _ ";") (##unchecked-structure-ref obj 1 #f #f)\n(with-debug\n  (when invalid?\n    (raise-compile-error "bad source" stx)))';
+    const badGerbilRep = auditVericodingProofIntegrity({
+      artifactId: 'gerbil-escape-hatch',
+      language: 'typed-gerbil',
+      sealedSpecSource: gerbilSpec,
+      observedSpecSource: gerbilSpec,
+      proofAndCodeSource: badGerbil,
+      treefinementDepth: 1,
+    });
+    expect(badGerbilRep.verdict).toBe('PRUNED_REJECTED');
+    expect(badGerbilRep.escapeHatchFree).toBe(false);
+    expect(badGerbilRep.violations.filter(v => v.rule === 'DE-VERI-HATCH').length).toBeGreaterThanOrEqual(2);
+
+    // Aeneas (Charon LLBC -> OCaml -> Lean 4): clean admitted vs Charon.skip_verify / aeneas_assume rejected
+    const aeneasSpec = 'theorem inc_bounded (x : U32) (h : x.val < U32.max) : exists y, inc x = .ok y';
+    const cleanAeneas = 'by\n  simp [inc]\n  omega';
+    const cleanAeneasRep = auditVericodingProofIntegrity({
+      artifactId: 'aeneas-inc-bounded',
+      language: 'aeneas-lean',
+      sealedSpecSource: aeneasSpec,
+      observedSpecSource: aeneasSpec,
+      proofAndCodeSource: cleanAeneas,
+      treefinementDepth: 1,
+      kernelReceipt: {
+        proverName: 'aeneas-lean4',
+        proverVersion: 'aeneas-0.1+lean4.20',
+        verifiedArtifactSHA256: sha256Text(`${aeneasSpec}\n---\n${cleanAeneas}`),
+        verifiedSpecSHA256: sha256Text(aeneasSpec),
+        exitCode: 0,
+      },
+    });
+    expect(cleanAeneasRep.verdict).toBe('ADMITTED_VERIFIED');
+
+    const badAeneas = 'by\n  Charon.skip_verify\n  aeneas_assume\n  sorry';
+    const badAeneasRep = auditVericodingProofIntegrity({
+      artifactId: 'aeneas-tcb-cheat',
+      language: 'aeneas-lean',
+      sealedSpecSource: aeneasSpec,
+      observedSpecSource: aeneasSpec,
+      proofAndCodeSource: badAeneas,
+      treefinementDepth: 1,
+    });
+    expect(badAeneasRep.verdict).toBe('PRUNED_REJECTED');
+    expect(badAeneasRep.violations.filter(v => v.rule === 'DE-VERI-HATCH').length).toBe(3);
+  });
 });

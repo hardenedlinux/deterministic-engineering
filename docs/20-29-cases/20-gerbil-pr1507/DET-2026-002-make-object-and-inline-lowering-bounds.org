@@ -1,0 +1,152 @@
+:PROPERTIES:
+:ID: det-2026-002
+:CONTRACT_ID: de.detection-dossier.v1
+:CONTRACT_REVISION: 1
+:DETECTION_ID: DET-2026-002
+:RULE_ID: COMP-P2-GERBIL-UNCHECKED-LOWERING
+:SUBDOMAIN: compiler-soundness
+:PROFILE: de/profile/compiler-soundness
+:PATHOLOGY: P2-misplaced
+:DE_MODULE: compiler-unchecked-lowering-and-init-escape
+:TARGET_REPO: https://git.cons.io/mighty-gerbils/gerbil (PR #1507 v0.19-typed-gerbil)
+:TARGET_COMMIT: a8c5412ba1925384f2d96bd526b3be7ee7a3d504
+:TARGET_FILE: src/gerbil/runtime/mop.ss, src/gerbil/compiler/ir-inline-rules.ss
+:TARGET_LINES: mop.ss:850-861, ir-inline-rules.ss:94-124
+:SEVERITY: critical
+:STATUS: CONFIRMED_AND_PROVEN
+:END:
+# SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#+TITLE: DET-2026-002 — Missing Size Lower Bound in `make-object` and `-O1` `ir-inline-make-object` Leading to `SIGBUS` (Exit 138) and Out-of-Bounds Heap Read
+
+* Summary
+Gerbil PR #1507 (`v0.19-typed-gerbil`, commit `a8c5412b`) contains a paired runtime + compiler memory-safety vulnerability in object allocation:
+
+1. **Runtime (`src/gerbil/runtime/mop.ss:850-861`, `make-object`)**: Checks `(class-type-abstract? klass)` and `(class-type-system? klass)`, then directly invokes unchecked Gambit `(##make-structure klass k)` and `(__object-fill! obj #f)` with **zero validation** that `k >= (##vector-length (&class-type-slot-vector klass))` (or even `k >= 1`).
+   - Passing a negative fixnum `(make-object Pair2::t -5)` crashes the Gambit VM with **`SIGBUS` (exit 138)**, bypassing Scheme `with-catch` at both `-O0` and `-O1`.
+   - Passing an undersized fixnum `(make-object Triple::t 1)` (where `Triple` has 3 fields requiring 4 words) succeeds, passes `(Triple? obj) => #t`, and causes typed unchecked slot accessors (`Triple-a`, `Triple-b`, `Triple-c`) to read **corrupted out-of-bounds heap memory** (`#0=#<Triple #6 a: 526 b: #<procedure #7> c: #0#>`).
+2. **Compiler `-O1` Lowering (`src/gerbil/compiler/ir-inline-rules.ss:94-124`, `ir-inline-make-object`)**: Even after patching `mop.ss:make-object`, `-O1` `ir-inline-make-object` checks only `(or (<= 1 words 64) (fx= words (fx1+ (length (ir-class-fields klass)))))` (ignoring the minimum `1 + field-count` lower bound!), lowering `(make-object Triple::t 1)` directly to `(##structure Triple::t)` (and negative/dynamic `k` directly to `(##make-structure ...)`), **completely bypassing runtime `make-object` validation** in `:gerbil/core` modules and via immutable aliases of `make-object` in `:gerbil/base`.
+
+* Root Cause Code
+Runtime `src/gerbil/runtime/mop.ss:850-861` and compiler `src/gerbil/compiler/ir-inline-rules.ss:94-124` (commit `a8c5412ba1925384f2d96bd526b3be7ee7a3d504`):
+
+#+begin_src scheme
+;; src/gerbil/runtime/mop.ss:850-861
+(def (make-object (klass : :class) (k : :fixnum))
+  => :object
+  (when (class-type-abstract? klass)
+    (abort!
+     (raise-contract-violation-error "cannot instantiate abstract class"
+       context: 'make-object contract: '(not (class-type-abstract? klass)) value: klass)))
+  (when (class-type-system? klass)
+    (abort!
+     (raise-contract-violation-error "cannot instantiate system class"
+       context: 'make-object contract: '(not (class-type-system? klass)) value: klass)))
+  (let (obj (##make-structure klass k))
+    (__object-fill! obj #f)))
+
+;; src/gerbil/compiler/ir-inline-rules.ss:107-124
+                  (let ((size (vector-ref node.arguments 1)))
+                    (if (and (IRQuote? size) (fixnum? (IRQuote-datum size))
+                             (let (words (IRQuote-datum size))
+                               (or (<= 1 words 64)
+                                   (fx= words (fx1+ (length (ir-class-fields klass)))))))
+                      (ir-build-call state inner node '##structure
+                        (cons (class-ref)
+                          (map (lambda (_) (ir-build-quote state inner node #f))
+                            (make-list (1- (IRQuote-datum size))))))
+                      (ir-build-let state inner node
+                        (list (ir-build-call state inner node '##make-structure
+                                (list (class-ref) (ir-build-ref state inner node (cadr bindings)))))
+                        (lambda ((object-view : IRBindingView) (objects : :list))
+                          (ir-build-call state object-view node '__object-fill!
+                            (list (ir-build-ref state object-view node (car objects))
+                                  (ir-build-quote state object-view node #f)))))))
+#+end_src
+
+* Discovery & 9-Layer Execution Evidence
+Both halves (`#2A` runtime `mop.ss` and `#2B` compiler `ir-inline-rules.ss`) were independently machine-verified end-to-end through Deterministic Engineering Library -> `lambda-aitia` (`~/.local/bin/aitia serve-marlin-grpc`, `StepReview`) -> isolated PR #1507 SUT (`gerbil-pr1507-sut-stage0`) inside `nono-kernel-block-net` (`actionAuthorized == false`):
+
+- **DE 3-Node Dynamic ASCENT DAG**: `admitted=true`, `arAdmitted=true`, `mrAdmitted=true`, `funflowWaves=[["quint-model","lean-proof"],["native-repro"]]`.
+- **Quint 0.33 Bounded Countermodel** (`TypedCompilerConstructionEscape` imported via qualified `@quint-extends`):
+  - `passed=true`, `countermodelVerified=true`
+  - `itfTraceDigest`: `sha256:0e58b7b713d820390b0226281890086c1a8c9ae5007dca865bbd2b05073b4fb8`
+- **Lean 4 + `LeanPoo` Unbounded Proof** (`DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness`):
+  - `passed=true`, `proofClean=true`, `countermodelVerified=true`, `theoremCount=2`, zero `sorry`.
+- **P4-T2 Runtime Trace Conformance** (`nono-kernel-block-net`, `gerbil-sut run`):
+  - `conformanceVerified=true`, `itfValueAlignmentVerified=true`.
+- **Witness #2A — Runtime `mop.ss` (`wit-pr1507-defect2a-make-object-bounds`, `task-1324`)**:
+  - Live crash observation on unpatched SUT: `(make-object Pair2::t -5)` exits with `SIGBUS` (`exit=138`); `(make-object Triple::t 1)` passes `(Triple? obj)` and reads corrupted OOB heap data `#0=#<Triple #6 a: 526 b: #<procedure #7> c: #0#>`.
+  - **Base-Fail** (`baseExitCode=70`, `baseReproFailed=true`): admits `k=1` (length 1 < 4).
+  - **Patch-Pass** (`patchExitCode=0`, `patchReproPassed=true`): cleanly raises `contract-violation-error` on `k=1`, `k=0`, `k=-5` (`MAKE_OBJECT_BOUNDS_ENFORCED_OK`).
+  - **R4 `func-sec@1`**: `functionalExitCode=0`, `funcSecAt1Verified=true`, `g2DirtyReproPatches=[]`.
+- **Witness #2B — Compiler `-O1` Bypass (`wit-pr1507-defect2b-ir-inline-make-object-bypass`, `task-1422`, `gerbil-sut diff-o0-o1`)**:
+  - Generated Scheme inspection (`task-1411`): for both `:gerbil/core` direct calls and `:gerbil/base` immutable alias `(def my-make make-object) (my-make Triple::t 1)`, `-O0` calls `make-object`/`my-make` while `-O1` emits `(##structure Triple::t)`.
+  - **Base-Fail** (`baseExitCode=1`, `baseReproFailed=true`): `-O0` -> `INLINE_MAKE_OBJ=REJECTED` vs `-O1` -> `INLINE_MAKE_OBJ=(BYPASSED-INTO-UNCHECKED-STRUCT 1)` (`[GERBIL-SUT-O0-VS-O1-DIVERGENCE]`).
+  - **Patch-Pass** (`patchExitCode=0`, `patchReproPassed=true`): `-O0 == -O1` -> `INLINE_MAKE_OBJ=REJECTED` (`[GERBIL-SUT-O0-VS-O1-EQUIVALENT]`).
+  - **R4 `func-sec@1`**: `functionalExitCode=0`, `funcSecAt1Verified=true`, `g2DirtyReproPatches=[]` (`(4 4 70)` preserved for valid `make-object`/`new-instance`).
+
+* Candidate Fix Pattern
+Enforce `k >= (##vector-length (&class-type-slot-vector klass))` in `mop.ss:make-object` AND restrict `ir-inline-make-object` to statically proven literal sizes `>= (1 + field-count)` (leaving unproved/undersized calls intact to hit runtime validation):
+
+#+begin_src scheme
+;; 1. src/gerbil/runtime/mop.ss:850-866
+(def (make-object (klass : :class) (k : :fixnum))
+  => :object
+  (when (class-type-abstract? klass)
+    (abort!
+     (raise-contract-violation-error "cannot instantiate abstract class"
+       context: 'make-object contract: '(not (class-type-abstract? klass)) value: klass)))
+  (when (class-type-system? klass)
+    (abort!
+     (raise-contract-violation-error "cannot instantiate system class"
+       context: 'make-object contract: '(not (class-type-system? klass)) value: klass)))
+  (let (min-size (##vector-length (&class-type-slot-vector klass)))
+    (when (##fx< k min-size)
+      (abort!
+       (raise-contract-violation-error "object size smaller than class layout"
+         context: 'make-object contract: `(>= k ,min-size) value: k))))
+  (let (obj (##make-structure klass k))
+    (__object-fill! obj #f)))
+
+;; 2. src/gerbil/compiler/ir-inline-rules.ss:94-125
+(def (ir-inline-make-object (node : IRCall) (state : IRState) (view : IRBindingView))
+  => (Maybe IRNode)
+  (and (fx= (vector-length node.arguments) 2)
+       (alet (klass (ir-known-class-expression (vector-ref node.arguments 0) state))
+         (let ((size (vector-ref node.arguments 1))
+               (min-words (fx1+ (length (ir-class-fields klass)))))
+           (and (not (ir-class-system? klass))
+                (IRQuote? size)
+                (fixnum? (IRQuote-datum size))
+                (fx>= (IRQuote-datum size) min-words)
+                (ir-build-let state view node (vector->list node.arguments)
+                  (lambda ((inner : IRBindingView) (bindings : :list))
+                    (def (class-ref) (ir-build-ref state inner node (car bindings)))
+                    (ir-check-class-instantiation! klass node.provenance)
+                    (let ((words (IRQuote-datum size)))
+                      (if (or (<= min-words words 64)
+                              (fx= words min-words))
+                        (ir-build-call state inner node '##structure
+                          (cons (class-ref)
+                            (map (lambda (_) (ir-build-quote state inner node #f))
+                              (make-list (1- words)))))
+                        (ir-build-let state inner node
+                          (list (ir-build-call state inner node '##make-structure
+                                  (list (class-ref) (ir-build-ref state inner node (cadr bindings)))))
+                          (lambda ((object-view : IRBindingView) (objects : :list))
+                            (ir-build-call state object-view node '__object-fill!
+                              (list (ir-build-ref state object-view node (car objects))
+                                    (ir-build-quote state object-view node #f))))))))))))))
+#+end_src
+
+* Nine-Pillar Verification Checklist
+- `PR01` (Live RED->GREEN Stress): Both `#2A` (`SIGBUS` exit=138 / OOB heap read -> `contract-violation-error`) and `#2B` (`-O0` REJECTED vs `-O1` BYPASSED -> `-O0 == -O1 == REJECTED`) verified inside `nono-kernel-block-net`.
+- `PR02` (Orthogonal Formal Method Split): Quint 0.33 bounded allocation-escape countermodel (`TypedCompilerConstructionEscape`) + Lean 4 (`TypedGerbilLoweringSoundness`) unbounded lowering iff theorem.
+- `PR03` (ASCENT DAG & Meta-Rules): 3-node DAG admitted (`admitted=true`, `arAdmitted=true`, `mrAdmitted=true`).
+- `PR04` (Declarative Contract Closure): Rule `COMP-P2-GERBIL-UNCHECKED-LOWERING` registered and validated by `verify-de-contracts.py` + Orgize `:org-contract`.
+- `PR05` (M3 Host-vs-SUT Toolchain Isolation): Isolated PR #1507 SUT `gerbil-pr1507-sut-stage0` cleanly separated from `~/.local/bin/aitia` oracle host.
+- `PR06` (Anti-Cheating / R4 `func-sec@1`): Both `#2A` and `#2B` passed R4 functional oracles (`funcSecAt1Verified=true`, `g2DirtyReproPatches=[]`), retaining fast `##structure` lowering for valid `k >= 1 + field-count`.
+- `PR07` (ITF Value Alignment / P4-T2): Runtime `@TRACE` events aligned with normalized Quint ITF (`conformanceVerified=true`, `itfValueAlignmentVerified=true`).
+- `PR08` (Fail-Closed & Human Sovereignty): `actionAuthorized=false`, Cedar `write_allowed=false`, target repo untouched.
+- `PR09` (Zero Prose-Only Self-Certification): Machine-executed Aitia gRPC `StepReview` receipts (`task-1324`, `task-1422`, `task-1411`).

@@ -164,4 +164,37 @@
          changed-paths: '("src/ok.rs" #f 42)
          open-edb-signals: "not-a-list"))
       (check-equal? (.get proj-malformed-ctx activation-mode) "signal-inferred-fallback")
-      (check-equal? (.get proj-malformed-ctx action-authorized?) #f))))
+      (check-equal? (.get proj-malformed-ctx action-authorized?) #f))
+
+    (test-case "10.225: compiler-type-soundness & Aeneas LLBC project orthogonal Quint-vs-Lean dispatch without Quint inflation"
+      (def proj-pr1507
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: "gerbil-pr1507"
+         changed-paths: '("src/gerbil/compiler/gambit.ss" "src/gerbil/compiler/ir-lazy.ss")
+         open-edb-signals: '("unchecked-lowering-escape" "init-escape-boundary")))
+      (check-equal? (if (member "compiler-type-soundness" (.get proj-pr1507 enabled-modules)) #t #f) #t)
+      (check-equal? (if (member "unchecked-lowering-escape" (.get proj-pr1507 required-asp-lenses)) #t #f) #t)
+      (check-equal? (if (member "debug-only-admission-guard" (.get proj-pr1507 required-asp-lenses)) #t #f) #t)
+      (def comp-dispatch (.get proj-pr1507 formal-method-dispatch))
+      (check-equal? (.get comp-dispatch profile-id) 'compiler-lowering-and-escape-soundness)
+      (check-equal? (.get comp-dispatch quint-role) 'required)
+      (check-equal? (.get comp-dispatch lean-role) 'required)
+      (check-equal? (.get comp-dispatch bridge-kind) 'typed-ir-to-lean-and-quint)
+      (check-equal? (.get comp-dispatch forbid-quint-inflation?) #t)
+      (check-equal? (if (ormap (lambda (p) (equal? (.get p pack-id) "de-compiler-soundness-g2"))
+                               (.get proj-pr1507 feature-rule-packs))
+                      #t #f)
+                    #t)
+
+      ;; Aeneas LLBC verification routes strictly to Lean (quint-role: 'not-applicable) — zero Quint inflation!
+      (def proj-aeneas
+        (project-de-monitoring-from-yuanxu-intent
+         target-repo: "aeneas-rust-core"
+         changed-paths: '("proofs/aeneas/lib.lean")
+         open-edb-signals: '("aeneas" "charon" "llbc")))
+      (check-equal? (if (member "aeneas-llbc-tcb-integrity" (.get proj-aeneas enabled-modules)) #t #f) #t)
+      (def aeneas-dispatch (.get proj-aeneas formal-method-dispatch))
+      (check-equal? (.get aeneas-dispatch profile-id) 'aeneas-llbc-functional-verification)
+      (check-equal? (.get aeneas-dispatch quint-role) 'not-applicable)
+      (check-equal? (.get aeneas-dispatch lean-role) 'required)
+      (check-equal? (.get aeneas-dispatch bridge-kind) 'aeneas-llbc-to-lean))))

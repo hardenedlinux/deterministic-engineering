@@ -103,6 +103,11 @@
               (check-equal? (and (string-contains sysml-src attr) #t) #t))
             (string-split (.get spec sysml-attr) #\,)))
         tc-catalog)
+      ;; Self-bootstrapping formal Quint + Lean 4 model is registered 1:1 in DeFormalLibraryCatalog
+      (def tc-formal (lookup-formal-library "engineering.defense.bidirectional-trace-conformance"))
+      (check (object? tc-formal) => #t)
+      (check-equal? (.get tc-formal quint-module) "bidirectional_trace_conformance")
+      (check-equal? (.get tc-formal lean-module) "DeterministicEngineering.Engineering.BidirectionalTraceConformance")
       (for-each
         (lambda (tok)
           (check-equal? (and (string-contains sysml-src tok) #t) #t))

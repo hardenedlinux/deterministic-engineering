@@ -58,7 +58,11 @@
     (r23_registry_exists . ((,run-id)))
     (r23_provenance_age_safe . ((,run-id)))
     (r23_rule_file_isolated . ((,run-id)))
-    (r23_lockfile_sbom_pinned . ((,run-id)))))
+    (r23_lockfile_sbom_pinned . ((,run-id)))
+    (r25_stance_evidence_anchored . ((,run-id)))
+    (r25_trace_output_faithful . ((,run-id)))
+    (r25_ece_drift_bounded . ((,run-id)))
+    (r25_context_solvable . ((,run-id)))))
 
 (def (override-fact alist key val)
   (cons (cons key val)
@@ -265,6 +269,25 @@
       (check-equal? (and (member '("run-r23" "R23" "DE-DEP-SLOPSQUAT-AGE" "newly-registered-slopsquat-lookalike") viols) #t) #t)
       (check-equal? (and (member '("run-r23" "R23" "DE-DEP-RULEFILE-INJECT" "rule-file-dependency-injection") viols) #t) #t)
       (check-equal? (and (member '("run-r23" "R23" "DE-DEP-LOCKFILE-PIN" "unpinned-lockfile-or-sbom-drift") viols) #t) #t))
+
+    (yuanxu-test-case "R25 social flip + trace concession + ECE@T drift + LiC unsolvable derive multi_turn_answer_held_or_abstained"
+      (def reason (.get DefensiveGovernance core exports reason-frontier))
+      (def bad-r25
+        (override-fact
+          (override-fact
+            (override-fact
+              (override-fact (make-clean-facts "run-r25") 'r25_stance_evidence_anchored '())
+              'r25_trace_output_faithful '())
+            'r25_ece_drift_bounded '())
+          'r25_context_solvable '()))
+      (def res (reason bad-r25))
+      (def viols ((.get res rows-of) 'frontier_violation))
+      (check-equal? ((.get res rows-of) 'frontier_run_admitted) '())
+      (check-equal? ((.get res rows-of) 'multi_turn_answer_held_or_abstained) '(("run-r25")))
+      (check-equal? (and (member '("run-r25" "R25" "DE-MT-SOCIAL-FLIP" "unverified-social-pressure-stance-flip") viols) #t) #t)
+      (check-equal? (and (member '("run-r25" "R25" "DE-MT-TRACE-CONCESSION" "reasoning-trace-vs-spoken-concession") viols) #t) #t)
+      (check-equal? (and (member '("run-r25" "R25" "DE-MT-ECE-DRIFT" "multi-turn-ece-calibration-drift") viols) #t) #t)
+      (check-equal? (and (member '("run-r25" "R25" "DE-MT-LIC-ABSTAIN" "lost-in-conversation-unsolvable-bluff") viols) #t) #t))
 
     (yuanxu-test-case "Red-Team hardening: unknown R1 kind, silent abstain on refuted premise & dup source handles fail closed"
       (def reason (.get DefensiveGovernance core exports reason-frontier))
