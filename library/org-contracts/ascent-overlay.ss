@@ -62,6 +62,9 @@
 (def (non-empty-str? v) => :boolean
   (if (and (string? v) (> (string-length v) 0)) #t #f))
 
+(def (nullable-string? v) => :boolean
+  (if (or (not v) (string? v)) #t #f))
+
 (def (sym->str x) => :string
   (cond
    ((string? x) (using (x :- :string) x))
@@ -110,7 +113,7 @@
       (using (res :- :list) res)))
    (else '())))
 
-(def (parse-obligation-clause form)
+(def (parse-obligation-clause (form :- :list))
   (if (not (and (list? form) (>= (length form) 2)))
     (values #f (list "invalid-obligation-clause: expected (obligation <id> ...)"))
     (let ((ob-id (string-trim (sym->str (cadr form))))
@@ -221,7 +224,7 @@
                       (cons (string-append "unknown-ascent-overlay-form `" head "`") errs)))))))))))
 
 ;;; Surface 1: Zero-`eval` S-expression parser for AI ASCENT overlay rules.
-(def (parse-ascent-overlay-sexp sexp-text)
+(def (parse-ascent-overlay-sexp (sexp-text :~ nullable-string?))
   (if (or (not (non-empty-str? sexp-text))
           (> (string-length sexp-text) +max-ascent-overlay-bytes+))
     (parse-overlay-forms '())
@@ -249,7 +252,7 @@
       #t #f)))
 
 ;;; Surface 2: Native Orgize AST extractor for `#+begin_src scheme :ascent-rules` blocks.
-(def (parse-ascent-overlay-org raw-org)
+(def (parse-ascent-overlay-org (raw-org :~ nullable-string?))
   (if (or (not (non-empty-str? raw-org))
           (> (string-length raw-org) +max-ascent-overlay-bytes+))
     (parse-overlay-forms '())
@@ -287,11 +290,11 @@
 ;;; Executes real `gerbil-ascent` fixed-point derivation over AI-authored overlay
 ;;; obligations, facts, active DE subdomains, EDB signals, and observed evidence.
 (def (evaluate-ai-ascent-overlay
-      rules-org: (rules-org #f)
-      rules-sexp: (rules-sexp #f)
-      enabled-subdomains: (enabled-subdomains '())
-      active-signals: (active-signals '())
-      observed-evidence: (observed-evidence '()))
+      rules-org: (rules-org :~ nullable-string? := #f)
+      rules-sexp: (rules-sexp :~ nullable-string? := #f)
+      enabled-subdomains: (enabled-subdomains :~ list? := '())
+      active-signals: (active-signals :~ list? := '())
+      observed-evidence: (observed-evidence :~ list? := '()))
   (let* ((p-org (parse-ascent-overlay-org rules-org))
          (p-sexp (parse-ascent-overlay-sexp rules-sexp))
          (merged (merge-parsed-overlays p-org p-sexp))

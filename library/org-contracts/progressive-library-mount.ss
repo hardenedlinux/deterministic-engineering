@@ -36,6 +36,9 @@
 (def (non-empty-str? v) => :boolean
   (if (and (string? v) (> (string-length v) 0)) #t #f))
 
+(def (nullable-string? v) => :boolean
+  (if (or (not v) (string? v)) #t #f))
+
 (def (opt-slot obj (key :- :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
@@ -111,7 +114,7 @@
 
 ;; ── Pure Scheme Quint & Lean Signature Extractors ────────────────────────
 
-(def (extract-quint-mount-signature source)
+(def (extract-quint-mount-signature (source :~ nullable-string?))
   (if (not (non-empty-str? source))
     (.o bind-these: #f
         module-name: ""
@@ -185,7 +188,7 @@
               (else s))))))
     (using (res :- :string) res)))
 
-(def (extract-lean-mount-signature source)
+(def (extract-lean-mount-signature (source :~ nullable-string?))
   (if (not (non-empty-str? source))
     (.o bind-these: #f
         namespace: ""
@@ -224,7 +227,7 @@
 
 ;; ── Lookup Helpers ───────────────────────────────────────────────────────
 
-(def (lookup-source-excerpt sources key)
+(def (lookup-source-excerpt (sources :- :list) (key :~ nullable-string?))
   (if (or (not (non-empty-str? key)) (not (list? sources)))
     #f
     (let loop ((xs sources))
@@ -327,11 +330,11 @@
 (def (project-progressive-library-mount-org
       (activated-entries : :list)
       (library-sources : :list)
-      quint-enabled?: (quint-enabled? #f)
-      lean-enabled?: (lean-enabled? #f)
-      quint-discharged?: (quint-discharged? #f)
-      lean-discharged?: (lean-discharged? #f)
-      force-disclose?: (force-disclose? #f))
+      quint-enabled?: (quint-enabled? : :boolean := #f)
+      lean-enabled?: (lean-enabled? : :boolean := #f)
+      quint-discharged?: (quint-discharged? : :boolean := #f)
+      lean-discharged?: (lean-discharged? : :boolean := #f)
+      force-disclose?: (force-disclose? : :boolean := #f))
   (let* ((need-quint? (if (and quint-enabled? (or force-disclose? (not quint-discharged?))) #t #f))
          (need-lean? (if (and lean-enabled? (or force-disclose? (not lean-discharged?))) #t #f)))
     (if (or (null? activated-entries)
