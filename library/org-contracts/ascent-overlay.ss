@@ -59,20 +59,20 @@
 (def +allowed-overlay-methods+
   '("de-quint" "de-lean-poo" "de-native-oracle" "de-source-contract"))
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (sym->str x)
+(def (sym->str x) => :string
   (cond
-   ((string? x) x)
+   ((string? x) (using (x :- :string) x))
    ((symbol? x) (symbol->string x))
    ((number? x) (number->string x))
    (else "")))
 
-(def (as-sym x)
+(def (as-sym x) => :symbol
   (cond
-   ((symbol? x) x)
-   ((non-empty-str? x) (string->symbol x))
+   ((symbol? x) (using (x :- :symbol) x))
+   ((non-empty-str? x) (string->symbol (using (x :- :string) x)))
    (else 'unknown)))
 
 (.def DeAscentOverlayResult.
@@ -95,7 +95,7 @@
   action-authorized?: #f)
 
 ;;; Recursively scans raw S-expr datums for forbidden Core-Floor downgrade directives.
-(def (scan-forbidden-downgrades datum)
+(def (scan-forbidden-downgrades datum) => :list
   (cond
    ((pair? datum)
     (let* ((head (car datum))
@@ -103,10 +103,11 @@
                        (string-downcase (string-trim (sym->str head)))))
            (hit (if (and h-str (member h-str +forbidden-downgrade-heads+))
                   (list (string-append "anti-downgrade-violation: forbidden directive `" h-str "` cannot weaken immutable Core Floor"))
-                  '())))
-      (append hit
-              (scan-forbidden-downgrades (car datum))
-              (scan-forbidden-downgrades (cdr datum)))))
+                  '()))
+           (res (append hit
+                        (scan-forbidden-downgrades (car datum))
+                        (scan-forbidden-downgrades (cdr datum)))))
+      (using (res :- :list) res)))
    (else '())))
 
 (def (parse-obligation-clause form)
@@ -150,7 +151,7 @@
                 (loop (cdr xs) subs sigs method ev
                       (cons (string-append "malformed-obligation-field on `" ob-id "`") errs))))))))))
 
-(def (parse-overlay-forms forms)
+(def (parse-overlay-forms (forms :- :list))
   (let ((anti-errs (delete-duplicates/hash (apply append (map scan-forbidden-downgrades forms)))))
     (let loop ((rest forms) (facts '()) (obs '()) (lenses '()) (depth 0) (pri-subs '()) (notes '()) (errs anti-errs))
       (if (null? rest)
@@ -240,11 +241,12 @@
                         (loop (cons d acc)))))))))
          (parse-overlay-forms forms))))))
 
-(def (src-block-is-ascent-rules? fof rec)
+(def (src-block-is-ascent-rules? (fof :- :procedure) (rec :~ object?)) => :boolean
   (let ((hkeys (fof rec "header-key"))
         (hparams (fof rec "header-parameters")))
-    (or (and (list? hkeys) (member "ascent-rules" hkeys))
-        (and (string? hparams) (string-contains (string-downcase hparams) ":ascent-rules")))))
+    (if (or (and (list? hkeys) (member "ascent-rules" hkeys))
+            (and (string? hparams) (string-contains (string-downcase hparams) ":ascent-rules")))
+      #t #f)))
 
 ;;; Surface 2: Native Orgize AST extractor for `#+begin_src scheme :ascent-rules` blocks.
 (def (parse-ascent-overlay-org raw-org)
@@ -269,7 +271,7 @@
            (parse-overlay-forms '())))))))
 
 ;;; Merges two parsed overlay objects monotonically.
-(def (merge-parsed-overlays a b)
+(def (merge-parsed-overlays (a :~ object?) (b :~ object?))
   (.o bind-these: #f
       present?: (or (.ref a 'present?) (.ref b 'present?))
       facts: (delete-duplicates/hash (append (.ref a 'facts) (.ref b 'facts)))

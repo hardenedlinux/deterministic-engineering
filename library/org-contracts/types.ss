@@ -36,59 +36,61 @@
   DeOrgContractsRegistryType
   DeOrgContractsScopeType)
 
-(def (ascii-digit? ch)
-  (and (char>=? ch #\0) (char<=? ch #\9)))
+(def (ascii-digit? (ch :- :char)) => :boolean
+  (if (and (char>=? ch #\0) (char<=? ch #\9)) #t #f))
 
-(def (ascii-upper? ch)
-  (and (char>=? ch #\A) (char<=? ch #\Z)))
+(def (ascii-upper? (ch :- :char)) => :boolean
+  (if (and (char>=? ch #\A) (char<=? ch #\Z)) #t #f))
 
-(def (ascii-upper-alnum? ch)
-  (or (ascii-upper? ch) (ascii-digit? ch)))
+(def (ascii-upper-alnum? (ch :- :char)) => :boolean
+  (if (or (ascii-upper? ch) (ascii-digit? ch)) #t #f))
 
 ;;; Pure structural predicate for canonical `DET-YYYY-NNN` detection IDs.
-(def (valid-detection-id-syntax? s)
-  (and (string? s)
-       (>= (string-length s) 12)
-       (string-prefix? "DET-" s)
-       (ascii-digit? (string-ref s 4))
-       (ascii-digit? (string-ref s 5))
-       (ascii-digit? (string-ref s 6))
-       (ascii-digit? (string-ref s 7))
-       (char=? (string-ref s 8) #\-)
-       (let ((len (string-length s)))
-         (let loop ((i 9))
-           (cond
-            ((>= i len) #t)
-            ((ascii-digit? (string-ref s i)) (loop (+ i 1)))
-            (else #f))))))
+(def (valid-detection-id-syntax? s) => :boolean
+  (if (and (string? s)
+           (>= (string-length s) 12)
+           (string-prefix? "DET-" s)
+           (ascii-digit? (string-ref s 4))
+           (ascii-digit? (string-ref s 5))
+           (ascii-digit? (string-ref s 6))
+           (ascii-digit? (string-ref s 7))
+           (char=? (string-ref s 8) #\-)
+           (let ((len (string-length s)))
+             (let loop ((i 9))
+               (cond
+                ((>= i len) #t)
+                ((ascii-digit? (string-ref s i)) (loop (+ i 1)))
+                (else #f)))))
+    #t #f))
 
 ;;; Pure structural predicate for canonical `<PREFIX>-P<1|2|3|4>-<UPPER-KEBAB>` Rule-IDs.
-(def (valid-rule-id-syntax? s)
-  (and (string? s)
-       (>= (string-length s) 8)
-       (let ((len (string-length s)))
-         ;; Prefix: 3..5 uppercase letters followed by `-P[1-4]-`
-         (let ploop ((i 0))
-           (cond
-            ((>= i len) #f)
-            ((char=? (string-ref s i) #\-)
-             (and (<= 3 i 5)
-                  (< (+ i 4) len)
-                  (char=? (string-ref s (+ i 1)) #\P)
-                  (let ((d (string-ref s (+ i 2))))
-                    (and (char>=? d #\1) (char<=? d #\4)))
-                  (char=? (string-ref s (+ i 3)) #\-)
-                  (ascii-upper-alnum? (string-ref s (+ i 4)))
-                  (let sloop ((j (+ i 4)) (prev-dash? #f))
-                    (cond
-                     ((>= j len) (not prev-dash?))
-                     ((char=? (string-ref s j) #\-)
-                      (and (not prev-dash?) (sloop (+ j 1) #t)))
-                     ((ascii-upper-alnum? (string-ref s j))
-                      (sloop (+ j 1) #f))
-                     (else #f)))))
-            ((ascii-upper? (string-ref s i)) (ploop (+ i 1)))
-            (else #f))))))
+(def (valid-rule-id-syntax? s) => :boolean
+  (if (and (string? s)
+           (>= (string-length s) 8)
+           (let ((len (string-length s)))
+             ;; Prefix: 3..5 uppercase letters followed by `-P[1-4]-`
+             (let ploop ((i 0))
+               (cond
+                ((>= i len) #f)
+                ((char=? (string-ref s i) #\-)
+                 (and (<= 3 i 5)
+                      (< (+ i 4) len)
+                      (char=? (string-ref s (+ i 1)) #\P)
+                      (let ((d (string-ref s (+ i 2))))
+                        (and (char>=? d #\1) (char<=? d #\4)))
+                      (char=? (string-ref s (+ i 3)) #\-)
+                      (ascii-upper-alnum? (string-ref s (+ i 4)))
+                      (let sloop ((j (+ i 4)) (prev-dash? #f))
+                        (cond
+                         ((>= j len) (not prev-dash?))
+                         ((char=? (string-ref s j) #\-)
+                          (and (not prev-dash?) (sloop (+ j 1) #t)))
+                         ((ascii-upper-alnum? (string-ref s j))
+                          (sloop (+ j 1) #f))
+                         (else #f)))))
+                ((ascii-upper? (string-ref s i)) (ploop (+ i 1)))
+                (else #f)))))
+    #t #f))
 
 (define-type DePathologyType
   (Or (Exactly "P1-masking")
@@ -98,32 +100,34 @@
 
 ;;; Pure structural predicate for kebab-case DE subdomain identifiers
 ;;; (open to new `.org` subdomains without recompilation).
-(def (valid-subdomain-id-syntax? s)
-  (and (string? s)
-       (<= 2 (string-length s) 64)
-       (let ((len (string-length s)))
-         (let loop ((i 0) (prev-dash? #t))
-           (if (>= i len)
-             (not prev-dash?)
-             (let ((c (string-ref s i)))
-               (cond
-                ((or (and (char>=? c #\a) (char<=? c #\z))
-                     (ascii-digit? c))
-                 (loop (+ i 1) #f))
-                ((char=? c #\-)
-                 (and (not prev-dash?) (loop (+ i 1) #t)))
-                (else #f))))))))
+(def (valid-subdomain-id-syntax? s) => :boolean
+  (if (and (string? s)
+           (<= 2 (string-length s) 64)
+           (let ((len (string-length s)))
+             (let loop ((i 0) (prev-dash? #t))
+               (if (>= i len)
+                 (not prev-dash?)
+                 (let ((c (string-ref s i)))
+                   (cond
+                    ((or (and (char>=? c #\a) (char<=? c #\z))
+                         (ascii-digit? c))
+                     (loop (+ i 1) #f))
+                    ((char=? c #\-)
+                     (and (not prev-dash?) (loop (+ i 1) #t)))
+                    (else #f)))))))
+    #t #f))
 
 ;;; Pure structural predicate for 3..5 uppercase ASCII rule prefixes.
-(def (valid-rule-prefix-syntax? s)
-  (and (string? s)
-       (<= 3 (string-length s) 5)
-       (let ((len (string-length s)))
-         (let loop ((i 0))
-           (cond
-            ((>= i len) #t)
-            ((ascii-upper? (string-ref s i)) (loop (+ i 1)))
-            (else #f))))))
+(def (valid-rule-prefix-syntax? s) => :boolean
+  (if (and (string? s)
+           (<= 3 (string-length s) 5)
+           (let ((len (string-length s)))
+             (let loop ((i 0))
+               (cond
+                ((>= i len) #t)
+                ((ascii-upper? (string-ref s i)) (loop (+ i 1)))
+                (else #f)))))
+    #t #f))
 
 (define-type (DeSubdomainIdType @ Type.)
   identity: 'org-contracts/subdomain-id
