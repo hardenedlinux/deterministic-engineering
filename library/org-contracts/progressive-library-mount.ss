@@ -246,7 +246,8 @@
   mounted-quint-count: 0
   mounted-lean-count: 0
   mounted-modules: '()
-  mount-org: "")
+  mount-org: ""
+  mount-pointer-org: "")
 
 (def (render-module-org-section (entry :~ object?) (sources :- :list) (quint-enabled? :- :boolean) (lean-enabled? :- :boolean))
   (let* ((mod-id (opt-slot entry 'module-id ""))
@@ -369,11 +370,20 @@
                          "- Lean 4: add `import DeterministicEngineering.<Module>` at the top, open/reference its exported `def`/`theorem` (or `LeanPoo`), and prove a non-reflexive target-domain invariant + `*Countermodel*` theorem over your target `structure`/`def` (zero `sorry`/`axiom`, zero `a = a` tautologies).")
                    "\n"))
                  (full-org (string-join (cons header (reverse sections)) "\n\n"))
-                 (bounded-org (truncate-str (using (full-org :- :string) full-org) +max-mount-org-bytes+)))
+                 (bounded-org (truncate-str (using (full-org :- :string) full-org) +max-mount-org-bytes+))
+                 (pointer-org
+                  (string-join
+                   (list "* Progressive DE Formal Library Mount Active (Stage 2)"
+                         (string-append "Activated modules mounted in `progressiveLibraryMount.mountOrg` (Quint="
+                                        (number->string q-count) ", Lean=" (number->string l-count) "): "
+                                        (string-join mods-rev ", ") ".")
+                         "Compose your Quint using qualified alias `import <Mod> as Base from \"./de-library/...\"` (avoiding `.*` collisions; wrap asserts in stuttering actions `action assertViolated = all { assert(not(overlaySafety)), Base::h' = Base::h, <myVar>' = <myVar> }`) and Lean 4 (`import DeterministicEngineering.<Mod>` + concrete target `def`/`structure`).")
+                   "\n")))
             (.o bind-these: #f
                 kind: 'deterministic-engineering.progressive-library-mount.v1
                 disclosed?: #t
                 mounted-quint-count: q-count
                 mounted-lean-count: l-count
                 mounted-modules: mods-rev
-                mount-org: bounded-org)))))))
+                mount-org: bounded-org
+                mount-pointer-org: pointer-org)))))))

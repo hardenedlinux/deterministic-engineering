@@ -267,7 +267,8 @@
            mounted-quint-count: [Integer]
            mounted-lean-count: [Integer]
            mounted-modules: [(List String)]
-           mount-org: [String]))
+           mount-org: [String]
+           mount-pointer-org: [String]))
   sealed: #t)
 
 (define-type
