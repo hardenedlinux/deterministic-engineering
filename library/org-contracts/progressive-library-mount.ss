@@ -33,35 +33,40 @@
 (def +max-mount-modules+ 3)
 (def +max-mount-org-bytes+ 5120)
 
-(def (non-empty-str? v)
-  (and (string? v) (> (string-length v) 0)))
+(def (non-empty-str? v) => :boolean
+  (if (and (string? v) (> (string-length v) 0)) #t #f))
 
-(def (opt-slot obj key default)
+(def (opt-slot obj (key :- :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (split-lines text)
+(def (split-lines text) => :list
   (if (not (string? text))
     '()
-    (let ((len (string-length text)))
-      (let loop ((i 0) (start 0) (acc '()))
-        (cond
-         ((>= i len)
-          (reverse (cons (substring text start len) acc)))
-         ((char=? (string-ref text i) #\newline)
-          (let ((end (if (and (> i start) (char=? (string-ref text (- i 1)) #\return))
-                       (- i 1) i)))
-            (loop (+ i 1) (+ i 1) (cons (substring text start end) acc))))
-         (else (loop (+ i 1) start acc)))))))
+    (using (text :- :string)
+      (let* ((len (string-length text))
+             (res
+              (let loop ((i 0) (start 0) (acc '()))
+                (cond
+                 ((>= i len)
+                  (reverse (cons (substring text start len) acc)))
+                 ((char=? (string-ref text i) #\newline)
+                  (let ((end (if (and (> i start) (char=? (string-ref text (- i 1)) #\return))
+                               (- i 1) i)))
+                    (loop (+ i 1) (+ i 1) (cons (substring text start end) acc))))
+                 (else (loop (+ i 1) start acc))))))
+        (using (res :- :list) res)))))
 
-(def (take-at-most lst n)
-  (let loop ((xs lst) (k n) (acc '()))
-    (if (or (null? xs) (<= k 0))
-      (reverse acc)
-      (loop (cdr xs) (- k 1) (cons (car xs) acc)))))
+(def (take-at-most (lst :- :list) (n :- :fixnum)) => :list
+  (let ((res
+         (let loop ((xs lst) (k n) (acc '()))
+           (if (or (null? xs) (<= k 0))
+             (reverse acc)
+             (loop (cdr xs) (- k 1) (cons (car xs) acc))))))
+    (using (res :- :list) res)))
 
-(def (string-index-of hay needle)
+(def (string-index-of (hay :- :string) (needle :- :string))
   (let ((hlen (string-length hay))
         (nlen (string-length needle)))
     (cond
@@ -79,11 +84,11 @@
           i)
          (else (loop (+ i 1)))))))))
 
-(def (strip-line-comment line marker)
+(def (strip-line-comment (line :- :string) (marker :- :string)) => :string
   (let ((pos (string-index-of line marker)))
-    (if pos (substring line 0 pos) line)))
+    (if pos (substring line 0 (using (pos :- :fixnum) pos)) line)))
 
-(def (first-ident-after line prefix)
+(def (first-ident-after (line :- :string) (prefix :- :string))
   (if (string-prefix? prefix line)
     (let* ((rest (string-trim (substring line (string-length prefix) (string-length line))))
            (len (string-length rest)))
@@ -99,7 +104,7 @@
           (loop (+ i 1)))))
     #f))
 
-(def (truncate-str s max-len)
+(def (truncate-str (s :- :string) (max-len :- :fixnum)) => :string
   (if (<= (string-length s) max-len)
     s
     (string-append (substring s 0 (max 0 (- max-len 3))) "...")))
@@ -127,35 +132,37 @@
           (cms '()))
       (for-each
        (lambda (raw-line)
-         (let* ((trimmed (string-trim raw-line))
-                (code (string-trim (strip-line-comment trimmed "//"))))
-           (when (string-prefix? "// @quint-model " trimmed)
-             (let ((id (string-trim (substring trimmed 16 (string-length trimmed)))))
-               (when (non-empty-str? id) (set! model-id id))))
-           (when (string-prefix? "// @countermodel " trimmed)
-             (set! cms (cons (truncate-str (string-trim (substring trimmed 17 (string-length trimmed))) 110) cms)))
-           (cond
-            ((first-ident-after code "module ")
-             => (lambda (m) (when (not (non-empty-str? mod-name)) (set! mod-name m))))
-            ((string-prefix? "type " code)
-             (set! types (cons (truncate-str code 110) types)))
-            ((string-prefix? "var " code)
-             (set! vars (cons (truncate-str code 90) vars)))
-            ((string-prefix? "val " code)
-             (let ((nm (first-ident-after code "val ")))
-               (when nm (set! vals (cons nm vals)))))
-            ((string-prefix? "pure val " code)
-             (let ((nm (first-ident-after code "pure val ")))
-               (when nm (set! vals (cons nm vals)))))
-            ((string-prefix? "pure def " code)
-             (let ((nm (first-ident-after code "pure def ")))
-               (when nm (set! vals (cons nm vals)))))
-            ((string-prefix? "action " code)
-             (let ((nm (first-ident-after code "action ")))
-               (when nm (set! actions (cons nm actions)))))
-            ((string-prefix? "run " code)
-             (let ((nm (first-ident-after code "run ")))
-               (when nm (set! runs (cons nm runs))))))))
+         (let* ((trimmed (string-trim (using (raw-line :- :string) raw-line)))
+                (code (string-trim (strip-line-comment (using (trimmed :- :string) trimmed) "//"))))
+           (using ((trimmed :- :string) (code :- :string))
+             (when (string-prefix? "// @quint-model " trimmed)
+               (let ((id (string-trim (substring trimmed 16 (string-length trimmed)))))
+                 (when (non-empty-str? id) (set! model-id id))))
+             (when (string-prefix? "// @countermodel " trimmed)
+               (let ((cm (string-trim (substring trimmed 17 (string-length trimmed)))))
+                 (set! cms (cons (truncate-str (using (cm :- :string) cm) 110) cms))))
+             (cond
+              ((first-ident-after code "module ")
+               => (lambda (m) (when (not (non-empty-str? mod-name)) (set! mod-name m))))
+              ((string-prefix? "type " code)
+               (set! types (cons (truncate-str code 110) types)))
+              ((string-prefix? "var " code)
+               (set! vars (cons (truncate-str code 90) vars)))
+              ((string-prefix? "val " code)
+               (let ((nm (first-ident-after code "val ")))
+                 (when nm (set! vals (cons nm vals)))))
+              ((string-prefix? "pure val " code)
+               (let ((nm (first-ident-after code "pure val ")))
+                 (when nm (set! vals (cons nm vals)))))
+              ((string-prefix? "pure def " code)
+               (let ((nm (first-ident-after code "pure def ")))
+                 (when nm (set! vals (cons nm vals)))))
+              ((string-prefix? "action " code)
+               (let ((nm (first-ident-after code "action ")))
+                 (when nm (set! actions (cons nm actions)))))
+              ((string-prefix? "run " code)
+               (let ((nm (first-ident-after code "run ")))
+                 (when nm (set! runs (cons nm runs)))))))))
        (split-lines source))
       (.o bind-these: #f
           module-name: mod-name
@@ -167,13 +174,16 @@
           runs: (take-at-most (delete-duplicates/hash (reverse runs)) 4)
           countermodels: (take-at-most (reverse cms) 3)))))
 
-(def (strip-lean-modifiers line)
-  (let loop ((s (string-trim line)))
-    (cond
-     ((string-prefix? "private " s) (loop (string-trim (substring s 8 (string-length s)))))
-     ((string-prefix? "protected " s) (loop (string-trim (substring s 10 (string-length s)))))
-     ((string-prefix? "noncomputable " s) (loop (string-trim (substring s 14 (string-length s)))))
-     (else s))))
+(def (strip-lean-modifiers (line :- :string)) => :string
+  (let ((res
+         (let loop ((s (string-trim line)))
+           (using (s :- :string)
+             (cond
+              ((string-prefix? "private " s) (loop (string-trim (substring s 8 (string-length s)))))
+              ((string-prefix? "protected " s) (loop (string-trim (substring s 10 (string-length s)))))
+              ((string-prefix? "noncomputable " s) (loop (string-trim (substring s 14 (string-length s)))))
+              (else s))))))
+    (using (res :- :string) res)))
 
 (def (extract-lean-mount-signature source)
   (if (not (non-empty-str? source))
@@ -188,7 +198,8 @@
           (thms '()))
       (for-each
        (lambda (raw-line)
-         (let* ((code (strip-lean-modifiers (strip-line-comment raw-line "--"))))
+         (let ((code (strip-lean-modifiers
+                      (strip-line-comment (using (raw-line :- :string) raw-line) "--"))))
            (cond
             ((first-ident-after code "namespace ")
              => (lambda (n) (when (not (non-empty-str? ns)) (set! ns n))))
@@ -237,7 +248,7 @@
   mounted-modules: '()
   mount-org: "")
 
-(def (render-module-org-section entry sources quint-enabled? lean-enabled?)
+(def (render-module-org-section (entry :~ object?) (sources :- :list) (quint-enabled? :- :boolean) (lean-enabled? :- :boolean))
   (let* ((mod-id (opt-slot entry 'module-id ""))
          (sub (opt-slot entry 'subdomain "adp-core"))
          (q-imp (opt-slot entry 'quint-import-path ""))
@@ -274,9 +285,9 @@
                         (if l-resolved (string-append ":LEAN_MODULE: " (car l-resolved)) ":LEAN_MODULE: none")
                         ":END:")))
         (when (non-empty-str? guidance)
-          (set! lines (append lines (list (truncate-str guidance 240)))))
+          (set! lines (append lines (list (truncate-str (using (guidance :- :string) guidance) 240)))))
         (when (pair? invs)
-          (set! lines (append lines (list (string-append "- Invariants: " (string-join (take-at-most invs 4) ", "))))))
+          (set! lines (append lines (list (string-append "- Invariants: " (string-join (take-at-most (using (invs :- :list) invs) 4) ", "))))))
         (when q-sig
           (let* ((qmod (if (non-empty-str? (.ref q-sig 'module-name))
                          (.ref q-sig 'module-name)
@@ -313,15 +324,15 @@
                 (if l-sig #t #f))))))
 
 (def (project-progressive-library-mount-org
-      activated-entries
-      library-sources
+      (activated-entries : :list)
+      (library-sources : :list)
       quint-enabled?: (quint-enabled? #f)
       lean-enabled?: (lean-enabled? #f)
       quint-discharged?: (quint-discharged? #f)
       lean-discharged?: (lean-discharged? #f)
       force-disclose?: (force-disclose? #f))
-  (let* ((need-quint? (and quint-enabled? (or force-disclose? (not quint-discharged?))))
-         (need-lean? (and lean-enabled? (or force-disclose? (not lean-discharged?)))))
+  (let* ((need-quint? (if (and quint-enabled? (or force-disclose? (not quint-discharged?))) #t #f))
+         (need-lean? (if (and lean-enabled? (or force-disclose? (not lean-discharged?))) #t #f)))
     (if (or (null? activated-entries)
             (null? library-sources)
             (and (not need-quint?) (not need-lean?)))
@@ -332,7 +343,7 @@
             (l-count 0))
         (for-each
          (lambda (entry)
-           (when (< (length mounted-mods) +max-mount-modules+)
+           (when (and (object? entry) (< (length mounted-mods) +max-mount-modules+))
              (let-values (((sec has-q? has-l?)
                            (render-module-org-section entry library-sources need-quint? need-lean?)))
                (when sec
@@ -358,7 +369,7 @@
                          "- Lean 4: add `import DeterministicEngineering.<Module>` at the top, open/reference its exported `def`/`theorem` (or `LeanPoo`), and prove a non-reflexive target-domain invariant + `*Countermodel*` theorem over your target `structure`/`def` (zero `sorry`/`axiom`, zero `a = a` tautologies).")
                    "\n"))
                  (full-org (string-join (cons header (reverse sections)) "\n\n"))
-                 (bounded-org (truncate-str full-org +max-mount-org-bytes+)))
+                 (bounded-org (truncate-str (using (full-org :- :string) full-org) +max-mount-org-bytes+)))
             (.o bind-these: #f
                 kind: 'deterministic-engineering.progressive-library-mount.v1
                 disclosed?: #t
