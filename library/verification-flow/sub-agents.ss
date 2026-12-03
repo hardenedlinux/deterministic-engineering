@@ -77,7 +77,9 @@
   .element?: de-sub-agent-spec?)
 
 (def (make-de-sub-agent
-      id-val family-val role-val claims-val bases-val produces-val consumes-val)
+      (id-val : :symbol) (family-val : :symbol) (role-val : :string)
+      (claims-val : :list) (bases-val : :list)
+      (produces-val : :list) (consumes-val : :list))
   (validate DeSubAgentSpecType
     (.o (:: @ DeSubAgentSpec.)
         (agent-id := id-val)
@@ -175,7 +177,7 @@
         (forbid-quint-inflation? := #t)
         (sub-agents := selected))))
 
-(def (de-sub-agent-roster->alist)
+(def (de-sub-agent-roster->alist) => :list
   (map (lambda (a)
          (list (cons 'agent-id (.ref a 'agent-id))
                (cons 'method-family (.ref a 'method-family))
