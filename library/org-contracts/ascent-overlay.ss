@@ -29,9 +29,10 @@
                  org-element-graph-records
                  org-element-graph-field-of)
         (only-in :gerbil-ascent/program/api
-                 relational-choice-program
-                 relational-choice-solve
-                 relational-program-query))
+                 relational-program
+                 relational-admit
+                 relational-solve
+                 relational-query-name))
 
 (export DeAscentOverlayResult.
         parse-ascent-overlay-sexp
@@ -353,31 +354,30 @@
                            wsigs)))))
          obs)
         (let* ((program
-                (relational-choice-program
+                (relational-program
                   (relation active_subdomain (sub) sub-rows)
                   (relation active_signal (sig) sig-rows)
                   (relation observed_evidence (ev) ev-rows)
                   (relation ob_by_subdomain (ob sub method ev) ob-sub-rows)
                   (relation ob_by_signal (ob sig method ev) ob-sig-rows)
                   (relation ob_unconditional (ob method ev) ob-uncond-rows)
-                  (choice derived_ob (ob value))
-                  (choice discharged_ob (ob value))
-                  (rule (open (derived_ob ?ob) ?ev)
-                        (ob_by_subdomain ?ob ?sub ?m ?ev)
+                  (relation derived_ob (ob value))
+                  (relation discharged_ob (ob value))
+                  (rule (derived_ob ?ob ?ev)
+                        (ob_by_subdomain ?ob ?sub ?_ ?ev)
                         (active_subdomain ?sub))
-                  (rule (open (derived_ob ?ob) ?ev)
-                        (ob_by_signal ?ob ?sig ?m ?ev)
+                  (rule (derived_ob ?ob ?ev)
+                        (ob_by_signal ?ob ?sig ?_ ?ev)
                         (active_signal ?sig))
-                  (rule (open (derived_ob ?ob) ?ev)
-                        (ob_unconditional ?ob ?m ?ev))
-                  (rule (open (discharged_ob ?ob) ?ev)
+                  (rule (derived_ob ?ob ?ev)
+                        (ob_unconditional ?ob ?_ ?ev))
+                  (rule (discharged_ob ?ob ?ev)
                         (derived_ob ?ob ?ev)
                         (observed_evidence ?ev))
-                  (limits 256 1024 1024)))
-               (models (relational-choice-solve program state-budget: 16))
-               (model (and (pair? models) (car models)))
-               (derived-rows (if model (relational-program-query model 'derived_ob) '()))
-               (discharged-rows (if model (relational-program-query model 'discharged_ob) '()))
+                  (limits 1024 4096 4096)))
+               (solution (relational-solve (relational-admit program)))
+               (derived-rows (relational-query-name solution 'derived_ob))
+               (discharged-rows (relational-query-name solution 'discharged_ob))
                (derived-ids (delete-duplicates/hash
                              (map (lambda (r) (sym->str (car r))) derived-rows)))
                (discharged-ids (delete-duplicates/hash

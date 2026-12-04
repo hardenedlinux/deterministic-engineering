@@ -248,7 +248,7 @@ does not establish a fresh full Scheme cold-build or runtime admission result.
 - [[file:docs/10-19-design/10-architecture/10.142-declarative-render-extensibility-audit.org][Current render audit]] — fixed assumptions removed, owners, extension contracts and controls.
 - [[file:docs/10-19-design/10-architecture/10.141-cross-language-diagram-renderer-research.org][Rendering research]] — references and decisions behind the visual approach.
 - [[file:docs/10-19-design/10-architecture/10.30-current-repository-engineering-case.org][DE-CASE-01]] — this Library as the engineering case.
-- [[file:docs/20-29-cases/20-gateway/20.01-gateway-sdlc.org][Gateway case]] — application questions, obligations and open work.
+- External audit & reference cases (not stored inside this pure DE library; see =catalog/org-dossier-contract.org=): resolve from =$AITIA_CASE_CACHE_DIR= (default =~/.cache/aitia/cases/<case-id>/=) or a dedicated external cases repository, and validate dossiers via =python3 scripts/verify-de-contracts.py --dossiers <external-dir>=.
 - [[file:docs/90-99-views/90-architecture-views/90.01-index.org][Current and historical view index]] — architecture and Workflow artifacts with explicit scope.
 
 The repository is under active design and refactoring. Candidate models, source

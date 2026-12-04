@@ -197,7 +197,7 @@ module typed_compiler_construction_escape {
   else h' = h
   action stepRebindStaticInline = any { step, inlineRebindableInitializer }
 
-  // Countermodel DET-2026-008 V1: contract.ss / ir-type.ss trusts non-nullable (@type T)
+  // Countermodel (unproved custom-constructor annotation): trusts non-nullable (@type T)
   // on custom-constructor / metaclass slot read despite empty value-contract-obligations.
   action emitUnprovedCustomCtorNonNullableRead = if (
     h.stepCount < MAX_STEPS and h.allocated
@@ -210,8 +210,8 @@ module typed_compiler_construction_escape {
   else h' = h
   action stepUnprovedCustomCtorAnnotation = any { step, emitUnprovedCustomCtorNonNullableRead }
 
-  // Countermodel DET-2026-008 V2: mop.ss bind-class-initializer! accepts original=#f
-  // replacing a compiled protected (const:/typed) initializer with an unverified lambda.
+  // Countermodel (unverified protected initializer rebind): bind-class-initializer! accepts
+  // null declaration identity, replacing a compiled protected initializer with an unverified lambda.
   action bypassProtectedRebindWithNullIdentity = if (
     h.stepCount < MAX_STEPS and h.protectedInitializerInstalled
   ) h' = h.with("protectedRebindBypassed", true).with("stepCount", (h.stepCount + 1))

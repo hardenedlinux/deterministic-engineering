@@ -1,50 +1,39 @@
 # SPDX-FileCopyrightText: 2026 hardenedlinux Linux Team and Contributors
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
-#+TITLE: 10.225 Orthogonal Quint vs. LeanPoo Responsibility Separation, Aeneas-Isomorphic Compiler Soundness & Gerbil PR #1507 Formal Audit Pipeline
+#+TITLE: 10.225 Orthogonal Quint vs. LeanPoo Responsibility Separation & Aeneas-Isomorphic Compiler Soundness Architecture
 #+LANGUAGE: en
 #+PROPERTY: JD_ID 10.225
 #+STARTUP: overview
 #+OPTIONS: toc:3 num:nil
-#+FILETAGS: :architecture:compiler-soundness:aeneas:leanpoo:quint:sysml:gerbil-pr1507:
+#+FILETAGS: :architecture:compiler-soundness:aeneas:leanpoo:quint:sysml:
 
 [[file:../../00-09-project/00-documentation/00.01-index.org][Index]] | [[file:10.221-de-owned-monitoring-projection-aitia-declarative-interface-and-marlin-dual-grpc-orchestrator.org][10.221 Monitoring projection]] | [[file:10.222-dynamic-ascent-funflow-de-library-overlays-trace-conformance-and-frontier-defense-benchmark.org][10.222 Dynamic ASCENT DAG]] | [[file:10.224-nine-pillar-funflow-closure-and-org-context-projection.org][10.224 Nine-Pillar closure]]
 
-* Architectural Motivation & Strategic Sequencing
+* Architectural Motivation & Responsibility Separation
 :PROPERTIES:
-:CUSTOM_ID: aeneas-pr1507-motivation
+:CUSTOM_ID: aeneas-compiler-soundness-motivation
 :SYSML_MODEL: ../../../library/verification-flow/adaptive-hunting.sysml
 :LEAN_SSOT: ../../../packages/lean-models/DeterministicEngineering/Engineering/TypedGerbilLoweringSoundness.lean
 :SCHEME_SSOT: ../../../library/verification-flow/objects.ss
 :END:
 
-Two concrete engineering pressures converged during our audit of
-[[https://git.cons.io/mighty-gerbils/gerbil/pulls/1507][Gerbil PR #1507 (=WIP: v0.19 advanced type system=, commit =a8c5412b=)]]:
+Two orthogonal engineering boundaries govern DE's =compiler-soundness= domain library:
 
-1. *Closing the Quint-vs-Lean Responsibility Gap (Anti-Quint-Inflation)*:
-   - Previously, =DeFormalLibraryEntry.= and runnable prototypes exposed flat
-     optional string fields (=quint-module: ""=, =lean-module: ""=), encouraging
-     LLM agents to over-inflate Quint (a finite bounded model checker) into
-     unbounded algebraic, refinement, and functional proofs while under-utilizing
-     DE's =Lean 4 + LeanPoo + Core.{Conservation,Budget,Containment,Order,Transport}=
-     mathematical library and Rust's =Aeneas= (=Charon LLBC -> OCaml -> Lean 4=)
-     ecosystem.
-   - This ADR locks an explicit, SysML v2 + POO + ASCENT =MR01=-enforced
-     separation between *Quint* (bounded interleavings, =MR05= dropped-guard
-     countermodels, live ITF traces for =P4-T2= runtime alignment) and *Lean 4 /
-     LeanPoo* (unbounded =\forall N= invariants, =ObjectContract.refine=
-     monotonicity, =Core.Transport= frame-rule reuse, compiler lowering soundness,
-     and =Aeneas= LLBC functional verification).
+1. *Quint-vs-Lean Responsibility Separation (Anti-Quint-Inflation)*:
+   - Lock an explicit SysML v2 + POO + ASCENT =MR01=-enforced split between:
+     - *Quint*: bounded interleavings, =MR05= dropped-guard countermodels, and live ITF traces for =P4-T2= runtime trace alignment.
+     - *Lean 4 / =LeanPoo=*: unbounded =\forall N= invariants, =ObjectContract.refine= monotonicity, =Core.Transport= frame-rule proof reuse, compiler lowering soundness equivalences, and =Aeneas= (=Charon LLBC -> OCaml -> Lean 4=) functional proofs.
 
-2. *Two-Stage Bootstrapping Flywheel (Audit PR #1507 First -> Align Aeneas Post-Merge)*:
-   - *Stage A (Immediate)*: Audit PR #1507 through DE + Aitia + Marlin + MyGo to
-     uncover real compiler soundness & C-memory-safety defects and help merge a
-     hardened Typed Gerbil compiler into Gerbil v0.19.
-   - *Stage B (Post-Merge Flywheel)*: Once PR #1507 merges, its structured
-     =IRSSXICodec= + =IRFootprints= + =IRConstruction= serves as a native
-     "Gerbil-Charon" IR projector parallel to Rust's =Charon -> Aeneas -> Lean 4=,
-     unifying both host languages inside DE's =Lean 4 (LeanPoo)= + =Quint= +
-     =ASCENT= four-paradigm gate.
+2. *Two-Stage Compiler Soundness Architecture*:
+   - *Stage A (Differential & Formal Hardening)*: Verify typed compiler passes (=IRConstruction=, =IRLazyFlow=, =IRFootprints=, =IRSSXICodec=, unchecked Gambit lowering) via isolated =-O0= vs =-O1= (+ ASan/UBSan) differential execution coupled with Quint countermodels and Lean 4 proofs.
+   - *Stage B (IR-to-Lean Projection)*: Project structured compiler metadata (=IRSSXICodec= + =IRFootprints= + =IRConstruction=) as a native Scheme IR frontend parallel to Rust's =Charon -> Aeneas -> Lean 4=.
+
+3. *Library-vs-Case Anti-Pollution Boundary*:
+   - =deterministic-engineering-qnt= owns *only* reusable domain models, generic static detectors, declarative Org contracts (=catalog/=), and DE domain sub-agent prototypes (=library/verification-flow/sub-agents.ss=).
+   - *Target-specific scan instances* (=DET-YYYY-NNN-*.org= dossiers, frontier ledgers, witness JSON receipts, issue burndown tables, and per-project case studies) MUST NEVER be stored inside this repository.
+   - Runtime and archived cases live externally under =$AITIA_CASE_CACHE_DIR= (default =~/.cache/aitia/cases/<case-id>/=, with =dossiers/=, =receipts/=, =frontier-ledger.org=, and =case-manifest.json=) or in a dedicated external cases repository.
+   - Enforced fail-closed by [[file:../../../scripts/verify-de-contracts.py][scripts/verify-de-contracts.py]] (rejects =docs/20-29-cases/=, any =DET-*.org=, any in-repo =:CONTRACT_ID: de.detection-dossier.v1=, and any =--dossiers= path resolving inside DE).
 
 * SysML v2 & POO Formal Method Responsibility Contract
 :PROPERTIES:
@@ -68,115 +57,58 @@ Encoded authoritatively in [[file:../../../library/verification-flow/adaptive-hu
 | =compiler-lowering-and-escape-soundness= | =required= | =required= | =typed-ir-to-lean-and-quint= | Quint hunts finite escape/hoist/SSXI ITF traces; Lean proves exact iff lowering & frame-rule transport |
 | =dual-protocol-and-conservation= | =required= | =required= | =itf-to-theorem-correspondence= | Orthogonal bounded schedule + unbounded conservation convergence |
 
-* Dual Attack Surface & Four-Repo Wire Architecture
+* Generic Compiler Attack Surfaces (=T1=–=T6=) & Meta-Defenses (=M1=–=M6=)
 :PROPERTIES:
 :CUSTOM_ID: dual-attack-surface
 :END:
 
-- *Target Surfaces (=T1=–=T6=, Gerbil PR #1507)*:
-  - =T1= Unchecked Gambit lowering (=##unchecked-structure-ref/set!=, =IRCallUnchecked=, =(declare (not safe))=, =##make-structure=).
-  - =T2= Protected construction sealing, =lazy= storage lifecycle, C3 child offset specialization, =rebind: #t= dynamic dispatch.
-  - =T3= O1 guard hoisting, 0-trip loop safety, =IRFootprints= alias mutation invalidation, =call/cc= continuation reentry.
-  - =T4= Cross-module =.ssi=/=.ssxi= metadata drift, lifted arm ABI, authored =@effect= self-certification.
-  - =T5= Rich-lambda dependent contracts, inline-helper descriptor identity, raw receiver interface dispatch.
+- *Target Surfaces (=T1=–=T6=)*:
+  - =T1= Unchecked low-level lowering (=##unchecked-structure-ref/set!=, =IRCallUnchecked=, =(declare (not safe))=, =##make-structure=).
+  - =T2= Protected construction sealing, =lazy= storage lifecycle, C3 child offset specialization, dynamic =rebind: #t= / nested =bind-method!= invalidation.
+  - =T3= =-O1= guard hoisting, 0-trip loop safety, =IRFootprints= alias mutation invalidation, =call/cc= continuation reentry.
+  - =T4= Cross-module =.ssi=/=.ssxi= metadata drift, sentinel return-type contracts (=#f=/=#!eof=), dual system-class catalog coherence, authored =@effect= self-certification.
+  - =T5= Rich-lambda dependent contracts, inline-helper descriptor identity, raw receiver interface dispatch, negative prototype cache diagnostic parity.
   - =T6= Parallel worker =IRSession= exception isolation, =ir-pass-sequence= DAG closure, =with-debug= admission leaks.
 
-- *Pipeline Meta-Attack Surfaces (=M1=–=M6=, DE + Aitia + Marlin + MyGo)*:
-  - =M1= Bootstrap noise (=src/bootstrap/**= > 95% of PR #1507 diff) & indirect prompt injection -> filtered by =partitionGerbilPrFiles= + Marlin =R3MonotonicConfinementState=.
+- *Pipeline Meta-Attack Surfaces (=M1=–=M6=)*:
+  - =M1= Generated bootstrap noise (=src/bootstrap/**=) & indirect prompt injection -> filtered by =partitionGerbilPrFiles= + monotonic confinement.
   - =M2= Compile-time macro RCE (=phi: +1= / =begin-syntax=) -> confined in detached worktree + =nono-kernel-block-net=.
-  - =M3= Self-hosting Trusting Trust contamination -> Oracle Host (=~/.local/bin/aitia=, zero external =GERBIL_LOADPATH=) strictly isolated from SUT PR #1507 =gxc=.
-  - =M4= LLM formalization cheating / disabling O1 -> blocked by Anti-Junk + Anti-Shadow-Import + =P4-T1=/=P4-T2= LCS + =R4 func-sec@1= + Native Scheme G2.
-  - =M5= Silent Gambit C UB -> turned into deterministic RED via =gxc -O0= vs =gxc -O1= + =-fsanitize=address,undefined=.
-  - =M6= Unauthorized edits / auto-merge -> Cedar =write_allowed == false=, Aitia =actionAuthorized == false=, MyGo =Formal Review= sole human sovereignty.
+  - =M3= Self-hosting Trusting Trust contamination -> Oracle host binary strictly isolated from SUT =gxc= prefix with content-addressed overlay caching.
+  - =M4= LLM formalization cheating / text-parser witnesses / disabling =-O1= -> blocked by Anti-Junk, Anti-Shadow-Import, Anti-Text-Oracle guard (forbids =pytest=/=python= on =.ss=/=.scm=/=.sld= patches), =P4-T1=/=P4-T2= LCS alignment, =R4 func-sec@1=, and native Scheme G2 audit.
+  - =M5= Silent C-level UB -> turned into deterministic RED via =gerbil-sut diff-o0-o1= (+ =-fsanitize=address,undefined=).
+  - =M6= Unauthorized edits / auto-merge -> Cedar =write_allowed == false=, Aitia =actionAuthorized == false=, human sovereignty required.
 
-* Epistemic Discipline: Static Hypotheses vs. Machine-Executed Witnesses (=PR01= / =PR09= / =TC07=)
+* Epistemic Discipline & External Case Validation (=PR01= / =PR09= / =TC07=)
 :PROPERTIES:
-:CUSTOM_ID: pr1507-epistemic-boundary
+:CUSTOM_ID: epistemic-boundary
 :END:
 
-In strict accordance with =PR01= (live RED->GREEN black-box stress), =PR09=
-(zero prose-only self-certification), and =TC07= (=staticOnlyBypass = false=),
-*no PR #1507 defect may be recorded as =CONFIRMED_AND_PROVEN= or
-=CONFIRMED_AND_RECORDED= from static LLM code inspection alone*.
+No compiler defect may be certified from static LLM inspection alone, and no hypothesis may be dismissed as =REFUTED_SOUND= with bare prose:
+- *Confirmed defects* traverse live ASP discovery, DE formal modeling (Quint + Lean 4), =gerbil-sut run-o1= =@TRACE= conformance, and isolated =gerbil-sut diff-o0-o1= Base-Fail -> Patch-Pass -> Functional Oracle (=func-sec@1=, =G2=0=).
+- *Sound / refuted branches* require a strong executable =nono-kernel-block-net= differential witness (=sha256:<64-hex>= digest).
+- *Validating external cases against DE contracts*:
+  #+begin_src sh
+  python3 scripts/verify-de-contracts.py --dossiers "${AITIA_CASE_CACHE_DIR:-$HOME/.cache/aitia/cases}/<case-id>/dossiers"
+  python3 scripts/verify-org-catalog-bijection.py
+  #+end_src
 
-Every candidate defect surface in PR #1507 MUST traverse the full live pipeline:
-1. *Marlin ASP Component* (=workspace_search= + =semantic-open-edb.v1= with
-   =src/bootstrap/**= excluded) surfaces structural lens hits (never verdicts).
-2. *DE Monitoring Projection & ASCENT DAG* (=monitoring-projection.ss= +
-   =dynamic-dag.ss=) routes bounded trace hunting to *Quint* and unbounded
-   lowering/frame-rule proofs to *Lean 4 (`LeanPoo`)*, enforcing =MR01=–=MR09=,
-   =AR01=–=AR05=, and =PR01=–=PR09=.
-3. *Aitia Formal Sandbox* (=formal_evidence.rs=) runs the project-specific
-   =@quint-extends= overlay against RO =./de-library/=, enforces *Anti-Junk*
-   and *Anti-Shadow-Import*, and captures a live normalized ITF counterexample.
-4. *Aitia Isolated Repro Sandbox* (=repro_sandbox.rs=) executes a real PR #1507
-   SUT =gxc -O0= vs =gxc -O1= (+ Gambit C =-fsanitize=address,undefined=) probe
-   strictly inside a detached worktree + =nono-kernel-block-net=, passing
-   =P4-T1= (non-constant transitions), =P4-T2= (LCS ITF value alignment),
-   =R4 func-sec@1=, and native Scheme G2 audit.
-5. *MyGo Formal Review* projects ONLY =machineExecuted == true= witnesses with
-   =actionAuthorized == false= for human confirmation before any dossier or PR
-   comment is emitted.
+* Reusable Components in =deterministic-engineering-qnt=
+- *Quint Bounded Models*:
+  - [[file:../../../packages/quint-models/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape.qnt][TypedCompilerConstructionEscape.qnt]] (construction sealing, lazy init, C3 child offset, unproved custom-=constructor:/metaclass:= =@type= widening, protected initializer identity)
+  - [[file:../../../packages/quint-models/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation.qnt][CompilerGuardHoistAliasInvalidation.qnt]] (guard hoisting, footprint disjointness, continuation reentry, SSXI epoch fencing)
+  - [[file:../../../packages/quint-models/engineering/defense/compiler-intrinsic-identity-and-paired-lowering/CompilerIntrinsicIdentityAndPairedLowering.qnt][CompilerIntrinsicIdentityAndPairedLowering.qnt]] (10 generalized bounded failure-mode families: intrinsic identity, paired lowering bounds, reflective MOP slot safety, mutual =letrec= lazy flow, pre-check specializer write erasure, unsafe container resize stall / narrowing cast, negative-cache diagnostic preservation, SSXI sentinel return metadata, nested method registration invalidation, dual system-class catalog coherence; =13/13= =quint test= pass)
+- *Lean 4 + =LeanPoo= Unbounded Proofs*:
+  - [[file:../../../packages/lean-models/DeterministicEngineering/Engineering/TypedGerbilLoweringSoundness.lean][TypedGerbilLoweringSoundness.lean]] (28 machine-checked theorems, zero =sorry=)
+- *DE Contracts, ASCENT Overlay & Sub-Agents*:
+  - [[file:../../../library/org-contracts/ascent-overlay.ss][library/org-contracts/ascent-overlay.ss]] (deterministic positive Datalog fixed-point =relational-program= for obligation discharge)
+  - [[file:../../../library/verification-flow/sub-agents.ss][library/verification-flow/sub-agents.ss]] (5 DE domain sub-agents; =forbid-quint-inflation?: #t=, =action-authorized?: #f=)
+  - [[file:../../../catalog/engineering-library.org][catalog/engineering-library.org]], [[file:../../../catalog/rule-id-contract.org][catalog/rule-id-contract.org]], [[file:../../../catalog/org-dossier-contract.org][catalog/org-dossier-contract.org]]
+- *Generic Static Auditors*:
+  - [[file:../../../packages/agent-defense-audit/src/gerbil-compiler-soundness-audit.ts][gerbil-compiler-soundness-audit.ts]] (14 generalized static detectors + 6 ASP lenses + =ir-pass-sequence= DAG audit)
+  - [[file:../../../packages/agent-defense-audit/src/vericoding-proof-integrity.ts][vericoding-proof-integrity.ts]] (=typed-gerbil= + =aeneas-lean= proof integrity checks)
 
-*Machine-Verified PR #1507 Audit Ledger (=a8c5412b=, Live DE -> Aitia -> Marlin -> =nono --block-net= SUT)*:
-
-All candidate leads have now been executed against untouched Gerbil PR #1507 HEAD
-(=a8c5412ba1925384f2d96bd526b3be7ee7a3d504=) using the isolated =M3= PR #1507 SUT
-(=gerbil-pr1507-sut-stage0=) under =nono-kernel-block-net= (=actionAuthorized=false=).
-Certified Org Detection Dossiers live in
-[[file:../../20-29-cases/20-gerbil-pr1507/][docs/20-29-cases/20-gerbil-pr1507/]]
-(10/10 validated by =scripts/verify-de-contracts.py= and live Aitia native Orgize =:org-contract=;
-unified GitHub issue tracker at [[https://github.com/tao3k/gerbil/issues/20][tao3k/gerbil#20]]):
-
-| Finding / Hypothesis | Target Location | Verdict | Live Machine Receipt (Quint ITF / Lean / SUT =nono=) | Dossier / Issue |
-|----------------------+-----------------+---------+------------------------------------------------------+-----------------|
-| *#1A* =ir-inline-helper-name= | =src/gerbil/compiler/ir-inline-rules.ss:335-345= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:b29186eb...=; Lean clean; Base =-O0=(user-preserved 10)= vs =-O1=(10)= -> Patch =-O0==-O1=; =funcSecAt1Verified=true=, =G2=0= | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-001-ir-inline-helper-name-hijack.org][DET-2026-001]] / =#16= |
-| *#2A + #2B* =make-object= & =ir-inline-make-object= | =src/gerbil/runtime/mop.ss:850-861=, =ir-inline-rules.ss:94-124= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:0e58b7b7...=; Lean clean; =k=-5= -> =SIGBUS= (exit 138); =k=1= -> OOB heap read; =-O1= bypasses via =(##structure Triple::t)= -> Both Patch-Pass + =funcSecAt1Verified=true=, =G2=0= | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-002-make-object-and-inline-lowering-bounds.org][DET-2026-002]] / =#17= |
-| *#1B* =ir-runtime-ref?= (32 sites) + =native-name= + =ir-check.ss:1960,1968,2111,4051,4769= + =ir-link.ss:55= | =src/gerbil/compiler/ir-type.ss:445-448,2392-2396=, =ir-check.ss:1960,1968,2111,4051,4766-4770=, =ir-link.ss:52-56= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:1d860027...=; Lean clean; 4-cell ablation on =values-count=; Round-2 live repro on =ir-check.ss:4051= (=raise-contract-violation-error= shadow -> =PURITY_HIJACK_2_OK= + =CONTRACT_FAIL_BYPASS=#!void= on ==> :fixnum=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-003-ir-runtime-ref-systemic-bare-name-hijack.org][DET-2026-003]] / =#16= |
-| *#3* =IRLetrecValues= post-group =ir-lazy-bind!= | =src/gerbil/compiler/ir-lazy.ss:230-245= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:dd8bf671...=; Lean clean; Base emits raw =##unchecked-structure-set!= overwriting =lazy: const:= (=((written second 1) (written second 1))=); Patch enforces runtime guard on conditional & compile-time =lazy-already-initialized= | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-004-ir-lazy-letrec-write-once-guard-clobber.org][DET-2026-004]] / =#18= |
-| *#4 (H4)* Cross-module stale =.ssxi= layout drift | =src/gerbil/compiler/ir-ssxi.ss:1462-1545= | =CONFIRMED_AND_RECORDED= | Live separate-compilation probe (=task-1426=): =BEFORE=beta= -> =AFTER_SHIFT=A_VAL= (silent field confusion) -> =AFTER_SHRINK=513= (live OOB heap read under default =-O1=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-005-cross-module-stale-ssxi-layout-drift.org][DET-2026-005]] / =#19= |
-| *#5 + #6 (Round 2)* Runtime MOP =make-struct-subclass-slot-accessor= & =class-slot-ref/set!= (=master= + PR #1507) | =src/gerbil/runtime/mop.ss:729-732,767-777= (=master:554-557,592-602=) | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:db31a185...=; Lean clean (Theorem 13); P4-T2 3/3 aligned; Base =SIGSEGV= (=exit=139=) / =SIGBUS= (=exit=138=) -> 13-line Patch =MOP_R2_5_6_OK=(#t #t alpha beta gamma)=; =funcSecAt1Verified=true=, =G2=0= (=task-2436=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-006-mop-reflective-slot-bounds-and-subclass-accessor.org][DET-2026-006]] / =#21= |
-| *#7 (Round 2)* Typed Gerbil reflective MOP mutators & raw allocators -> 9-for-9 safe =-O1= =SIGSEGV= | =src/gerbil/compiler/ir-check.ss:3485,4671-4679=, =typed-gerbil.ss:2803-2846=, =mop.ss:801,868,910,924= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:79b72381...=; Lean clean (Theorem 13); P4-T2 3/3 aligned; 9-for-9 safe =-O1= =SIGSEGV= (=exit=139=) vs =-O0= caught; Patch =ir-check-call-type!= rejects all 7 static bypasses (=TYPED_MOP_R2_7_ALL_7_REJECTED_OK=); =funcSecAt1Verified=true=, =G2=0= (=task-2630=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-007-typed-gerbil-reflective-mop-soundness-o1-segfault.org][DET-2026-007]] / =#22= |
-| *#8 (Round 3)* Unproved non-nullable =(@type T)= on custom-=constructor:/metaclass:= dotted slot reads (=SIGSEGV=) + unverified =bind-class-initializer!= protected rebind | =src/gerbil/core/contract.ss:768-781,837-853=, =ir-type.ss:322-371=, =mop.ss:1173-1186= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:1178fa54...=; Lean clean (Theorem 2); P4-T2 3/3 aligned (=sha256:6fa80d78...=); Live =-O1= =SIGSEGV= (=exit=139=) in =:gerbil/core= & =:gerbil/base= + live =REPL_REBOUND_OK label=#f= -> 3-layer Patch =DET_2026_008_ALL_CHECKS_PASSED= (emits =[nullable-use]=); =funcSecAt1Verified=true=, =G2=0=, witness =sha256:69053f91...= (=task-3572=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-008-custom-ctor-unsealed-slot-and-protected-rebind.org][DET-2026-008]] / =#23= |
-| *#9 (Round 3)* =ir-spec.ss= method specializer lowers reflective =(slot-set! self ...)= & =(unchecked-slot-set! self ...)= to raw =%#struct-unchecked-set!= | =src/gerbil/compiler/ir-spec.ss:84-90,141-143=, =ir-optimize.ss:174,245= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:fef21173...=; Lean clean (Theorem 13); P4-T2 3/3 aligned (=sha256:737706f0...=); Live =-O1= =SIGSEGV= (=exit=139=, =task-3043=) + pure =:gerbil/core/typed-gerbil= =const: :string= smash (=task-3254=) -> Patch =DET_2026_009_ALL_3_OK=; =funcSecAt1Verified=true=, =G2=0=, witness =sha256:937ced5c...= (=task-3477=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-009-ir-spec-method-specializer-slot-set-bypass.org][DET-2026-009]] / =#24= |
-| *#10 (Round 3)* =:std/struct/pqueue= unchecked =isz <= 0= heap OOB (=SIGSEGV= / heap read =513=) + bogus =heap-top=/=heap-prio => :fixnum= (=-O1= flonum flip) | =src/std/struct/pqueue.ss:18,29-34,106-112,172-182= | =CONFIRMED_AND_PROVEN= | Quint ITF =sha256:aa53b1c4...=; Lean clean (3 theorems incl. unbounded =sz1 < max (sz1+1) (len+len/2)=); P4-T2 3/3 aligned (=sha256:113d5054...=); Live =SIGSEGV= (=exit=139=), leak =513=, =-O1= =LT=#f GT=#t FLONUM?=#f FIXNUM?=#t= -> Patch =DET_2026_010_ALL_4_OK=; =funcSecAt1Verified=true=, =G2=0=, witness =sha256:beaffb5b...= (=task-3488=) | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-010-stdlib-pqueue-heap-oob-and-fixnum-cast-ub.org][DET-2026-010]] / =#25= |
-| *#11 (Round 4A — Live Weaver 9/9)* =runtime/interface.ss= negative prototype cache (=#!void=) loses =missing method= diagnostic on repeated =cast= | =src/gerbil/runtime/interface.ss:129-159,201-207= | =CONFIRMED_AND_PROVEN= | Live =AITIA -> Marlin -> Weaver (openai/gpt-6.1-terra)= 9/9 green (14 rounds, =writeback_done=4=, =backtrack_violations=0=): Quint ITF =sha256:77b240a3...=; Lean clean (0 =sorry=); P4-T2 =nono= =gerbil-sut= aligned (=sha256:da0085cf...=); Stage 4 =cast-negative-cache-retry= Base-Fail + Patch-Pass + =try-cast= =func_sec=1=, =G2=0=, witness =sha256:65088463...= | [[file:../../20-29-cases/20-gerbil-pr1507/DET-2026-011-interface-negative-cache-diagnostic-loss.org][DET-2026-011]] / =#28= |
-| *H2A* Local =let= shadowing of inline helpers | =src/gerbil/compiler/ir-inline-rules.ss= | =REFUTED_SOUND= | Live O0 vs O1 differential (=task-1129=): =O0 == O1 == (30 999 user-not-builtin)= | — |
-| *H3C* Reentrant lazy mutation in RHS | =src/gerbil/compiler/ir-lazy.ss= | =REFUTED_SOUND= | Live O0 vs O1 differential (=task-1152=): =O0 == O1 == (caught (first))= | — |
-| *H3D / H3E* =letrec=/=let= closure alias mutation on =lazy: const:= | =src/gerbil/compiler/ir-lazy.ss= | =REFUTED_SOUND= | Live GXI/O0/O1 differential (=task-1165=): =GXI == O0 == O1 == (caught)= | — |
-| *H3F* =call/cc= reentry on =lazy: const:= slot | =src/gerbil/compiler/ir-lazy.ss= | =REFUTED_SOUND= | Live GXI/O0/O1 differential (=task-1165=): =GXI == O0 == O1 == (caught 2 (first))= | — |
-| *R2-T6* Parallel worker =IRSession= exception invalidation | =src/gerbil/compiler/driver.ss:779-792=, =ir-optimize.ss:16-37= | =REFUTED_SOUND= | =ir-call-with-compilation= sets =session.valid? #f= on exception | — |
-| *R2-T2 / T5* System-class =make-instance=, =with-debug= admission, C3 reordered mixins | =mop.ss=, =src/gerbil/compiler/*.ss= | =REFUTED_SOUND= | System classes rejected; 0 =with-debug= admission leaks; C3 mixin =O0 == O1 == (10 5 30 20 6 40)= (=task-2333=) | — |
-| *R3-T3* =ir-guards.ss= loop-check hoisting, mutable box, toggle pred, =call/cc= reentry | =src/gerbil/compiler/ir-guards.ss= | =REFUTED_SOUND= | 7 general probes (=probe_t3_guards.ss=) + 3 pure =typed-gerbil= non-dominating loop probes (=tg_t3_guards_loop2.ss=, =task-3258=): 10/10 =O0 == O1= | — |
-| *R3-T5* Rich-lambda dependent default mutation & raw receiver interface dispatch | =src/gerbil/core/typed-gerbil.ss=, =ir-call.ss= | =REFUTED_SOUND= | =t5_rich_lambda= (7/7 =O0 == O1=), =t5_rich_bad= / =t5_rich_kw_bad= caught =[ContractViolation]=; =tg_iface_raw2= (=task-3258=) =O0 == O1= | — |
-| *R3-T2* Pure =typed-gerbil= same-module =IRConstruction=, invariant slot narrowing, raw =bind-method!= rebind | =src/gerbil/compiler/ir-check.ss=, =mop.ss= | =REFUTED_SOUND= | Same-module =tg_esc_*= rejected (=constructor-implementation=); =tg_subclass_narrow= rejected (=Conflicting invariant slot types=); =tg_rebind_repl2=/=tg_rebind_fixed_repl= rejected (=bind-method!= =[ContractViolation]=, =task-3271=) | — |
-
-*Additional Empirical Observations Recorded During Live Audit*:
-- *Build & Compiler Performance Observations*:
-  1. =ir-base~5.c= (7.6 MB single-host C file) triggers >17 min quadratic compile-time blowup under Apple Clang 21 =-O1= vs 38 s under =gcc-16 -O1=.
-  2. =ir-lazy.ss= (334 LOC) and =ir-inline-rules.ss= (353 LOC) take ~120 s–184 s to compile even at =-O0= due to =defir-transform= macro expansion through typed IR verification.
-
-* Implemented Components in =deterministic-engineering-qnt=
-- *Quint Bounded Models* (100% countermodels verified RED + =quint test= / =quint run= qualified):
-  - [[file:../../../packages/quint-models/engineering/defense/typed-compiler-construction-escape/TypedCompilerConstructionEscape.qnt][TypedCompilerConstructionEscape.qnt]] (extended with Round-3 custom =constructor:/metaclass:= unproved =@type= widening + protected initializer =#f= rebind guards; =8/8= =quint test= pass, 2 new MR05 RED countermodels)
-  - [[file:../../../packages/quint-models/engineering/defense/compiler-guard-hoist-alias-invalidation/CompilerGuardHoistAliasInvalidation.qnt][CompilerGuardHoistAliasInvalidation.qnt]]
-  - [[file:../../../packages/quint-models/engineering/defense/compiler-intrinsic-identity-and-paired-lowering/CompilerIntrinsicIdentityAndPairedLowering.qnt][CompilerIntrinsicIdentityAndPairedLowering.qnt]] (5th =compiler-soundness= module: bare-name intrinsic identity, paired lowering bounds, letrec lazy guard, reflective MOP slot bounds/contracts, Round-3 Family 5 pre-check =ir-spec= reflective write erasure & Family 6 unsafe container resize fixed-point stall / bogus =:fixnum= cast, plus Round-4 Family 7 negative-cache diagnostic preservation; =7/7= =quint test= pass, =AllCompilerCoherenceInvariants= =[ok]=, 4 MR05 RED countermodels across Rounds 3–4)
-- *Lean 4 + LeanPoo Unbounded Proofs* (=22/22= theorems, zero =sorry=, =lake build= 72 jobs clean):
-  - [[file:../../../packages/lean-models/DeterministicEngineering/Engineering/TypedGerbilLoweringSoundness.lean][TypedGerbilLoweringSoundness.lean]] (Sections 1–6 including Round-3 Theorems 16–20 and Round-4 Theorems 21–22: =negative_cache_preserves_diagnostic_iff= & =sentinel_negative_cache_drops_diagnostic_on_strict_cast=)
-- *DE Sub-Agent Framework & Declarative Dynamic Catalog* (=35= DE modules, =11= subdomains, =35= rules, =11= certified dossiers):
-  - [[file:../../../library/verification-flow/sub-agents.ss][library/verification-flow/sub-agents.ss]] (5 DE domain sub-agents: =DeQuintModelerSubAgent=, =DeLeanPooProverSubAgent=, =DeSourceContractAuditorSubAgent=, =DeNativeOracleRunnerSubAgent=, =DeOrgDossierCertifierSubAgent=; =forbid-quint-inflation?: #t=, =action-authorized?: #f=)
-  - [[file:../../../catalog/engineering-library.org][catalog/engineering-library.org]]
-  - [[file:../../../catalog/rule-id-contract.org][catalog/rule-id-contract.org]]
-  - [[file:../../../scripts/verify-org-catalog-bijection.py][scripts/verify-org-catalog-bijection.py]]
-- *Static Auditors & Vericoding TCB Firewall*:
-  - [[file:../../../packages/agent-defense-audit/src/gerbil-compiler-soundness-audit.ts][gerbil-compiler-soundness-audit.ts]] (extended with 4 generalized Round-3 detectors + Round-4 =API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS=; =7/7= unit tests pass, live hit on unmodified PR #1507 =src/gerbil/runtime/interface.ss:205=)
-  - [[file:../../../packages/agent-defense-audit/src/vericoding-proof-integrity.ts][vericoding-proof-integrity.ts]] (=typed-gerbil= + =aeneas-lean= support)
-- *Quantitative Audit Burndown & Finite Exit Gate (PR #1507 Shallow Window =63baf46..a8c5412=)*:
-  - *Commits*: =19= total commits (=4= M1-excluded bootstrap regenerations + =15= semantic commits: =2/15= fully covered/doc-only, =11/15= partially audited, =2/15= untouched =09a9787= & =aeb8a52=).
-  - *Semantic Files & LOC*: =15/49= semantic =.ss= files audited across Rounds 1–4A covering =7,355 / 10,742= diff LOC (*68.5%*), with =13/23= PR #1507 ledger subjects sealed (=DET-2026-001=..=DET-2026-011=).
-  - *Exit Gate (Remaining 10 Round-4 Pareto Files)*: =ir-lift.ss= (838), =ir-env.ss= (479; Round 4B unconfirmed lead at lines 1583–1589), =core/type.ss= (338), =compiler/type.ss= (273), =core/system.ss= (221), =builtin.ssxi.ss= (174, commit =09a9787=), =ir-top.ss= (152), =expander/top.ss= (95, commit =aeb8a52=), =core/type-meta.ss= (95), =ir-method.ss= (69) -> =93.9% semantic LOC= and =15/15 (100%) semantic commits=.
-- *Strict 4-Repo Scheme-First Separation & Live 4-Gap Pipeline Closure (AITIA -> Marlin -> Weaver openai/gpt-6.1-terra)*:
-  - *=agentic-ai-lab=* (Generic Agentic Evidence Chain + Bi-Temporal Frontier Library): =modules/evidence-assessment/evidence-chain-frontier.ss= implements real stratified =gerbil-ascent= Datalog reconciliation, monotonic no-backtracking (=backtrack-violations=), strong refutation witness validation (=sha256:<64-hex>=), and quantitative progress/Exit-Gate burndown (=action-authorized?: #f=).
-  - *=marlin-agent-core=* (100% Scheme Composition + Thin Forwarding): =scheme/graph-engine/org-session-abi.ss= extracts embedded =#+begin_src json :evidence-chain-frontier= blocks and tool-receipt requested paths (=focusPaths= + quoted =workspace_search= subjects) to emit =evidence-chain-backtrack-forbidden= advisories; thin Rust =org_driver.rs= / =tool_executor.rs= transparently forward =evidenceChain= to AITIA and compact receipt envelopes to Scheme; =grpc_client.rs= raises configurable timeout to =300s= (=AITIA_GRPC_TIMEOUT_SECS=).
-  - *=deterministic-engineering-qnt=* (DE): Pure Deterministic Engineering domain Formal Library + Org Contracts + DE Sub-Agent Framework (=library/verification-flow/sub-agents.ss=) only; zero generic evidence-chain or runtime sandbox knobs in DE.
-  - *=lambda-aitia=* (Thin Deterministic Verifier): =bindings/commit-transport.ss= compacts Turn 2+ payloads (Gap 1); =modules/gitops/review-flow.ss= monotonically persists Quint/Lean discharged evidence and =evidenceChain= across sticky sessions (Gap 3) while enforcing server-side =evidence-chain-backtrack-forbidden= & =progressReview= (Gap 4); =repro_sandbox/gerbil_sut_runner.rs= adds content-addressed overlay caching + =core=/=expander=/=builtin.ssxi.ss= support (Gap 2; =actionAuthorized=false=).
+* Strict 4-Repo Scheme-First Separation
+- *=agentic-ai-lab=*: Generic evidence-chain, bi-temporal frontier reconciliation (=gerbil-ascent= Datalog), monotonic no-backtracking, strong refutation evidence validation, and finite exit-gate progress review library.
+- *=marlin-agent-core=*: Scheme POO composition over =agentic-ai-lab= (=scheme/tooling/frontier-policy.ss= resolving external =$AITIA_CASE_CACHE_DIR= / =prior-dossier-dirs=) + thin Rust transport/forwarding.
+- *=deterministic-engineering-qnt=*: Pure DE domain Formal Library, Org Contracts, anti-pollution gates, and DE Sub-Agent Framework — zero instance scan dossiers.
+- *=lambda-aitia=*: Thin deterministic verifier (=nono-kernel-block-net= sandbox, sticky Scheme session =review-flow.ss=, isolated =gerbil-sut= cached overlay runner, anti-text-oracle guard, =actionAuthorized=false=).

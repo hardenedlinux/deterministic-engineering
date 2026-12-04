@@ -3,7 +3,7 @@
 
 /**
  * Typed Gerbil Compiler Soundness, ASP Lens (`semantic-open-edb.v1`), and
- * `ir-pass-sequence` DAG Static Auditor (ADR 10.225 / PR #1507 Case).
+ * `ir-pass-sequence` DAG Static Auditor (ADR 10.225).
  *
  * Pure functional TypeScript (zero I/O, zero eval, PR04 zero hardcoded host paths).
  * Grounded in DE `compiler-soundness` catalog rules (`COMP-P1-*`, `COMP-P2-*`, `COMP-P4-*`),
@@ -522,7 +522,7 @@ export function auditGerbilCompilerSources(
       }
     }
 
-    // 7. COMP-P2-GERBIL-INIT-ESCAPE (DET-2026-008 V1): expander emitting non-nullable `(@type ...)`
+    // 7. COMP-P2-GERBIL-INIT-ESCAPE (custom-constructor annotation): expander emitting non-nullable `(@type ...)`
     // on dotted slot reads using only `!class-slot-nullable?` without checking `constructor-method`/`metaclass`.
     const slotTypeAnnRegex = /\(\s*if\s+\(\s*!class-slot-nullable\?\s+type\s+part\s*\)/g;
     let staMatch: RegExpExecArray | null;
@@ -541,7 +541,7 @@ export function auditGerbilCompilerSources(
       }
     }
 
-    // 8. COMP-P2-GERBIL-INIT-ESCAPE (DET-2026-008 V2): `bind-class-initializer!` skipping
+    // 8. COMP-P2-GERBIL-INIT-ESCAPE (protected initializer rebind): `bind-class-initializer!` skipping
     // declaration identity check when `(car declaration)` is `#f` on a protected initializer.
     const protRebindRegex = /\(\s*when\s+\(\s*and\s+\(\s*car\s+declaration\s*\)\s+\(\s*car\s+original\s*\)/g;
     let prMatch: RegExpExecArray | null;
@@ -559,7 +559,7 @@ export function auditGerbilCompilerSources(
       }
     }
 
-    // 9. COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS (DET-2026-009): method specializer lowering
+    // 9. COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS (pre-check specializer erasure): method specializer lowering
     // reflective `slot-set!` / `unchecked-slot-set!` into raw `%#struct-unchecked-set!`.
     const specWriteRegex = /\(\s*memq\s+name\s+'\(\s*[^)]*(?:slot-set!|unchecked-slot-set!)(?=[\s)])[^)]*\)\s*\)/g;
     let swMatch: RegExpExecArray | null;
@@ -576,7 +576,7 @@ export function auditGerbilCompilerSources(
       }
     }
 
-    // 10. COMP-P2-GERBIL-UNCHECKED-LOWERING (DET-2026-010): `(declare (not safe))` container
+    // 10. COMP-P2-GERBIL-UNCHECKED-LOWERING (unsafe container resize & cast): `(declare (not safe))` container
     // resize zero-growth fixed-point `(fxquotient (fx* 3 len) 2)` and bogus `:fixnum` casts
     // on pair elements extracted from generic `:vector` containers.
     if (/\(\s*declare\s+\(\s*not\s+safe\s*\)\s*\)/.test(stripped)) {
@@ -611,13 +611,13 @@ export function auditGerbilCompilerSources(
             file,
             line: lineNumberAt(stripped, defMatch.index),
             snippet: block.replace(/\s+/g, ' ').slice(0, 120),
-            detail: `Generic container helper \`${fnName}\` forces \`=> :fixnum\` on a pair element from \`vector-ref\`, causing PR #1507 -O1 flonum comparison inversion and wrong predicate constant-folding.`,
+            detail: `Generic container helper \`${fnName}\` forces \`=> :fixnum\` on a pair element from \`vector-ref\`, causing -O1 flonum comparison inversion and wrong predicate constant-folding.`,
           });
         }
       }
     }
 
-    // 11. API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS (DET-2026-011): opaque `#!void` negative prototype
+    // 11. API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS: opaque `#!void` negative prototype
     // cache hit forwarding bare `#f` to `do-instance` instead of preserving missing-method diagnostics.
     if (/__prototype-table-set![\s\S]*?#!void/.test(stripped)) {
       const negHitRegex = /\(\s*if\s+\(\s*void\?\s+([A-Za-z0-9_?!-]+)\s*\)\s*\(\s*do-instance\s+[^\s()]+\s+#f\b/g;
@@ -634,6 +634,113 @@ export function auditGerbilCompilerSources(
           detail: 'Negative prototype cache stores bare `#!void` and routes cached hits to `(do-instance descriptor #f obj)`, silently discarding the missing-method diagnostic emitted on the first failed `cast`.',
         });
       }
+    }
+
+    // 12. COMP-P2-GERBIL-UNCHECKED-LOWERING (SSXI sentinel return metadata):
+    // Non-nullable SSXI return declarations on R5RS/R7RS primitives that can return `#f` or `#!eof`.
+    const sentinelSsxiPrimitives: ReadonlyArray<{readonly name: string; readonly badRet: string; readonly sentinel: string}> = [
+      {name: 'string->number', badRet: 'number::t', sentinel: '#f'},
+      {name: 'digit-value', badRet: 'fixnum::t', sentinel: '#f'},
+      {name: 'get-environment-variable', badRet: 'string::t', sentinel: '#f'},
+      {name: 'read-bytevector', badRet: 'u8vector::t', sentinel: '#!eof'},
+      {name: 'read-bytevector!', badRet: 'fixnum::t', sentinel: '#!eof'},
+      {name: 'read-string', badRet: 'string::t', sentinel: '#!eof'},
+    ];
+    if (file.endsWith('.ssxi.ss') || /\(\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\s+[\[(]/.test(stripped)) {
+      for (const spec of sentinelSsxiPrimitives) {
+        const escapedName = spec.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escapedRet = spec.badRet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const entryRe = new RegExp(`\\(\\s*${escapedName}(?=[\\s\\[(])`, 'g');
+        let em: RegExpExecArray | null;
+        while ((em = entryRe.exec(stripped)) !== null) {
+          const end = findBalancedParenEnd(stripped, em.index);
+          const block = stripped.slice(em.index, end);
+          // Match a clause `((arg ...) <badRet> ...)` or single signature `(name (arg ...) <badRet> ...)`
+          const badClauseRe = new RegExp(`\\)\\s+${escapedRet}(?=[\\s)\\]])`);
+          if (badClauseRe.test(block) && !new RegExp(`\\(\\s*nullable\\s+${escapedRet}\\s*\\)`).test(block)) {
+            findings.push({
+              ruleId: 'COMP-P2-GERBIL-UNCHECKED-LOWERING',
+              severity: 'high',
+              file,
+              line: lineNumberAt(stripped, em.index),
+              snippet: block.replace(/\s+/g, ' ').slice(0, 120),
+              detail: `SSXI builtin \`${spec.name}\` declares non-nullable \`${spec.badRet}\` despite returning \`${spec.sentinel}\`, causing unsound \`-O1\` predicate constant-folding.`,
+            });
+          }
+        }
+      }
+    }
+
+    // 13. COMP-P2-GERBIL-UNCHECKED-LOWERING (nested method registration invalidation):
+    // Top-level-only `ir-collect-module-methods` using `default: ignore`, dropping nested
+    // `bind-method!` / `bind-class-initializer!` inside `let`/`when`/`def` so `-O1`
+    // devirtualizes constructors to stale initializers.
+    const modMethodsRe = /\(\s*defir-visitor\s+\(\s*ir-collect-module-methods\b/g;
+    let mmMatch: RegExpExecArray | null;
+    while ((mmMatch = modMethodsRe.exec(stripped)) !== null) {
+      const end = findBalancedParenEnd(stripped, mmMatch.index);
+      const block = stripped.slice(mmMatch.index, end);
+      if (
+        /\bdefault:\s+ignore\b/.test(block) &&
+        /\bbind-method!/.test(block) &&
+        !/\(\s*\(\s*(?:IRIf|IRBindingForm|IRLambda)\b/.test(block)
+      ) {
+        findings.push({
+          ruleId: 'COMP-P2-GERBIL-UNCHECKED-LOWERING',
+          severity: 'critical',
+          file,
+          line: lineNumberAt(stripped, mmMatch.index),
+          snippet: block.replace(/\s+/g, ' ').slice(0, 120),
+          detail: '`ir-collect-module-methods` uses `default: ignore` without invalidating nested `bind-method!`/`bind-class-initializer!` inside `let`/`when`/`def`, causing `-O1` stale constructor devirtualization.',
+        });
+      }
+    }
+  }
+
+  // 14. COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS (dual system class catalog coherence):
+  // Cross-file split-brain system class catalog (`defsystem-class-info` vs `system-class-catalog`) with conflicting predicates.
+  const legacyCatalog = new Map<string, {file: string; line: number; descriptor: string; predicate: string}>();
+  const typedCatalog = new Map<string, {file: string; line: number; descriptor: string; predicate: string}>();
+  for (const entry of files) {
+    const stripped = stripSchemeCommentsAndStrings(entry.source);
+    const legacyRe = /\(\s*defsystem-class-info\s+(:[A-Za-z0-9_-]+)\s+([^\s()]+::t)\s+\([^)]*\)\s+([^\s()]+)\s*\)/g;
+    let lm: RegExpExecArray | null;
+    while ((lm = legacyRe.exec(stripped)) !== null) {
+      legacyCatalog.set(lm[1]!, {
+        file: entry.file,
+        line: lineNumberAt(stripped, lm.index),
+        descriptor: lm[2]!,
+        predicate: lm[3]!,
+      });
+    }
+    const sysBlockRe = /\(\s*defsystem-types\s+system-class-catalog\b/g;
+    let sbm: RegExpExecArray | null;
+    while ((sbm = sysBlockRe.exec(stripped)) !== null) {
+      const end = findBalancedParenEnd(stripped, sbm.index);
+      const block = stripped.slice(sbm.index, end);
+      const typedRe = /\(\s*(:[A-Za-z0-9_-]+)\s+([^\s()]+::t)\s+([^\s()]+)\s+\([^)]*\)\s*\)/g;
+      let tm: RegExpExecArray | null;
+      while ((tm = typedRe.exec(block)) !== null) {
+        typedCatalog.set(tm[1]!, {
+          file: entry.file,
+          line: lineNumberAt(stripped, sbm.index + tm.index),
+          descriptor: tm[2]!,
+          predicate: tm[3]!,
+        });
+      }
+    }
+  }
+  for (const [id, legacy] of legacyCatalog.entries()) {
+    const typed = typedCatalog.get(id);
+    if (typed && legacy.descriptor === typed.descriptor && legacy.predicate !== typed.predicate) {
+      findings.push({
+        ruleId: 'COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS',
+        severity: 'high',
+        file: legacy.file,
+        line: legacy.line,
+        snippet: `${id} (${legacy.descriptor}): legacy=${legacy.predicate} vs system-catalog=${typed.predicate}`,
+        detail: `Split-brain system class catalog for \`${id}\`: legacy \`defsystem-class-info\` checks \`${legacy.predicate}\` while \`${typed.file}:${typed.line}\` binds \`${typed.predicate}\` (enables -O1 predicate folding contradiction or #!unbound crash).`,
+      });
     }
   }
 

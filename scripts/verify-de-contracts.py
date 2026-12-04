@@ -14,6 +14,7 @@ Mechanically validates 4-way conformance across:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -269,16 +270,62 @@ def main() -> int:
     if not req_props or not req_sections or len(req_pillars) != 9:
         errors.append("org-dossier-contract.org: incomplete required properties/sections/PR01-PR09 declarations")
 
-    # 4. Optional dossier validation
+    # 3b. Anti-pollution gate: keep DE a pure reusable formal library (no target scan cases or DET-* dossiers).
+    # Instance dossiers MUST live outside DE under $AITIA_CASE_CACHE_DIR (default ~/.cache/aitia/cases/<case>/dossiers)
+    # or in a dedicated external audit-cases repository.
+    forbidden_cases_dir = repo_root / "docs" / "20-29-cases"
+    if forbidden_cases_dir.exists():
+        errors.append(
+            "ANTI_POLLUTION: `docs/20-29-cases/` is forbidden inside the DE library repo; "
+            "store audit cases externally under $AITIA_CASE_CACHE_DIR (~/.cache/aitia/cases/<case>/) "
+            "or a dedicated cases repo"
+        )
+
+    skip_dirs = {".git", ".lake", ".gerbil", "node_modules", "target", ".devenv", ".direnv", "__pycache__"}
+    det_file_re = re.compile(r"^DET-[0-9]{4}-[0-9]{3,}.*\.org$")
+    for cur_root, dirs, files in os.walk(repo_root):
+        dirs[:] = sorted(d for d in dirs if d not in skip_dirs)
+        cur_path = Path(cur_root)
+        for fname in sorted(files):
+            if not fname.endswith(".org"):
+                continue
+            fpath = cur_path / fname
+            rel = fpath.relative_to(repo_root)
+            if det_file_re.match(fname):
+                errors.append(
+                    f"ANTI_POLLUTION: detection dossier `{rel}` must not live inside the DE library repo "
+                    "(move to $AITIA_CASE_CACHE_DIR/<case>/dossiers/ or an external cases repo)"
+                )
+                continue
+            head = fpath.read_text(encoding="utf-8", errors="ignore")[:1024]
+            if re.search(r"^\s*:CONTRACT_ID:\s*de\.detection-dossier\.v1\s*$", head, re.M):
+                errors.append(
+                    f"ANTI_POLLUTION: `{rel}` declares instance `:CONTRACT_ID: de.detection-dossier.v1` "
+                    "inside the DE library repo (store outside DE and validate via `--dossiers <external-dir>`)"
+                )
+
+    # 4. Optional external dossier validation
     dossiers_checked = 0
     if args.dossiers is not None:
-        for f in sorted(args.dossiers.glob("*.org")):
-            dossiers_checked += 1
-            errors.extend(
-                validate_dossier_file(
-                    f, rules, subdomains, de_modules, req_props, allowed_statuses, req_sections, req_pillars, det_re
-                )
+        resolved_root = repo_root.resolve()
+        resolved_dossiers = args.dossiers.expanduser().resolve()
+        try:
+            resolved_dossiers.relative_to(resolved_root)
+            errors.append(
+                f"ANTI_POLLUTION: --dossiers `{args.dossiers}` resolves inside the DE library repo; "
+                "pass an external cache or cases-repo path (e.g. ~/.cache/aitia/cases/<case>/dossiers)"
             )
+        except ValueError:
+            if not resolved_dossiers.is_dir():
+                errors.append(f"--dossiers path `{args.dossiers}` does not exist or is not a directory")
+            else:
+                for f in sorted(resolved_dossiers.glob("*.org")):
+                    dossiers_checked += 1
+                    errors.extend(
+                        validate_dossier_file(
+                            f, rules, subdomains, de_modules, req_props, allowed_statuses, req_sections, req_pillars, det_re
+                        )
+                    )
 
     if errors:
         print(f"DE_CONTRACTS_FAILED ({len(errors)} errors):", file=sys.stderr)

@@ -39,6 +39,9 @@ module CompilerIntrinsicIdentityAndPairedLowering {
     | ResizeFixedPointOob
     | BogusNarrowingCastFlip
     | NegativeCacheDiagnosticErased
+    | UnsoundNonNullableReturnFold
+    | StaleNestedMethodDevirt
+    | SplitBrainCatalogFold
 
   var origin: BindingOrigin
   var emittedNameCollides: bool
@@ -77,6 +80,15 @@ module CompilerIntrinsicIdentityAndPairedLowering {
   val NoNegativeCacheDiagnosticLoss: bool =
     decision != NegativeCacheDiagnosticErased
 
+  val NoUnsoundNonNullableReturnFold: bool =
+    decision != UnsoundNonNullableReturnFold
+
+  val NoStaleNestedMethodDevirt: bool =
+    decision != StaleNestedMethodDevirt
+
+  val NoSplitBrainCatalogPredicate: bool =
+    decision != SplitBrainCatalogFold
+
   val AllCompilerCoherenceInvariants: bool =
     and {
       NoUserProcedureHijack,
@@ -86,6 +98,9 @@ module CompilerIntrinsicIdentityAndPairedLowering {
       NoPreCheckSpecializerWriteErasure,
       NoUnsafeResizeStallOrBogusCast,
       NoNegativeCacheDiagnosticLoss,
+      NoUnsoundNonNullableReturnFold,
+      NoStaleNestedMethodDevirt,
+      NoSplitBrainCatalogPredicate,
     }
 
   action init = all {
@@ -291,8 +306,8 @@ module CompilerIntrinsicIdentityAndPairedLowering {
   action stepPostBindLetrecBug =
     letrecLazySiblingAndBodyWrite(true)
 
-  // Action 5 (DET-2026-009): Early method specializer pass (`ir-spec.ss` before
-  // `ir-check-reference-access!`) rewriting reflective slot writes to raw unchecked stores.
+  // Action 5 (Family 5 — Pre-check specializer write erasure): early method specializer pass
+  // running before reference-access checking rewrites reflective slot writes to raw unchecked stores.
   action specializeMethodReflectiveWrite(earlyPassBlocksWrites: bool, downstreamCheckerActive: bool): bool = all {
     origin' = origin,
     emittedNameCollides' = emittedNameCollides,
@@ -316,8 +331,8 @@ module CompilerIntrinsicIdentityAndPairedLowering {
       },
   }
 
-  // Action 6 (DET-2026-010): Unchecked `(declare (not safe))` container resize
-  // fixed-point stall (`(3 * 1) / 2 = 1 <= 1`) and bogus `:fixnum` narrowing cast on reals.
+  // Action 6 (Family 6 — Unsafe container resize stall & bogus narrowing cast): unchecked
+  // `(declare (not safe))` fixed-point stall (`(3 * 1) / 2 = 1 <= 1`) and bogus `:fixnum` cast on reals.
   action unsafeContainerResizeAndCast(len: int, reqIdx: int, useStrictGrowth: bool, bogusFixnumCast: bool): bool = all {
     origin' = origin,
     emittedNameCollides' = emittedNameCollides,
@@ -367,8 +382,8 @@ module CompilerIntrinsicIdentityAndPairedLowering {
   run bogusFixnumCastViolatesSafetyTest =
     init.then(stepBogusFixnumCastFlip).expect(not(NoUnsafeResizeStallOrBogusCast))
 
-  // Action 7 (DET-2026-011): Negative-lookup prototype cache (`#!void` sentinel)
-  // collapsing repeated strict `cast` failures to a generic error without missing-method diagnostic.
+  // Action 7 (Family 7 — Negative-cache diagnostic erasure): opaque `#!void` negative prototype
+  // cache hit collapsing repeated strict `cast` failures to a generic error without missing-method diagnostic.
   action lookupNegativeCacheDiagnostic(isStrictCast: bool, cacheStoresReason: bool, recomputeOnStrictHit: bool): bool = all {
     origin' = origin,
     emittedNameCollides' = emittedNameCollides,
@@ -406,4 +421,119 @@ module CompilerIntrinsicIdentityAndPairedLowering {
 
   run negativeCacheDiagnosticLossViolatesSafetyTest =
     init.then(stepNegativeCacheDiagnosticLoss).expect(not(NoNegativeCacheDiagnosticLoss))
+
+  // Action 8 (Family 8 — Non-nullable sentinel return metadata): builtin SSXI return-type declaration
+  // omitting `#f`/`#!eof` sentinel on fallible R5RS/R7RS primitives,
+  // causing `-O1` predicate constant-folding divergence.
+  action checkSsxiReturnMetadata(runtimeCanReturnSentinel: bool, ssxiDeclaresNullableOrTop: bool): bool = all {
+    origin' = origin,
+    emittedNameCollides' = emittedNameCollides,
+    layerInlineGuard' = layerInlineGuard,
+    layerRuntimeRefGuard' = layerRuntimeRefGuard,
+    layerEffectGuard' = layerEffectGuard,
+    runtimeMinLayoutChecked' = runtimeMinLayoutChecked,
+    optimizerMinLayoutChecked' = optimizerMinLayoutChecked,
+    requestedWords' = requestedWords,
+    minLayoutWords' = minLayoutWords,
+    slotOffsetFound' = slotOffsetFound,
+    reflectiveTargetIsTypedConst' = reflectiveTargetIsTypedConst,
+    lazyFact' = lazyFact,
+    letrecPreBound' = letrecPreBound,
+    decision' =
+      if (runtimeCanReturnSentinel and not(ssxiDeclaresNullableOrTop)) {
+        UnsoundNonNullableReturnFold
+      } else {
+        LowerBuiltinSafe
+      },
+  }
+
+  action stepUnsoundNonNullableSsxiReturn =
+    checkSsxiReturnMetadata(true, false)
+
+  run defendedSsxiReturnMetadataTest =
+    init
+      .then(checkSsxiReturnMetadata(false, false))
+      .then(checkSsxiReturnMetadata(true, true))
+      .expect(AllCompilerCoherenceInvariants)
+
+  run unsoundNonNullableSsxiReturnViolatesSafetyTest =
+    init.then(stepUnsoundNonNullableSsxiReturn).expect(not(NoUnsoundNonNullableReturnFold))
+
+  // Action 9 (Family 9 — Unsound top-level-only method registration collection):
+  // skipping nested `bind-method!`/`bind-class-initializer!` inside `let`/`when`/`def`,
+  // leaving bare symbols that `-O1` devirtualizes to stale initializers.
+  action collectModuleMethodRegistration(hasNestedBindMethod: bool, nestedInvalidatesAsRebindable: bool, preservesNameOnRebind: bool): bool = all {
+    origin' = origin,
+    emittedNameCollides' = emittedNameCollides,
+    layerInlineGuard' = layerInlineGuard,
+    layerRuntimeRefGuard' = layerRuntimeRefGuard,
+    layerEffectGuard' = layerEffectGuard,
+    runtimeMinLayoutChecked' = runtimeMinLayoutChecked,
+    optimizerMinLayoutChecked' = optimizerMinLayoutChecked,
+    requestedWords' = requestedWords,
+    minLayoutWords' = minLayoutWords,
+    slotOffsetFound' = slotOffsetFound,
+    reflectiveTargetIsTypedConst' = reflectiveTargetIsTypedConst,
+    lazyFact' = lazyFact,
+    letrecPreBound' = letrecPreBound,
+    decision' =
+      if (hasNestedBindMethod and not(nestedInvalidatesAsRebindable)) {
+        StaleNestedMethodDevirt
+      } else if (hasNestedBindMethod and not(preservesNameOnRebind)) {
+        RejectSafely
+      } else {
+        LowerBuiltinSafe
+      },
+  }
+
+  action stepStaleNestedMethodDevirt =
+    collectModuleMethodRegistration(true, false, true)
+
+  run defendedNestedMethodInvalidationTest =
+    init
+      .then(collectModuleMethodRegistration(false, false, true))
+      .then(collectModuleMethodRegistration(true, true, true))
+      .expect(AllCompilerCoherenceInvariants)
+
+  run staleNestedMethodDevirtViolatesSafetyTest =
+    init.then(stepStaleNestedMethodDevirt).expect(not(NoStaleNestedMethodDevirt))
+
+  // Action 10 (Family 10 — Split-brain system class catalog predicates):
+  // dual type catalogs admitting a value via a broader expander predicate while `-O1`
+  // folds a narrower optimizer predicate to `#t` (or calls an unbound predicate).
+  action checkDualCatalogPredicate(expanderAdmitsValue: bool, optimizerPredicateHolds: bool, predicateBound: bool): bool = all {
+    origin' = origin,
+    emittedNameCollides' = emittedNameCollides,
+    layerInlineGuard' = layerInlineGuard,
+    layerRuntimeRefGuard' = layerRuntimeRefGuard,
+    layerEffectGuard' = layerEffectGuard,
+    runtimeMinLayoutChecked' = runtimeMinLayoutChecked,
+    optimizerMinLayoutChecked' = optimizerMinLayoutChecked,
+    requestedWords' = requestedWords,
+    minLayoutWords' = minLayoutWords,
+    slotOffsetFound' = slotOffsetFound,
+    reflectiveTargetIsTypedConst' = reflectiveTargetIsTypedConst,
+    lazyFact' = lazyFact,
+    letrecPreBound' = letrecPreBound,
+    decision' =
+      if (not(predicateBound) or (expanderAdmitsValue and not(optimizerPredicateHolds))) {
+        SplitBrainCatalogFold
+      } else if (expanderAdmitsValue) {
+        LowerBuiltinSafe
+      } else {
+        RejectSafely
+      },
+  }
+
+  action stepSplitBrainSequenceBoxFold =
+    checkDualCatalogPredicate(true, false, true)
+
+  run defendedDualCatalogPredicateTest =
+    init
+      .then(checkDualCatalogPredicate(false, false, true))
+      .then(checkDualCatalogPredicate(true, true, true))
+      .expect(AllCompilerCoherenceInvariants)
+
+  run splitBrainSequenceBoxFoldViolatesSafetyTest =
+    init.then(stepSplitBrainSequenceBoxFold).expect(not(NoSplitBrainCatalogPredicate))
 }

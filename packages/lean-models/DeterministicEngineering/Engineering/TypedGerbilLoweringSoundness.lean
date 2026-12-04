@@ -9,18 +9,18 @@ import LeanPoo.Proof.Reuse
 import DeterministicEngineering.Core.Transport
 
 /-!
-# Typed Gerbil PR #1507 Unchecked Lowering, Footprint Transport & Aeneas TCB Soundness
+# Typed Gerbil Unchecked Lowering, Footprint Transport & Aeneas TCB Soundness
 
 Built strictly on **Lean 4 core + `LeanPoo`** (ZERO Mathlib, ZERO Cedar dependency).
 Formalizes the structural isomorphism between:
 - **Aeneas** (`rustc MIR -> Charon LLBC -> OCaml -> Lean 4`), where compiler-checked
   ownership/borrowing invariants form the TCB for pure functional Lean 4 verification, and
-- **Typed Gerbil PR #1507** (`v0.19-typed-gerbil`), where `IRConstruction`, `IRLazyFlow`,
+- **Typed Gerbil** (`v0.19`), where `IRConstruction`, `IRLazyFlow`,
   `IRFootprints`, `ir-guards`, `IRSSXICodec`, and `gambit.ss` discharge proof obligations
   before emitting C-level unsafe Gambit primitives (`##unchecked-structure-ref/set!`,
   `IRCallUnchecked`, `(declare (not safe))`).
 
-Machine-checked theorems (22):
+Machine-checked theorems (28):
 1. `unchecked_lowering_soundness_iff` — exact sound & complete characterization of safe unchecked lowering
 2. `unsealed_object_blocks_unchecked_lowering` — unsealed receiver or uninitialized `#f` slot blocks lowering
 3. `stale_offset_or_rebind_blocks_specialization` — C3 child offset drift or `rebind: #t` blocks static specialization
@@ -32,17 +32,23 @@ Machine-checked theorems (22):
 9. `baselineTypedIrCertified` — baseline typed IR certification witness
 10. `disjoint_footprint_call_transports_type_certificate` — 1-line `Core.Transport` Frame Rule proof reuse
 11. `intersecting_alias_write_invalidates_type_certificate` — 1-line `Core.Transport` negative control
-12. `all_passes_require_admitted_identity_for_unnamespaced_safety` — Round 1/2 bare-name confusion across passes (`DET-2026-001/002/004/005`)
-13. `paired_lowering_refines_runtime_allocator_bounds` — Round 2 paired lowering & `make-object` bounds (`DET-2026-003/007`)
-14. `reflective_slot_op_requires_offset_and_contract` — Round 2 reflective MOP `#f`-offset/contract bypass (`DET-2026-006/007`)
-15. `binding_form_lazy_flow_preserves_sibling_init` — Round 1/2 `letrec`/`letrec*` lazy flow (`DET-2026-002`)
-16. `custom_ctor_annotation_and_rebind_sound_iff` — Round 3 custom `constructor:`/`metaclass:` `@type` escape & protected `#f` rebind (`DET-2026-008`)
-17. `early_specializer_erasure_breaks_downstream_checker` — Round 3 pre-check `ir-spec` reflective write erasure (`DET-2026-009`)
-18. `pqueue_old_resize_stalls_at_len_one` — Round 3 `pqueue` `(3 * 1) / 2 < 2` zero-growth stall (`DET-2026-010`)
-19. `pqueue_strict_growth_in_bounds` — Round 3 strict growth bound `sz1 < max (sz1 + 1) (len + len / 2)` (`DET-2026-010`)
-20. `bogus_fixnum_cast_breaks_real_priority_order` — Round 3 bogus `=> :fixnum` flonum comparison flip (`DET-2026-010`)
-21. `negative_cache_preserves_diagnostic_iff` — Round 4 negative-cache strict-cast diagnostic preservation (`DET-2026-011`)
-22. `sentinel_negative_cache_drops_diagnostic_on_strict_cast` — Round 4 bare `#!void` negative-cache countermodel (`DET-2026-011`)
+12. `all_passes_require_admitted_identity_for_unnamespaced_safety` — bare-name intrinsic confusion across `N` compiler passes
+13. `paired_lowering_refines_runtime_allocator_bounds` — paired runtime/optimizer allocator layout bounds
+14. `reflective_slot_op_requires_offset_and_contract` — reflective MOP `#f`-offset and slot contract enforcement
+15. `binding_form_lazy_flow_preserves_sibling_init` — mutual `letrec`/`letrec*` lazy write-once flow ordering
+16. `custom_ctor_annotation_and_rebind_sound_iff` — custom `constructor:`/`metaclass:` `@type` widening & protected initializer rebind identity
+17. `early_specializer_erasure_breaks_downstream_checker` — pre-check method specializer reflective write erasure
+18. `pqueue_old_resize_stalls_at_len_one` — `(3 * 1) / 2 < 2` zero-growth resize stall counterexample
+19. `pqueue_strict_growth_in_bounds` — strict container growth bound `sz1 < max (sz1 + 1) (len + len / 2)`
+20. `bogus_fixnum_cast_breaks_real_priority_order` — unsound narrowing `:fixnum` cast on non-fixnum real values
+21. `negative_cache_preserves_diagnostic_iff` — negative-cache strict-cast diagnostic preservation
+22. `sentinel_negative_cache_drops_diagnostic_on_strict_cast` — bare `#!void` negative-cache countermodel
+23. `ssxi_return_sound_iff` — SSXI builtin return-type soundness for `#f`/`#!eof`-returning primitives
+24. `non_nullable_ssxi_sentinel_countermodel` — non-nullable SSXI return countermodel
+25. `nested_method_devirt_sound_iff` — nested method registration invalidation & two-pass collector idempotency
+26. `default_ignore_nested_bind_method_countermodel` — top-level-only `default: ignore` stale devirtualization countermodel
+27. `dual_catalog_coherent_iff` — dual system-class catalog predicate coherence
+28. `sequence_box_and_unbound_dssl_countermodels` — split-brain catalog predicate & unbound predicate countermodels
 -/
 
 namespace DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
@@ -50,7 +56,7 @@ namespace DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
 open DeterministicEngineering.Core.Transport
 open LeanPoo.Functional.ObjectContract
 
-/-! ## Section 1: PR #1507 Unchecked Lowering & Cross-Module SSXI Soundness -/
+/-! ## Section 1: Unchecked Lowering & Cross-Module SSXI Soundness -/
 
 section UncheckedLoweringSoundness
 
@@ -535,12 +541,11 @@ theorem binding_form_lazy_flow_preserves_sibling_init
 
 end IntrinsicIdentityPairedLoweringAndReflectiveSafety
 
-/-! ## Section 5: Round-3 Soundness — Custom-Constructor Annotations, Pre-Check Erasure & Strict Heap Growth -/
+/-! ## Section 5: Custom-Constructor Annotations, Pre-Check Erasure & Strict Container Growth -/
 
 section RoundThreeSoundness
 
-/-- Custom-constructor / metaclass dotted slot read (`contract.ss` + `ir-type.ss`)
-    and protected constructor rebinding (`mop.ss`). -/
+/-- Custom-constructor / metaclass dotted slot read and protected constructor rebinding. -/
 structure CustomCtorSlotPolicy where
   hasCustomCtorOrMetaclass : Bool
   hasVerifiedSlotObligations : Bool
@@ -553,7 +558,7 @@ def safeCustomCtorAnnotationAndRebind (p : CustomCtorSlotPolicy) : Bool :=
   (!p.hasCustomCtorOrMetaclass || p.hasVerifiedSlotObligations || p.widenedToNullable) &&
   (!p.protectedInitializerInstalled || p.rebindHasVerifiedIdentity)
 
-/-- **Theorem 15 (`DET-2026-008` — Unproved Custom-Constructor Annotation & Protected Rebind)**:
+/-- **Theorem 15 (Unproved Custom-Constructor Annotation & Protected Rebind)**:
     A dotted `(@type T)` slot read and initializer rebind are sound iff:
     (1) any custom-`constructor:`/`metaclass:` class either has verified `IRConstruction`
         slot obligations or widens the slot read to `nullable`, AND
@@ -569,8 +574,7 @@ theorem custom_ctor_annotation_and_rebind_sound_iff (p : CustomCtorSlotPolicy) :
     cases hc <;> cases hv <;> cases wn <;> cases hp <;> cases hr <;>
       simp [safeCustomCtorAnnotationAndRebind]
 
-/-- Pass-ordering model for early method specialization (`ir-spec.ss` at `ir-optimize.ss:174`)
-    versus downstream access checking (`ir-check-reference-access!` at `ir-optimize.ss:245`). -/
+/-- Pass-ordering model for early method specialization versus downstream access checking. -/
 structure SpecializerPassOrder where
   earlyPassStage : Nat
   accessCheckStage : Nat
@@ -584,7 +588,7 @@ def reflectiveWritePreservedForAccessCheck (o : SpecializerPassOrder) : Bool :=
     o.targetMayBeContractedOrSubclassed &&
     decide (o.earlyPassStage < o.accessCheckStage))
 
-/-- **Theorem 16 (`DET-2026-009` — Pre-Check Specializer Write Erasure)**:
+/-- **Theorem 16 (Pre-Check Specializer Write Erasure)**:
     Whenever an early specialization pass (`earlyPassStage < accessCheckStage`) rewrites a
     reflective write on a potentially contracted or subclassed slot into an unchecked store,
     pass-DAG soundness is violated *independently of* `downstreamCheckerSound = true`. -/
@@ -596,8 +600,8 @@ theorem early_specializer_erasure_breaks_downstream_checker
     reflectiveWritePreservedForAccessCheck o = false := by
   simp [reflectiveWritePreservedForAccessCheck, hRew, hSub, hStage]
 
-/-- **Theorem 17 (`DET-2026-010` — Unbounded Strict Heap Growth & Narrowing Cast)**:
-    The original `pqueue.ss:179` formula `(3 * len) / 2` stalls at `1 < 2` for `len = 1`,
+/-- **Theorem 17 (Unbounded Strict Container Growth & Narrowing Cast)**:
+    The `(3 * len) / 2` resize formula stalls at `1 < 2` for `len = 1`,
     whereas the overflow-safe formula `max (sz1 + 1) (len + len / 2)` strictly exceeds
     every index `sz1 : Nat`, ensuring `(vector-set! new sz1 ...)` is universally in bounds. -/
 theorem pqueue_old_resize_stalls_at_len_one : (3 * 1) / 2 < 2 := by
@@ -619,11 +623,11 @@ theorem bogus_fixnum_cast_breaks_real_priority_order
 
 end RoundThreeSoundness
 
-/-! ## Section 6: Round-4 Soundness — Negative-Cache Diagnostic Contract Preservation (`DET-2026-011`) -/
+/-! ## Section 6: Negative-Cache Diagnostics, SSXI Sentinels, Nested Method Collection & Dual-Catalog Coherence -/
 
 section RoundFourSoundness
 
-/-- Models negative-lookup memoization for runtime interface casts (`src/gerbil/runtime/interface.ss`).
+/-- Models negative-lookup memoization for runtime interface casts.
     On a cold miss, strict `cast` reports the structured missing-method diagnostic; on a cached
     negative hit, diagnostic parity holds iff non-strict `try-cast` needs no diagnostic, OR the
     negative cache stores the structured failure cause, OR strict `cast` invokes the diagnostic path. -/
@@ -636,7 +640,7 @@ structure NegativeCachePolicy where
 def negativeCachePreservesDiagnostic (p : NegativeCachePolicy) : Bool :=
   !p.isStrictCast || p.cacheStoresReason || p.recomputesOnStrictHit
 
-/-- **Theorem 21 (`DET-2026-011` — Negative-Cache Diagnostic Parity)**:
+/-- **Theorem 21 (Negative-Cache Diagnostic Parity)**:
     A negative-lookup cache preserves first-miss failure diagnostics iff either the caller
     is non-strict (`try-cast`), the cache retains structured failure metadata, or strict
     `cast` recomputes/recovers the failure diagnostic on hit. -/
@@ -649,7 +653,7 @@ theorem negative_cache_preserves_diagnostic_iff (p : NegativeCachePolicy) :
     cases strict <;> cases stored <;> cases recomp <;>
       simp [negativeCachePreservesDiagnostic]
 
-/-- **Theorem 22 (`DET-2026-011` Countermodel — Bare `#!void` Sentinel Erasure)**:
+/-- **Theorem 22 (Countermodel — Bare `#!void` Sentinel Erasure)**:
     Caching only an opaque sentinel (`cacheStoresReason = false`) while bypassing
     `do-prototype` on strict `cast` (`recomputesOnStrictHit = false`) ALWAYS violates
     diagnostic parity. -/
@@ -657,6 +661,98 @@ theorem sentinel_negative_cache_drops_diagnostic_on_strict_cast :
     negativeCachePreservesDiagnostic
       { isStrictCast := true, cacheStoresReason := false, recomputesOnStrictHit := false } = false := by
   rfl
+
+/-- Models SSXI builtin return-type soundness:
+    a primitive whose runtime semantics may yield `#f` or `#!eof` may only have its
+    result predicate folded away at `-O1` when the SSXI contract widens to `nullable`/`t::t`. -/
+structure SsxiReturnContract where
+  runtimeMayReturnSentinel : Bool
+  ssxiIncludesSentinel : Bool
+  deriving DecidableEq, Repr
+
+def ssxiReturnSound (c : SsxiReturnContract) : Bool :=
+  !c.runtimeMayReturnSentinel || c.ssxiIncludesSentinel
+
+/-- **Theorem 23 (SSXI Sentinel Return-Type Soundness)**:
+    Optimizing `-O1` predicate elimination on a builtin call preserves `-O0` semantics
+    iff every runtime `#f`/`#!eof` sentinel is admitted by the SSXI return declaration. -/
+theorem ssxi_return_sound_iff (c : SsxiReturnContract) :
+    ssxiReturnSound c = true ↔
+      (c.runtimeMayReturnSentinel = true → c.ssxiIncludesSentinel = true) := by
+  cases c with
+  | mk maySent inclSent =>
+    cases maySent <;> cases inclSent <;> simp [ssxiReturnSound]
+
+/-- **Theorem 24 (Countermodel — Non-Nullable Sentinel Return Declaration)**:
+    Declaring a strictly non-nullable return (`ssxiIncludesSentinel = false`) on a
+    `#f`/`#!eof`-returning primitive ALWAYS breaks `-O1` predicate folding soundness. -/
+theorem non_nullable_ssxi_sentinel_countermodel :
+    ssxiReturnSound { runtimeMayReturnSentinel := true, ssxiIncludesSentinel := false } = false := by
+  rfl
+
+/-- Models module-level vs. nested `bind-method!` / `bind-class-initializer!` collection
+    and two-pass collector idempotency. -/
+structure MethodCollectionPolicy where
+  hasNestedRegistration : Bool
+  nestedMarksRebindable : Bool
+  twoPassPreservesName : Bool
+  deriving DecidableEq, Repr
+
+def devirtualizationSafe (p : MethodCollectionPolicy) : Bool :=
+  (!p.hasNestedRegistration || p.nestedMarksRebindable) && p.twoPassPreservesName
+
+/-- **Theorem 25 (Nested Method Registration Invalidation & Idempotency)**:
+    Constructor/method devirtualization across the two-pass collector is sound and free
+    of spurious duplicate-method errors iff every nested `bind-method!`/`bind-class-initializer!`
+    inside `let`/`when`/`lambda` poisons `(owner, selector)` as rebindable (`[name]`) AND
+    re-running top-level collection preserves the recorded implementation name. -/
+theorem nested_method_devirt_sound_iff (p : MethodCollectionPolicy) :
+    devirtualizationSafe p = true ↔
+      ((p.hasNestedRegistration = true → p.nestedMarksRebindable = true) ∧
+       p.twoPassPreservesName = true) := by
+  cases p with
+  | mk hasN marksR presN =>
+    cases hasN <;> cases marksR <;> cases presN <;> simp [devirtualizationSafe]
+
+/-- **Theorem 26 (Countermodel — `default: ignore` Stale Devirtualization)**:
+    Ignoring nested registrations (`nestedMarksRebindable = false`) when a `let`/`when`/`def`
+    calls `bind-method!` ALWAYS allows `-O1` to devirtualize to a stale initializer. -/
+theorem default_ignore_nested_bind_method_countermodel :
+    devirtualizationSafe
+      { hasNestedRegistration := true, nestedMarksRebindable := false, twoPassPreservesName := true } = false := by
+  rfl
+
+/-- Models dual-catalog predicate coherence:
+    the expander contract guard must be at least as strong as the optimizer's
+    type-descriptor predicate, and the emitted guard predicate must be bound at runtime. -/
+structure DualCatalogEntry where
+  predicateBoundAtRuntime : Bool
+  expanderAdmits : Bool
+  optimizerPredicateHolds : Bool
+  deriving DecidableEq, Repr
+
+def dualCatalogCoherent (e : DualCatalogEntry) : Bool :=
+  e.predicateBoundAtRuntime && (!e.expanderAdmits || e.optimizerPredicateHolds)
+
+/-- **Theorem 27 (Split-Brain System Class Catalog Coherence)**:
+    Constant-folding the optimizer's predicate after an entry check is sound iff
+    the entry predicate is bound at runtime and every value it admits satisfies the
+    optimizer predicate (`expanderAdmits → optimizerPredicateHolds`). -/
+theorem dual_catalog_coherent_iff (e : DualCatalogEntry) :
+    dualCatalogCoherent e = true ↔
+      e.predicateBoundAtRuntime = true ∧
+      (e.expanderAdmits = true → e.optimizerPredicateHolds = true) := by
+  cases e with
+  | mk bound exp opt =>
+    cases bound <;> cases exp <;> cases opt <;> simp [dualCatalogCoherent]
+
+/-- **Theorem 28 (Countermodels — Broader Entry Predicate & Unbound Predicate)**:
+    (a) `expanderAdmits = true` with `optimizerPredicateHolds = false` violates coherence;
+    (b) an unbound entry predicate (`predicateBoundAtRuntime = false`) violates coherence unconditionally. -/
+theorem sequence_box_and_unbound_dssl_countermodels :
+    dualCatalogCoherent { predicateBoundAtRuntime := true, expanderAdmits := true, optimizerPredicateHolds := false } = false ∧
+    dualCatalogCoherent { predicateBoundAtRuntime := false, expanderAdmits := false, optimizerPredicateHolds := false } = false := by
+  exact ⟨rfl, rfl⟩
 
 end RoundFourSoundness
 

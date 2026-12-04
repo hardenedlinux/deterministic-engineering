@@ -9,7 +9,7 @@ import {
   partitionGerbilPrFiles,
 } from '../src/gerbil-compiler-soundness-audit.ts';
 
-describe('Gerbil Compiler Soundness, ASP Lens & Pass-DAG Static Auditor (10.225 / PR #1507)', () => {
+describe('Gerbil Compiler Soundness, ASP Lens & Pass-DAG Static Auditor (ADR 10.225)', () => {
   test('M1 bootstrap noise filter separates generated src/bootstrap/** from semantic compiler sources', () => {
     const part = partitionGerbilPrFiles([
       'src/bootstrap/gerbil/compiler/gambit.scm',
@@ -117,7 +117,7 @@ describe('Gerbil Compiler Soundness, ASP Lens & Pass-DAG Static Auditor (10.225 
     expect(ruleIds.has('COMP-P4-COMPILER-ESCAPE-HATCH')).toBe(true);
   });
 
-  test('detects Round 1/2 compiler & MOP patterns (intrinsic bare-name confusion, reflective #f-offset/field-slot mismatch, unguarded make-object)', () => {
+  test('detects intrinsic bare-name confusion, reflective #f-offset/field-slot mismatch, and unguarded make-object', () => {
     const buggy = auditGerbilCompilerSources([
       {
         file: 'src/gerbil/compiler/sample-intrinsic.ss',
@@ -191,7 +191,7 @@ describe('Gerbil Compiler Soundness, ASP Lens & Pass-DAG Static Auditor (10.225 
     expect(fixed.findings).toHaveLength(0);
   });
 
-  test('detects Round 3 patterns (custom-ctor @type escape, protected #f rebind, pre-check ir-spec write lowering, unsafe container resize stall & bogus :fixnum casts)', () => {
+  test('detects custom-ctor @type escape, protected #f rebind, pre-check ir-spec write lowering, unsafe resize stall & bogus :fixnum casts', () => {
     const buggy = auditGerbilCompilerSources([
       {
         file: 'src/gerbil/core/sample-contract.ss',
@@ -283,7 +283,7 @@ describe('Gerbil Compiler Soundness, ASP Lens & Pass-DAG Static Auditor (10.225 
     expect(fixed.findings).toHaveLength(0);
   });
 
-  test('detects Round 4 API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS (DET-2026-011) on opaque #!void prototype cache hit', () => {
+  test('detects API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS on opaque #!void prototype cache hit', () => {
     const buggy = auditGerbilCompilerSources([
       {
         file: 'src/gerbil/runtime/sample-interface.ss',
@@ -318,6 +318,105 @@ describe('Gerbil Compiler Soundness, ASP Lens & Pass-DAG Static Auditor (10.225 
                      (let (fresh (do-prototype descriptor klass obj-klass))
                        (do-instance descriptor fresh obj))
                      (do-instance descriptor prototype obj))))))
+        `,
+      },
+    ]);
+    expect(fixed.findings).toHaveLength(0);
+  });
+
+  test('detects non-nullable SSXI sentinel returns and top-level-only ir-collect-module-methods', () => {
+    const buggy = auditGerbilCompilerSources([
+      {
+        file: 'src/gerbil/builtin.ssxi.ss',
+        source: `
+          (string->number [((string::t) number::t effect: (pure) unchecked:)
+                           ((string::t fixnum::t) number::t effect: (pure) unchecked:)])
+          (digit-value (char::t) fixnum::t unchecked:)
+          (get-environment-variable (string::t) string::t)
+          (read-bytevector [((fixnum::t) u8vector::t effect: (io))])
+          (read-bytevector! [((u8vector::t) fixnum::t effect: (io mut))])
+          (read-string [((fixnum::t) string::t effect: (io))])
+        `,
+      },
+      {
+        file: 'src/gerbil/compiler/sample-ir-top.ss',
+        source: `
+          (defir-visitor (ir-collect-module-methods node unit view (state : IRState))
+            default: ignore
+            ((IRBegin n) (descend n))
+            ((IRCall n)
+             (when (ir-runtime-ref? n.operator state 'bind-method!)
+               (ir-env-declare-method! state.session.env 'C ':init! 'impl #f))))
+        `,
+      },
+    ]);
+    const r4 = buggy.findings.filter(f => f.ruleId === 'COMP-P2-GERBIL-UNCHECKED-LOWERING');
+    expect(r4).toHaveLength(7);
+
+    const fixed = auditGerbilCompilerSources([
+      {
+        file: 'src/gerbil/builtin.ssxi.ss',
+        source: `
+          (string->number [((string::t) (nullable number::t) effect: (pure) unchecked:)
+                           ((string::t fixnum::t) (nullable number::t) effect: (pure) unchecked:)])
+          (digit-value (char::t) (nullable fixnum::t) unchecked:)
+          (get-environment-variable (string::t) (nullable string::t))
+          (read-bytevector [((fixnum::t) t::t effect: (io))])
+          (read-bytevector! [((u8vector::t) t::t effect: (io mut))])
+          (read-string [((fixnum::t) t::t effect: (io))])
+        `,
+      },
+      {
+        file: 'src/gerbil/compiler/sample-ir-top-fixed.ss',
+        source: `
+          (defir-visitor (ir-collect-module-methods node unit view (state : IRState))
+            default: (ir-invalidate-nested-methods node unit view state)
+            ((IRBegin n) (descend n))
+            ((IRCall n)
+             (ir-record-module-method! n state #f)))
+        `,
+      },
+    ]);
+    expect(fixed.findings).toHaveLength(0);
+  });
+
+  test('detects split-brain system class catalog predicates (defsystem-class-info vs system-class-catalog)', () => {
+    const buggy = auditGerbilCompilerSources([
+      {
+        file: 'src/gerbil/core/mop.ss',
+        source: `
+          (defsystem-class-info :sequence sequence::t (:subtyped) sequence?)
+          (defsystem-class-info :dssl-token dssl-token::t (:atom) dssl-token?)
+          (defsystem-class-info :fixnum fixnum::t (:integer :immediate) fixnum?)
+        `,
+      },
+      {
+        file: 'src/gerbil/core/system.ss',
+        source: `
+          (defsystem-types system-class-catalog
+            (:sequence sequence::t sequence-instance? (:subtyped))
+            (:dssl-token dssl-token::t dssl-object? (:atom))
+            (:fixnum fixnum::t fixnum? (:integer :immediate)))
+        `,
+      },
+    ]);
+    const hits = buggy.findings.filter(f => f.ruleId === 'COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS');
+    expect(hits).toHaveLength(2);
+
+    const fixed = auditGerbilCompilerSources([
+      {
+        file: 'src/gerbil/core/mop.ss',
+        source: `
+          (defsystem-class-info :sequence sequence::t (:subtyped) sequence-instance?)
+          (defsystem-class-info :dssl-token dssl-token::t (:atom) dssl-object?)
+        `,
+      },
+      {
+        file: 'src/gerbil/core/system.ss',
+        source: `
+          (defsystem-types system-class-catalog
+            (:sequence sequence::t sequence-instance? (:subtyped))
+            (:dssl-token dssl-token::t dssl-object? (:atom)))
         `,
       },
     ]);
