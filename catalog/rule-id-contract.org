@@ -484,6 +484,141 @@ Parser/codec silently dropping or truncating input hunks/frames without surfacin
 :END:
 Emitting `##unchecked-structure-ref`, `##unchecked-structure-set!`, or `(declare (not safe))` / `IRCallUnchecked` without a verified layout/sealing/operand-hoisting proof obligation.
 
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "unsafe-resize-zero-growth",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "fileGate": ["file", "\\(\\s*declare\\s+\\(\\s*not\\s+safe\\s*\\)\\s*\\)"],
+  "anchor": "\\(\\s*fxquotient\\s+\\(\\s*fx\\*\\s+3\\s+[A-Za-z0-9_?!-]+\\s*\\)\\s+2\\s*\\)",
+  "when": ["not", ["around", 80, 120, "\\bfxmax\\b"]],
+  "snippet": "match",
+  "detail": "Unchecked `(declare (not safe))` resize `(fxquotient (fx* 3 len) 2)` stalls at `len=1` (zero growth -> heap OOB / SIGSEGV) and risks fixnum multiplication overflow."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "unsafe-fixnum-cast-on-container-pair",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "fileGate": ["file", "\\(\\s*declare\\s+\\(\\s*not\\s+safe\\s*\\)\\s*\\)"],
+  "anchor": "\\(\\s*def\\s+\\(\\s*([A-Za-z0-9_?!-]+)\\s+",
+  "when": ["all", ["block", "=>\\s*:fixnum(?=[\\s)])"], ["block", "\\(\\s*:-\\s*\\(\\s*(?:car|cdr)\\s+\\(\\s*vector-ref\\b"]],
+  "snippet": "block",
+  "detail": "Generic container helper `{1}` forces `=> :fixnum` on a pair element from `vector-ref`, causing -O1 flonum comparison inversion and wrong predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "ssxi-sentinel-string->number",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "fileGate": ["any", ["path-suffix", ".ssxi.ss"], ["file", "\\(\\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\\s+[\\[(]"]],
+  "anchor": "\\(\\s*string->number(?=[\\s\\[(])",
+  "when": ["all", ["block", "\\)\\s+number::t(?=[\\s)\\]])"], ["not", ["block", "\\(\\s*nullable\\s+number::t\\s*\\)"]]],
+  "snippet": "block",
+  "detail": "SSXI builtin `string->number` declares non-nullable `number::t` despite returning `#f`, causing unsound `-O1` predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "ssxi-sentinel-digit-value",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "fileGate": ["any", ["path-suffix", ".ssxi.ss"], ["file", "\\(\\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\\s+[\\[(]"]],
+  "anchor": "\\(\\s*digit-value(?=[\\s\\[(])",
+  "when": ["all", ["block", "\\)\\s+fixnum::t(?=[\\s)\\]])"], ["not", ["block", "\\(\\s*nullable\\s+fixnum::t\\s*\\)"]]],
+  "snippet": "block",
+  "detail": "SSXI builtin `digit-value` declares non-nullable `fixnum::t` despite returning `#f`, causing unsound `-O1` predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "ssxi-sentinel-get-environment-variable",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "fileGate": ["any", ["path-suffix", ".ssxi.ss"], ["file", "\\(\\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\\s+[\\[(]"]],
+  "anchor": "\\(\\s*get-environment-variable(?=[\\s\\[(])",
+  "when": ["all", ["block", "\\)\\s+string::t(?=[\\s)\\]])"], ["not", ["block", "\\(\\s*nullable\\s+string::t\\s*\\)"]]],
+  "snippet": "block",
+  "detail": "SSXI builtin `get-environment-variable` declares non-nullable `string::t` despite returning `#f`, causing unsound `-O1` predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "ssxi-sentinel-read-bytevector",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "fileGate": ["any", ["path-suffix", ".ssxi.ss"], ["file", "\\(\\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\\s+[\\[(]"]],
+  "anchor": "\\(\\s*read-bytevector(?=[\\s\\[(])",
+  "when": ["all", ["block", "\\)\\s+u8vector::t(?=[\\s)\\]])"], ["not", ["block", "\\(\\s*nullable\\s+u8vector::t\\s*\\)"]]],
+  "snippet": "block",
+  "detail": "SSXI builtin `read-bytevector` declares non-nullable `u8vector::t` despite returning `#!eof`, causing unsound `-O1` predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "ssxi-sentinel-read-bytevector!",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "fileGate": ["any", ["path-suffix", ".ssxi.ss"], ["file", "\\(\\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\\s+[\\[(]"]],
+  "anchor": "\\(\\s*read-bytevector!(?=[\\s\\[(])",
+  "when": ["all", ["block", "\\)\\s+fixnum::t(?=[\\s)\\]])"], ["not", ["block", "\\(\\s*nullable\\s+fixnum::t\\s*\\)"]]],
+  "snippet": "block",
+  "detail": "SSXI builtin `read-bytevector!` declares non-nullable `fixnum::t` despite returning `#!eof`, causing unsound `-O1` predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "ssxi-sentinel-read-string",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "fileGate": ["any", ["path-suffix", ".ssxi.ss"], ["file", "\\(\\s*(?:string->number|get-environment-variable|digit-value|read-bytevector!?|read-string)\\s+[\\[(]"]],
+  "anchor": "\\(\\s*read-string(?=[\\s\\[(])",
+  "when": ["all", ["block", "\\)\\s+string::t(?=[\\s)\\]])"], ["not", ["block", "\\(\\s*nullable\\s+string::t\\s*\\)"]]],
+  "snippet": "block",
+  "detail": "SSXI builtin `read-string` declares non-nullable `string::t` despite returning `#!eof`, causing unsound `-O1` predicate constant-folding."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-UNCHECKED-LOWERING",
+  "id": "nested-method-registration-ignored",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*defir-visitor\\s+\\(\\s*ir-collect-module-methods\\b",
+  "when": ["all", ["block", "\\bdefault:\\s+ignore\\b"], ["block", "\\bbind-method!"], ["not", ["block", "\\(\\s*\\(\\s*(?:IRIf|IRBindingForm|IRLambda)\\b"]]],
+  "snippet": "block",
+  "detail": "Top-level-only method collection (`default: ignore`) drops nested `bind-method!`/`bind-class-initializer!` inside `let`/`when`/`def`, causing `-O1` stale constructor devirtualization."
+}
+#+end_src
+
 ** COMP-P2-GERBIL-INIT-ESCAPE
 :PROPERTIES:
 :ENTRY_KIND: rule-id
@@ -496,6 +631,35 @@ Emitting `##unchecked-structure-ref`, `##unchecked-structure-set!`, or `(declare
 :LANGUAGES: scheme
 :END:
 Unsealed receiver escaping protected construction (or uninitialized `#f` / `lazy` slot dereference, shifted child C3 slot offset, or static inlining of a `rebind: #t` initializer).
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-INIT-ESCAPE",
+  "id": "dotted-slot-type-without-ctor-proof",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*if\\s+\\(\\s*!class-slot-nullable\\?\\s+type\\s+part\\s*\\)",
+  "when": ["all", ["window", 120, 180, "@type\\b"], ["not", ["window", 120, 180, "!class-type-constructor-method|!class-type-metaclass"]]],
+  "snippet": "block",
+  "detail": "Dotted slot-read `(@type ...)` checks `!class-slot-nullable?` without widening custom `constructor:`/`metaclass:` classes lacking construction proofs (-O1 SIGSEGV)."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-INIT-ESCAPE",
+  "id": "protected-initializer-false-rebind",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*when\\s+\\(\\s*and\\s+\\(\\s*car\\s+declaration\\s*\\)\\s+\\(\\s*car\\s+original\\s*\\)",
+  "when": ["not", ["around", 240, 240, "\\(\\s*not\\s+\\(\\s*car\\s+declaration\\s*\\)\\s*\\)"]],
+  "snippet": "lead",
+  "detail": "Protected constructor rebind check skips `(not (car declaration))`, allowing unverified `#f` identity to replace compiled `const:`/typed initializers."
+}
+#+end_src
 
 ** COMP-P2-GERBIL-GUARD-ALIAS-TOCTOU
 :PROPERTIES:
@@ -523,6 +687,21 @@ O1 guard hoisting or check elimination reusing stale type/slot facts across muta
 :END:
 Separate-compilation SSXI metadata reused across mutated module/layout/rebind epochs or poisoned parallel compiler worker `IRSession` state.
 
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-SSXI-EPOCH-DRIFT",
+  "id": "pass-sequence-dag",
+  "kind": "pass-sequence-dag",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "sequenceAnchor": "\\(\\s*ir-pass-sequence\\b",
+  "passHeader": "\\(\\s*\\(\\s*([A-Za-z0-9_?!-]+)\\s+requires:\\s*\\(([^)]*)\\)\\s+produces:\\s*\\(([^)]*)\\)\\s+invalidates:\\s*\\(([^)]*)\\)\\s*\\)",
+  "detailDangling": "Compiler pass '{pass}' requires unproduced fact '{token}' in ir-pass-sequence.",
+  "detailStale": "Compiler pass '{pass}' consumes '{token}' after an earlier pass invalidated it."
+}
+#+end_src
+
 ** COMP-P1-DEBUG-ONLY-ADMISSION-MASK
 :PROPERTIES:
 :ENTRY_KIND: rule-id
@@ -535,6 +714,21 @@ Separate-compilation SSXI metadata reused across mutated module/layout/rebind ep
 :LANGUAGES: scheme
 :END:
 Required source-admission rejection (`raise-compile-error` / `raise-syntax-error`) trapped inside removable `with-debug` blocks, masking invalid programs in release builds.
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P1-DEBUG-ONLY-ADMISSION-MASK",
+  "id": "with-debug-admission-mask",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "anchor": "\\(\\s*with-debug\\b",
+  "when": ["block", "\\braise-(?:compile|syntax)-error\\b"],
+  "snippet": "block",
+  "detail": "Required compiler/syntax admission error is wrapped inside removable `with-debug`; disabling debug masks invalid source."
+}
+#+end_src
 
 ** COMP-P4-COMPILER-ESCAPE-HATCH
 :PROPERTIES:
@@ -549,6 +743,21 @@ Required source-admission rejection (`raise-compile-error` / `raise-syntax-error
 :END:
 Unverified `@unsafe`/`@effect`/`@type-assert` self-certification, Aeneas/Lean proof escape hatch (`sorry`/`axiom`/`native_decide`), or `Host/SUT` oracle contamination.
 
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P4-COMPILER-ESCAPE-HATCH",
+  "id": "with-catch-false-fallback",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "high",
+  "anchor": "\\(\\s*with-catch\\b",
+  "when": ["any", ["block", "\\(\\s*lambda\\s*\\([^)]*\\)\\s*#f\\s*\\)"], ["head", 48, "\\bfalse\\b"]],
+  "snippet": "block",
+  "detail": "Compiler `with-catch` swallows exception into `#f` fallback instead of failing closed or invalidating session."
+}
+#+end_src
+
 ** COMP-P2-GERBIL-INTRINSIC-IDENTITY-CONFUSION
 :PROPERTIES:
 :ENTRY_KIND: rule-id
@@ -561,6 +770,21 @@ Unverified `@unsafe`/`@effect`/`@type-assert` self-certification, Aeneas/Lean pr
 :LANGUAGES: scheme
 :END:
 Conflating emitted backend symbol spelling (`ir-state-runtime-name` / `ir-binding-name`) with admitted runtime primitive identity across compiler passes (`ir-inline-helper-name`, `ir-runtime-ref?`, `native-name`, `ir-check.ss`, `ir-admit-binding!`), causing `namespace: #f` user procedures to be hijacked or rejected at compile time.
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-INTRINSIC-IDENTITY-CONFUSION",
+  "id": "bare-runtime-name-match",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*(?:eq\\?|memq|hash-get)\\s+(?:\\(\\s*ir-state-runtime-name\\b|\\(\\s*ir-binding-name\\b|ir-call-(?:inline|lowering)-rules\\s+name\\b)",
+  "when": ["not", ["all", ["window", 120, 180, "\\bIRRuntimeBinding\\?|\\bextern-binding\\?|\\bir-env-resolve-type\\b|\\binline-helpers\\.ref\\b"], ["not", ["window", 120, 180, "\\(\\s*if\\s+\\(\\s*or\\s+\\(\\s*hash-get\\s+ir-call-inline-rules\\s+name\\b"]]]],
+  "snippet": "block",
+  "detail": "Bare emitted runtime-name match without admitted binding/descriptor identity guard can hijack `namespace: #f` user definitions."
+}
+#+end_src
 
 ** COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS
 :PROPERTIES:
@@ -575,6 +799,35 @@ Conflating emitted backend symbol spelling (`ir-state-runtime-name` / `ir-bindin
 :END:
 Optimizer lowering rule (e.g. `ir-inline-make-object`) emitting unchecked VM/C primitives (`##structure`, `##make-structure`) under a weaker precondition than the runtime allocator's layout/bounds contract (`k >= 1 + field-count`), bypassing runtime safety fixes at `-O1`.
 
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS",
+  "id": "make-object-size-lower-bound",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*def\\s+\\(\\s*make-object\\b",
+  "when": ["all", ["block", "##make-structure\\b"], ["not", ["block", "(?:##fx<|fx<|<|##fx>=|fx>=|>=)\\s"]]],
+  "snippet": "block",
+  "detail": "`make-object` invokes unchecked `##make-structure` without validating size lower bound against class layout (SIGBUS/OOB)."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-PAIRED-LOWERING-BYPASS",
+  "id": "split-brain-system-class-catalog",
+  "kind": "catalog-coherence",
+  "languages": ["scheme"],
+  "severity": "high",
+  "legacyEntry": "\\(\\s*defsystem-class-info\\s+(:[A-Za-z0-9_-]+)\\s+([^\\s()]+::t)\\s+\\([^)]*\\)\\s+([^\\s()]+)\\s*\\)",
+  "typedBlockAnchor": "\\(\\s*defsystem-types\\s+system-class-catalog\\b",
+  "typedEntry": "\\(\\s*(:[A-Za-z0-9_-]+)\\s+([^\\s()]+::t)\\s+([^\\s()]+)\\s+\\([^)]*\\)\\s*\\)",
+  "detail": "Split-brain system class catalog for `{id}`: legacy entry checks `{legacy}` while `{typedFile}:{typedLine}` binds `{typed}` (enables -O1 predicate folding contradiction or #!unbound crash)."
+}
+#+end_src
+
 ** COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS
 :PROPERTIES:
 :ENTRY_KIND: rule-id
@@ -588,6 +841,63 @@ Optimizer lowering rule (e.g. `ir-inline-make-object`) emitting unchecked VM/C p
 :END:
 Reflective MOP slot access/mutation (`class-slot-ref/set!`, `make-struct-subclass-slot-accessor`, `slot-set!`, `object-fill!`, `struct-instance-init!`, `class-instance-init!`) invoking unchecked structure primitives without verifying offset presence (`off != #f`) or typed `const:`/`lazy:` slot contracts.
 
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS",
+  "id": "nullable-slot-offset-unchecked",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*let\\s*\\(\\s*([A-Za-z0-9_?!-]+)\\s*\\(\\s*class-slot-offset\\b",
+  "when": ["all", ["block", "##unchecked-structure-(?:ref|set!)\\b"], ["not", ["block", "\\(\\s*(?:if|when|unless|and|cond)\\s+(?:\\(\\s*not\\s+)?{1}\\b"]]],
+  "snippet": "block",
+  "detail": "Nullable `class-slot-offset` binding '{1}' flows directly into unchecked structure access without non-#f guard (OOB/SIGBUS)."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS",
+  "id": "numeric-field-into-symbolic-slot",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*unchecked-slot-(?:ref|set!)\\s+[^\\s()]+\\s+field\\b",
+  "when": ["true"],
+  "snippet": "block",
+  "detail": "Numeric `field` offset passed to symbol-keyed `unchecked-slot-ref/set!` instead of `unchecked-field-ref/set!` (SIGSEGV in symbolic-hash)."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS",
+  "id": "reflective-mutator-without-slot-contract",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*def\\s+\\(\\s*(slot-set!|object-fill!|___struct-instance-init!|___class-instance-init!)(?=[\\s)])",
+  "when": ["all", ["block", "(?:unchecked-field-set!|##unchecked-structure-set!)(?=[\\s)])"], ["not", ["block", "(?:slot-contract|slot-validator|slot-write-policy|const-slot|slot-mutator|check-slot-write|class-type-typed\\?|class-type-sealed\\?)\\b"]]],
+  "snippet": "block",
+  "detail": "Reflective MOP mutator `{1}` performs unchecked structure mutation without enforcing slot write-policy or type contracts (breaks typed -O1 soundness)."
+}
+#+end_src
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "COMP-P2-GERBIL-REFLECTIVE-SLOT-BYPASS",
+  "id": "specializer-reflective-slot-set-lowering",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "critical",
+  "anchor": "\\(\\s*memq\\s+name\\s+'\\(\\s*[^)]*(?:slot-set!|unchecked-slot-set!)(?=[\\s)])[^)]*\\)\\s*\\)",
+  "when": ["file", "%#struct-unchecked-set!(?=[\\s)])"],
+  "snippet": "match",
+  "detail": "Method specializer matches reflective `slot-set!`/`unchecked-slot-set!` for raw `%#struct-unchecked-set!` lowering prior to reference/contract access checks."
+}
+#+end_src
+
 ** API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS
 :PROPERTIES:
 :ENTRY_KIND: rule-id
@@ -600,6 +910,102 @@ Reflective MOP slot access/mutation (`class-slot-ref/set!`, `make-struct-subclas
 :LANGUAGES: scheme, rust, go, python, typescript
 :END:
 Negative-lookup memoization caching a bare sentinel (`#!void`, `null`, `false`) that collapses subsequent strict boundary/cast failures to a generic error, silently discarding structured failure diagnostics (e.g., missing method name) emitted on the cold miss.
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "ruleId": "API-P1-NEGATIVE-CACHE-DIAGNOSTIC-LOSS",
+  "id": "negative-prototype-cache-void-sentinel",
+  "kind": "anchor-block",
+  "languages": ["scheme"],
+  "severity": "medium",
+  "fileGate": ["file", "__prototype-table-set![\\s\\S]*?#!void"],
+  "anchor": "\\(\\s*if\\s+\\(\\s*void\\?\\s+([A-Za-z0-9_?!-]+)\\s*\\)\\s*\\(\\s*do-instance\\s+[^\\s()]+\\s+#f\\b",
+  "when": ["true"],
+  "snippet": "block",
+  "detail": "Negative prototype cache stores bare `#!void` and routes cached hits to `(do-instance descriptor #f obj)`, silently discarding the missing-method diagnostic emitted on the first failed `cast`."
+}
+#+end_src
+
+* Static Detector Lens Registry (de.static-detector.v1)
+:PROPERTIES:
+:ID: de-static-detector-lens-registry
+:ENTRY_KIND: static-detector-registry
+:END:
+Declarative ASP lens detectors (`kind: line-lens`). Evaluated identically by the DE Scheme
+static-detector engine (consumed by AITIA) and the DE TypeScript CLI; gated by `subdomain`.
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "id": "lens-unchecked-lowering-escape",
+  "kind": "line-lens",
+  "lens": "unchecked-lowering-escape",
+  "subdomain": "compiler-soundness",
+  "languages": ["scheme"],
+  "pattern": "##unchecked-structure-(?:ref|set!)|\\(\\s*declare\\s+\\(\\s*not\\s+safe\\s*\\)\\s*\\)|%#struct-unchecked-|%#call-unchecked\\b|IRStructUnchecked(?:Ref|Set)|IRCallUnchecked\\b"
+}
+#+end_src
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "id": "lens-init-escape-boundary",
+  "kind": "line-lens",
+  "lens": "init-escape-boundary",
+  "subdomain": "compiler-soundness",
+  "languages": ["scheme"],
+  "pattern": "\\bir-needs-construction-proof\\?|\\bir-check-lazy-storage\\b|\\bir-lazy-bind!|\\bbinding-declaration-rebind\\?|\\bir-check-initializer-"
+}
+#+end_src
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "id": "lens-continuation-reentry-boundary",
+  "kind": "line-lens",
+  "lens": "continuation-reentry-boundary",
+  "subdomain": "compiler-soundness",
+  "languages": ["scheme"],
+  "pattern": "\\bcall/cc\\b|\\bcall-with-current-continuation\\b|\\bIRAbortAnnotation\\b|\\bir-expression-nonreturn-type\\b"
+}
+#+end_src
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "id": "lens-cross-module-ssxi-trust",
+  "kind": "line-lens",
+  "lens": "cross-module-ssxi-trust",
+  "subdomain": "compiler-soundness",
+  "languages": ["scheme"],
+  "pattern": "\\bir-load-ssxi!|\\bIRSSXICodec\\b|\\bssxi-declaration\\b|\\bir-finalize-metadata!|\\bir-capture-procedure-code!"
+}
+#+end_src
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "id": "lens-compiler-self-cert-annotation",
+  "kind": "line-lens",
+  "lens": "compiler-self-cert-annotation",
+  "subdomain": "compiler-soundness",
+  "languages": ["scheme"],
+  "pattern": "(?:^|[\\s('])@(?:unsafe|effect|type-assert|lazy-init)\\b"
+}
+#+end_src
+
+#+begin_src json :static-detector
+{
+  "schema": "de.static-detector.v1",
+  "id": "lens-debug-only-admission-guard",
+  "kind": "line-lens",
+  "lens": "debug-only-admission-guard",
+  "subdomain": "compiler-soundness",
+  "languages": ["scheme"],
+  "pattern": "\\(\\s*with-debug\\b"
+}
+#+end_src
 
 * Native Org Contract Assertions (agentic-ai-lab org-contract compatible)
 :PROPERTIES:

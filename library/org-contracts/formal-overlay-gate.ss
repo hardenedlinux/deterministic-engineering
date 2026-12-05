@@ -343,6 +343,16 @@
         (set! violations
           (cons "domainless Lean overlay: declares zero domain definitions (def/structure/inductive/abbrev) and zero DE library imports while proving only trivial ground tactics"
                 violations)))
+      ;; 4. Fail-closed DE formal-library reuse gate (PR08 zero-reinvention):
+      ;; when mounted DE Lean modules exist for the activated subdomains, the
+      ;; overlay MUST actually import at least one DE base library module.
+      (when (and (null? imports) (pair? expected-de-modules))
+        (set! violations
+          (cons (string-append
+                 "missing DE Lean base library import: mounted modules available ("
+                 (string-join expected-de-modules ", ")
+                 "); overlay must include `import <Module>` to extend DE's proven theorems (PR08)")
+                violations)))
       (let* ((v-rev (reverse violations))
              (ok? (null? v-rev))
              (imported? (pair? imports))
@@ -427,6 +437,16 @@
         (when (and (not has-var?) (not has-action?) (null? imports))
           (set! violations
             (cons "empty Quint overlay: declares zero `var`/`action` transitions and zero `./de-library/` imports"
+                  violations)))
+        ;; Fail-closed DE formal-library reuse gate (PR08 zero-reinvention):
+        ;; when mounted DE Quint modules exist for the activated subdomains,
+        ;; the overlay MUST import from `./de-library/...` and compose it.
+        (when (and (null? imports) (pair? expected-de-modules))
+          (set! violations
+            (cons (string-append
+                   "missing DE Quint base library import: mounted modules available ("
+                   (string-join expected-de-modules ", ")
+                   "); overlay must include `import ... from \"./de-library/...\"` to compose DE invariants (PR08)")
                   violations)))
         (let* ((v-rev (reverse violations))
                (ok? (null? v-rev))

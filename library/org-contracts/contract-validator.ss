@@ -20,6 +20,8 @@
         (only-in :gerbil/core string-contains string-join)
         (only-in :std/list/list filter find)
         (only-in :std/string/misc string-trim)
+        (only-in :std/string/utf8 string->utf8 utf8->string)
+        (only-in :std/text/pregexp pregexp-match)
         (only-in :orgize/languages/org/modules/org-elements/source-interface
                  org-source-element-graph)
         (only-in :orgize/languages/org/modules/org-elements/values
@@ -37,6 +39,7 @@
                  org-contract-assertion-fix
                  org-contract-result-assertion-id
                  org-contract-result-passed?)
+        (only-in "static-detector-engine.ss" extract-static-detectors)
         "types.ss"
         "objects.ss")
 
@@ -114,6 +117,9 @@
   rules-table: #f
   subdomains-table: #f
   schema-rejections: '()
+  static-detectors: '()
+  static-lenses: '()
+  static-detector-rejections: '()
   orgize-contract-defs: '())
 
 (.def DeOrgDossierContract.
@@ -212,7 +218,12 @@
                  (set! rejections
                        (cons (string-append "INVALID_RULE_ID_CONTRACT: `" rid "`") rejections))))))))
        headlines)
+      (let-values (((static-dets static-lenses static-rejections)
+                    (extract-static-detectors view fof)))
       (.o (:: @ DeRuleIdContract.)
+          (static-detectors := static-dets)
+          (static-lenses := static-lenses)
+          (static-detector-rejections := static-rejections)
           (contract-id := (org-prop fof root "CONTRACT_ID" "de.rule-id-contract.v1"))
           (contract-revision := (org-prop fof root "CONTRACT_REVISION" "1"))
           (rule-id-regex := rule-re)
@@ -222,7 +233,7 @@
           (rules-table := rules-tbl)
           (subdomains-table := subs-tbl)
           (schema-rejections := (reverse rejections))
-          (orgize-contract-defs := defs)))))
+          (orgize-contract-defs := defs))))))
 
 ;;; Parses `catalog/org-dossier-contract.org` via native Orgize AST and
 ;;; extracts executable Orgize `:org-contract` definitions directly!
@@ -312,6 +323,69 @@
                            enriched)))))))
        hotspots)
       (values (reverse enriched) (reverse violations)))))
+
+;;; Native Orgize-AST Markdown-in-Org hygiene gate:
+;;; Walks ONLY Orgize `paragraph` (sliced via native UTF-8 byte span `start..end`)
+;;; and `headline` (`title`) AST nodes so `src-block`, `example-block`, and
+;;; `property-drawer` contents are excluded structurally, rejecting Markdown
+;;; syntax leaking into `.org` documents.
+(def (org-record-utf8-slice (src-bytes : :u8vector) r)
+  (let* ((s (opt-slot r 'start #f))
+         (e (opt-slot r 'end #f))
+         (n (u8vector-length src-bytes)))
+    (if (and (fixnum? s) (fixnum? e) (<= 0 s) (<= s e) (<= e n))
+      (utf8->string (subu8vector src-bytes s e))
+      "")))
+
+(def (detect-markdown-in-org-ast (org-text : :string) view (fof :- :procedure))
+  (let ((recs (org-element-graph-records view))
+        (src-bytes (string->utf8 org-text))
+        (seen-fenced? #f)
+        (seen-heading? #f)
+        (seen-bold? #f)
+        (seen-backtick? #f)
+        (seen-link? #f)
+        (issues '()))
+    (for-each
+     (lambda (r)
+       (let ((k (.ref r 'kind)))
+         (when (or (equal? k "paragraph") (equal? k "headline"))
+           (let ((txt (cond
+                       ((equal? k "headline") (or (fof r "title") ""))
+                       (else (org-record-utf8-slice src-bytes r)))))
+             (when (non-empty-str? txt)
+               (when (and (not seen-fenced?)
+                          (pregexp-match "(^|\n)[ \t]*```" txt))
+                 (set! seen-fenced? #t)
+                 (set! issues
+                       (cons "MARKDOWN_IN_ORG[fenced-code]: found Markdown triple-backtick code fence in Org prose; use #+begin_src <lang> ... #+end_src"
+                             issues)))
+               (when (and (not seen-heading?)
+                          (pregexp-match "(^|\n)[ \t]*#{2,6}[ \t]+[^#\n]" txt))
+                 (set! seen-heading? #t)
+                 (set! issues
+                       (cons "MARKDOWN_IN_ORG[heading]: found Markdown ATX heading (##/###) in Org prose; use Org * / ** / *** headlines"
+                             issues)))
+               (when (and (not seen-bold?)
+                          (pregexp-match "\\*\\*[^*\n]+\\*\\*" txt))
+                 (set! seen-bold? #t)
+                 (set! issues
+                       (cons "MARKDOWN_IN_ORG[bold]: found Markdown **bold** in Org prose; use Org *bold*"
+                             issues)))
+               (when (and (not seen-backtick?)
+                          (pregexp-match "`[^`\n]+`" txt))
+                 (set! seen-backtick? #t)
+                 (set! issues
+                       (cons "MARKDOWN_IN_ORG[backtick-code]: found Markdown `backticks` in Org prose; use Org ~code~ or =verbatim="
+                             issues)))
+               (when (and (not seen-link?)
+                          (pregexp-match "\\[[^\\]\n]+\\]\\(https?://[^)\n]+\\)" txt))
+                 (set! seen-link? #t)
+                 (set! issues
+                       (cons "MARKDOWN_IN_ORG[link]: found Markdown [label](url) link in Org prose; use Org [[url][label]]"
+                             issues))))))))
+     recs)
+    (reverse issues)))
 
 ;;; Mechanically validates an LLM-mined `.org` dossier draft by:
 ;;;   1. Parsing the draft via native Orgize AST (`org-source-element-graph`).
@@ -451,6 +525,8 @@
       (for-each (lambda (p)
                   (set! violations (cons (string-append "MISSING_PILLAR: `" p "` required in Nine-Pillar checklist") violations)))
                 missing-pillars)
+      (let ((md-issues (detect-markdown-in-org-ast (or org-text "") view fof)))
+        (for-each (lambda (mi) (set! violations (cons mi violations))) md-issues)
       (let* ((ordered-v (reverse violations))
              (ok? (null? ordered-v)))
         (.o (:: @ OrgDossierValidation.)
@@ -469,10 +545,13 @@
             (violations := ordered-v)
             (self-healing-hint
              := (if ok?
-                  "Org dossier passed native Orgize org-contract evaluation and DE typed contracts."
+                  "Org dossier passed native Orgize org-contract evaluation, pure Org-mode syntax hygiene, and DE typed contracts."
                   (string-append "Repair " (number->string (length ordered-v))
-                                 " Org Contract violation(s); bind :RULE_ID:, :SUBDOMAIN:, :PROFILE:, :DE_MODULE: strictly from orgContract.registeredRuleIds.")))
-            (action-authorized? := #f))))))
+                                 " Org Contract violation(s); bind :RULE_ID:, :SUBDOMAIN:, :PROFILE:, :DE_MODULE: strictly from orgContract.registeredRuleIds"
+                                 (if (pair? md-issues)
+                                   "; AND rewrite all Markdown syntax to pure Emacs Org-mode (~code~ or =verbatim=, *bold*, * / ** headings, #+begin_src <lang> ... #+end_src, [[url][label]])."
+                                   "."))))
+            (action-authorized? := #f)))))))
 
 (def (build-org-skeleton-template dossier-contract)
   (let ((cid (if dossier-contract (.ref dossier-contract 'target-contract-id) "de.detection-dossier.v1"))
@@ -496,6 +575,7 @@
            ":STATUS: CONFIRMED_AND_PROVEN"
            ":END:"
            "#+TITLE: DET-YYYY-NNN — <LLM_MINE: concise defect title>"
+           "#+COMMENT: STRICT EMACS ORG-MODE SYNTAX ONLY — use * / ** headings, ~code~ or =verbatim=, *bold*, [[url][label]], and #+begin_src <lang> ... #+end_src. NEVER emit Markdown syntax (triple backticks, ## headings, **bold**, inline backticks, or [text](url)); DE Orgize rejects MARKDOWN_IN_ORG."
            ""
            "* Summary"
            "<LLM_MINE: root cause summary grounded in exact source lines>"

@@ -78,6 +78,48 @@ def split_csv(val: str) -> list[str]:
     return [x.strip() for x in val.split(",") if x.strip()]
 
 
+def detect_markdown_in_org(text: str) -> list[str]:
+    """Detect Markdown syntax leaking into Org-mode prose (skipping #+begin_src/#+begin_example/:PROPERTIES:)."""
+    issues: list[str] = []
+    in_block = False
+    in_props = False
+    seen: set[str] = set()
+    for lineno, raw in enumerate(text.splitlines(), start=1):
+        low = raw.strip().lower()
+        if in_block:
+            if low.startswith("#+end_src") or low.startswith("#+end_example") or low.startswith("#+end_verbatim"):
+                in_block = False
+            continue
+        if low.startswith("#+begin_src") or low.startswith("#+begin_example") or low.startswith("#+begin_verbatim"):
+            in_block = True
+            continue
+        if low == ":properties:":
+            in_props = True
+            continue
+        if in_props:
+            if low == ":end:":
+                in_props = False
+            continue
+        if low.startswith("#+comment:"):
+            continue
+        if "fenced" not in seen and re.match(r"^\s*```", raw):
+            seen.add("fenced")
+            issues.append(f"line {lineno}: MARKDOWN_IN_ORG[fenced-code] — use #+begin_src <lang> ... #+end_src")
+        if "heading" not in seen and re.match(r"^\s*#{2,6}\s+[^#]", raw):
+            seen.add("heading")
+            issues.append(f"line {lineno}: MARKDOWN_IN_ORG[heading] — use Org * / ** / *** headlines")
+        if "bold" not in seen and re.search(r"\*\*[^*\n]+\*\*", raw):
+            seen.add("bold")
+            issues.append(f"line {lineno}: MARKDOWN_IN_ORG[bold] — use Org *bold*")
+        if "backtick" not in seen and re.search(r"`[^`\n]+`", raw):
+            seen.add("backtick")
+            issues.append(f"line {lineno}: MARKDOWN_IN_ORG[backtick-code] — use Org ~code~ or =verbatim=")
+        if "link" not in seen and re.search(r"\[[^\]\n]+\]\(https?://[^)\n]+\)", raw):
+            seen.add("link")
+            issues.append(f"line {lineno}: MARKDOWN_IN_ORG[link] — use Org [[url][label]]")
+    return issues
+
+
 def validate_dossier_file(
     path: Path,
     rules: dict[str, dict[str, str]],
@@ -151,6 +193,9 @@ def validate_dossier_file(
     for p in req_pillars:
         if not re.search(rf"\b{re.escape(p)}\b", text):
             errs.append(f"{path.name}: missing Nine-Pillar checklist item `{p}`")
+
+    for md_err in detect_markdown_in_org(text):
+        errs.append(f"{path.name}: {md_err}")
 
     return errs
 

@@ -10,7 +10,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #+TITLE: Deterministic Engineering — Detection Dossier Org Contract (Orgize Native + Contract-Locked Structure + LLM-Mined Content)
 #+PROPERTY: CATALOG_SCHEMA deterministic-engineering.org-dossier-contract.v1
-#+DESCRIPTION: Declarative Orgize Org Contract dispatched via lambda-aitia to calibrate LLM generation and mechanically validate `.org` defect dossiers via `org-source-contract-definitions` + `org-contract-evaluate-definition` + DE `:clan/poo/type` contracts.
+#+DESCRIPTION: Declarative Orgize Org Contract dispatched via lambda-aitia to calibrate LLM generation and mechanically validate ~.org~ defect dossiers via ~org-source-contract-definitions~ + ~org-contract-evaluate-definition~ + DE ~:clan/poo/type~ contracts.
 
 * Contract-Locked Root Properties
 :PROPERTIES:
@@ -20,12 +20,12 @@
 :ALLOWED_STATUSES: CONFIRMED_AND_PROVEN, FIXED_AND_VERIFIED, CONFIRMED_AND_RECORDED, REFUTED
 :ALLOWED_SEVERITIES: critical, high, medium
 :END:
-Every detection dossier `.org` file MUST begin with a root `:PROPERTIES:` drawer containing every key in `:REQUIRED_ROOT_PROPS:`.
-- `:CONTRACT_ID:` MUST equal `de.detection-dossier.v1` and `:CONTRACT_REVISION:` MUST equal `1`.
-- `:DETECTION_ID:` MUST satisfy `DeDetectionIdType` (`DET-YYYY-NNN`).
-- `:RULE_ID:` MUST satisfy `DeRuleIdType` and be registered in `catalog/rule-id-contract.org`.
-- `:SUBDOMAIN:`, `:PROFILE:`, `:PATHOLOGY:`, and `:DE_MODULE:` MUST match the Rule-ID's declared binding in `catalog/rule-id-contract.org` and `catalog/engineering-library.org`.
-- *External Storage Boundary (Anti-Pollution)*: Concrete `de.detection-dossier.v1` instances (`DET-YYYY-NNN-*.org`) MUST NEVER be committed inside the pure DE library repository (`deterministic-engineering-qnt`). Store generated scan instances externally under `$AITIA_CASE_CACHE_DIR` (default `~/.cache/aitia/cases/<case-id>/dossiers/`) or in a dedicated external audit-cases repository, and validate via `python3 scripts/verify-de-contracts.py --dossiers <external-dir>`.
+Every detection dossier ~.org~ file MUST begin with a root ~:PROPERTIES:~ drawer containing every key in ~:REQUIRED_ROOT_PROPS:~.
+- ~:CONTRACT_ID:~ MUST equal ~de.detection-dossier.v1~ and ~:CONTRACT_REVISION:~ MUST equal ~1~.
+- ~:DETECTION_ID:~ MUST satisfy ~DeDetectionIdType~ (~DET-YYYY-NNN~).
+- ~:RULE_ID:~ MUST satisfy ~DeRuleIdType~ and be registered in ~catalog/rule-id-contract.org~.
+- ~:SUBDOMAIN:~, ~:PROFILE:~, ~:PATHOLOGY:~, and ~:DE_MODULE:~ MUST match the Rule-ID's declared binding in ~catalog/rule-id-contract.org~ and ~catalog/engineering-library.org~.
+- *External Storage Boundary (Anti-Pollution)*: Concrete ~de.detection-dossier.v1~ instances (~DET-YYYY-NNN-*.org~) MUST NEVER be committed inside the pure DE library repository (~deterministic-engineering-qnt~). Store generated scan instances externally under ~$AITIA_CASE_CACHE_DIR~ (default ~~/.cache/aitia/cases/<case-id>/dossiers/~) or in a dedicated external audit-cases repository, and validate via ~python3 scripts/verify-de-contracts.py --dossiers <external-dir>~.
 
 * Contract-Locked Section Skeleton & LLM-Mined Slots
 :PROPERTIES:
@@ -34,7 +34,7 @@ Every detection dossier `.org` file MUST begin with a root `:PROPERTIES:` drawer
 :REQUIRED_PILLARS: PR01, PR02, PR03, PR04, PR05, PR06, PR07, PR08, PR09
 :REQUIRE_CODE_BLOCK: true
 :END:
-Section structure is locked by this Org Contract; prose, grounded code citations, formal ITF digests, candidate diffs, and per-pillar evidence inside each section are autonomously mined and filled by the LLM (`:SLOT_MODE: llm-mined`).
+Section structure is locked by this Org Contract; prose, grounded code citations, formal ITF digests, candidate diffs, and per-pillar evidence inside each section are autonomously mined and filled by the LLM (~:SLOT_MODE: llm-mined~) in pure Emacs Org-mode syntax.
 
 * Native Orgize Contract Definition
 :PROPERTIES:
