@@ -22,7 +22,7 @@ Formalizes the structural isomorphism between:
   before emitting C-level unsafe Gambit primitives (`##unchecked-structure-ref/set!`,
   `IRCallUnchecked`, `(declare (not safe))`).
 
-Machine-checked theorems (58):
+Machine-checked theorems (62):
 1. `unchecked_lowering_soundness_iff` — exact sound & complete characterization of safe unchecked lowering
 2. `unsealed_object_blocks_unchecked_lowering` — unsealed receiver or uninitialized `#f` slot blocks lowering
 3. `stale_offset_or_rebind_blocks_specialization` — C3 child offset drift or `rebind: #t` blocks static specialization
@@ -80,5 +80,9 @@ Machine-checked theorems (58):
 55. `epistemic_conflict_dominance_iff` — conflict-dominated Horn-clause saturation blocks `.proven` on contradictory states
 56. `optimistic_saturation_returns_proven_on_contradiction` — countermodel showing optimistic `proven`-first precedence ignores `(refutes goal)`
 57. `lock_retry_preserves_fatal_errors_and_bounds_eexist` — bounded `eexist` retry and zero fatal-error (`eacces`/`erofs`/`enospc`) masking
-58. `designEpistemicContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 5 design & epistemic soundness gates
+58. `designEpistemicContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 7 design & epistemic soundness gates
+59. `specializer_unchecked_slot_op_sound_iff` — exact receiver-subtyping & slot-contract soundness for method specializer unchecked slot lowering
+60. `cross_class_mutator_specializer_poisons_typed_slot` — countermodel where name-only specializer turns `.notAnInstance` into `.typedSlotPoisonedUB` / `.crossClassSlotLeak`
+61. `macro_fender_binder_coherence_iff` — `syntax-case` dispatch fender binder identity characterization
+62. `unbound_fender_identifier_renders_clause_dead` — universal dead-clause proof when a fender queries an unbound identifier instead of the pattern binder
 -/

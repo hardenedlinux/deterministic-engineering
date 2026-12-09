@@ -195,6 +195,128 @@ theorem lock_retry_preserves_fatal_errors_and_bounds_eexist (attemptsLeft : Nat)
     classifyLockError .eexist 0 = .failClosed := by
   exact ⟨rfl, rfl, rfl, rfl⟩
 
+/-! ### 9F. Method Specializer Cross-Class Accessor/Mutator & Slot-Contract Soundness -/
+
+/-- A receiver-targeted slot operation considered by a method specializer (`optimize-spec`):
+    `receiverIsSubclassOfOpClass` holds when the concrete specialized class inherits from the
+    accessor/mutator's declaring class; `targetSlotHasContract` holds when the concrete receiver's
+    resolved slot enforces a type contract; `opEnforcesSlotContract` holds when the lowered form
+    still checks that contract on writes. -/
+structure ReceiverSlotOp where
+  isMutator : Bool
+  receiverIsSubclassOfOpClass : Bool
+  targetSlotHasContract : Bool
+  opEnforcesSlotContract : Bool
+  deriving DecidableEq, Repr
+
+inductive SpecializedSlotOutcome where
+  | safeUncheckedOp
+  | notAnInstance
+  | crossClassSlotLeak
+  | typedSlotPoisonedUB
+  deriving DecidableEq, Repr
+
+/-- Exact soundness guard for lowering a checked receiver accessor/mutator into `%#struct-unchecked-*`:
+    the concrete receiver class MUST inherit from the operation's declaring class, AND mutating a
+    contract-bearing slot MUST NOT bypass the slot's type contract. -/
+def specializerAllowsUncheckedSlotOp (op : ReceiverSlotOp) : Bool :=
+  op.receiverIsSubclassOfOpClass &&
+  (!op.isMutator || !op.targetSlotHasContract || op.opEnforcesSlotContract)
+
+/-- Reference checked semantics (e.g. `-O0`): rejects non-subclasses immediately with `.notAnInstance`. -/
+def evalCheckedSlotOp (op : ReceiverSlotOp) : SpecializedSlotOutcome :=
+  if !op.receiverIsSubclassOfOpClass then .notAnInstance
+  else if op.isMutator && op.targetSlotHasContract && !op.opEnforcesSlotContract then .typedSlotPoisonedUB
+  else .safeUncheckedOp
+
+/-- Unsound name-only specializer (resolves `(class-slot-offset $klass slot)` without checking
+    `subclass? $klass K` or slot contracts). -/
+def evalNameOnlySpecializer (op : ReceiverSlotOp) : SpecializedSlotOutcome :=
+  if op.isMutator && op.targetSlotHasContract && !op.opEnforcesSlotContract then .typedSlotPoisonedUB
+  else if !op.receiverIsSubclassOfOpClass then .crossClassSlotLeak
+  else .safeUncheckedOp
+
+/-- **Theorem 59 (Method Specializer Receiver-Class & Slot-Contract Soundness)**:
+    Lowering a receiver slot operation to `%#struct-unchecked-ref`/`%#struct-unchecked-set!`
+    matches checked semantics with `.safeUncheckedOp` **if and only if** the concrete receiver
+    is a subclass of the operation's declaring class AND (for mutators) no target slot contract
+    is bypassed. -/
+theorem specializer_unchecked_slot_op_sound_iff (op : ReceiverSlotOp) :
+    specializerAllowsUncheckedSlotOp op = true ↔
+      (op.receiverIsSubclassOfOpClass = true ∧
+       (op.isMutator = true → op.targetSlotHasContract = true → op.opEnforcesSlotContract = true)) := by
+  cases op with
+  | mk m sub tc enf =>
+    cases m <;> cases sub <;> cases tc <;> cases enf <;> decide
+
+/-- **Theorem 60 (Cross-Class Accessor/Mutator Specializer Countermodels)**:
+    When a method on class `A` (with typed slot `x : :string`) invokes an unrelated class `B`'s
+    checked accessor/mutator (`B-x` / `B-x-set!`) on `self`:
+    (a) Checked semantics rejects both with `.notAnInstance`;
+    (b) A name-only specializer turns `(B-x-set! self v)` into `.typedSlotPoisonedUB` (writing an
+        unvalidated value into `A`'s typed slot, crashing `-O1` consumers) and turns `(B-x self)`
+        into `.crossClassSlotLeak`;
+    (c) `specializerAllowsUncheckedSlotOp` rejects both. -/
+theorem cross_class_mutator_specializer_poisons_typed_slot :
+    let mutOp : ReceiverSlotOp :=
+      { isMutator := true
+        receiverIsSubclassOfOpClass := false
+        targetSlotHasContract := true
+        opEnforcesSlotContract := false }
+    let accOp : ReceiverSlotOp :=
+      { isMutator := false
+        receiverIsSubclassOfOpClass := false
+        targetSlotHasContract := true
+        opEnforcesSlotContract := false }
+    evalCheckedSlotOp mutOp = .notAnInstance ∧
+    evalNameOnlySpecializer mutOp = .typedSlotPoisonedUB ∧
+    specializerAllowsUncheckedSlotOp mutOp = false ∧
+    evalCheckedSlotOp accOp = .notAnInstance ∧
+    evalNameOnlySpecializer accOp = .crossClassSlotLeak ∧
+    specializerAllowsUncheckedSlotOp accOp = false := by
+  decide
+
+/-! ### 9G. Macro Dispatch Fender Binder Coherence (Dead-Clause Soundness) -/
+
+/-- A `syntax-case` dispatch clause whose pattern binds `patternBinder` and whose fender queries
+    `fenderQueryId` (e.g. `syntax-local-setf-macro?`). -/
+structure MacroDispatchClause where
+  patternBinder : String
+  fenderQueryId : String
+  bodyTargetId : String
+  deriving DecidableEq, Repr
+
+inductive MacroDispatchOutcome where
+  | appliedRegisteredExpander
+  | fellThroughToFallback
+  deriving DecidableEq, Repr
+
+def evalMacroDispatch (c : MacroDispatchClause) (expanderRegistered : Bool) : MacroDispatchOutcome :=
+  if expanderRegistered && (c.fenderQueryId == c.patternBinder) then
+    .appliedRegisteredExpander
+  else
+    .fellThroughToFallback
+
+/-- **Theorem 61 (Macro Fender Binder Coherence Iff)**:
+    When a custom expander is registered, a `syntax-case` dispatch clause invokes it
+    **if and only if** the fender queries the exact pattern-bound identifier. -/
+theorem macro_fender_binder_coherence_iff (c : MacroDispatchClause) :
+    evalMacroDispatch c true = .appliedRegisteredExpander ↔
+      c.fenderQueryId = c.patternBinder := by
+  unfold evalMacroDispatch
+  simp
+
+/-- **Theorem 62 (Unbound Fender Identifier Renders Dispatch Clause Universally Dead)**:
+    For ANY `expanderRegistered : Bool`, if `c.fenderQueryId ≠ c.patternBinder` (e.g. `"setfid"`
+    vs `"setf-id"`), the clause can NEVER fire and ALWAYS falls through to `.fellThroughToFallback`. -/
+theorem unbound_fender_identifier_renders_clause_dead
+    (c : MacroDispatchClause) (hNe : c.fenderQueryId ≠ c.patternBinder)
+    (expanderRegistered : Bool) :
+    evalMacroDispatch c expanderRegistered = .fellThroughToFallback := by
+  unfold evalMacroDispatch
+  have hBeq : (c.fenderQueryId == c.patternBinder) = false := beq_false_of_ne hNe
+  simp [hBeq]
+
 /-- Unified `LeanPoo.Functional.ObjectContract` 2-step refinement gate over Section 9 design invariants. -/
 structure DesignEpistemicConfig where
   blankAllocatorSlotSafe : Bool
@@ -202,6 +324,8 @@ structure DesignEpistemicConfig where
   bufferedPutBackCursorSafe : Bool
   epistemicConflictDominated : Bool
   lockRetryBoundedAndFailClosed : Bool
+  specializerClassAndContractSafe : Bool
+  macroFenderBinderCoherent : Bool
   deriving DecidableEq, Repr
 
 inductive DesignEpistemicKey where
@@ -210,6 +334,8 @@ inductive DesignEpistemicKey where
   | bufferedPutBackCursorSafe
   | epistemicConflictDominated
   | lockRetryBoundedAndFailClosed
+  | specializerClassAndContractSafe
+  | macroFenderBinderCoherent
   deriving DecidableEq, Repr
 
 inductive DesignEpistemicIssue where
@@ -218,6 +344,8 @@ inductive DesignEpistemicIssue where
   | putBackCursorOrPoolCorrupted
   | optimisticContradictionProven
   | unboundedOrFatalMaskingLockRetry
+  | specializerCrossClassOrContractBypass
+  | macroFenderUnboundDeadClause
   deriving DecidableEq, Repr
 
 private def designEpistemicView : View DesignEpistemicConfig DesignEpistemicKey Unit where
@@ -241,7 +369,9 @@ def baseDesignEpistemicContract :
 def designEpistemicExtendedGates (cfg : DesignEpistemicConfig) (path : List DesignEpistemicKey) :
     List (Issue DesignEpistemicKey DesignEpistemicIssue) :=
   (if cfg.epistemicConflictDominated then [] else [.rejected path .optimisticContradictionProven]) ++
-  (if cfg.lockRetryBoundedAndFailClosed then [] else [.rejected path .unboundedOrFatalMaskingLockRetry])
+  (if cfg.lockRetryBoundedAndFailClosed then [] else [.rejected path .unboundedOrFatalMaskingLockRetry]) ++
+  (if cfg.specializerClassAndContractSafe then [] else [.rejected path .specializerCrossClassOrContractBypass]) ++
+  (if cfg.macroFenderBinderCoherent then [] else [.rejected path .macroFenderUnboundDeadClause])
 
 /-- **Theorem 58 (`LeanPoo` 2-Step Refinement Preserves All Design & Epistemic Rejections)**:
     Layering epistemic conflict dominance + bounded lock-retry checks AND any downstream
