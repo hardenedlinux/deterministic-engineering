@@ -8,6 +8,7 @@ import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.Intrins
 import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.DiagnosticsAndCatalogCoherence
 import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.FeatureOperationalSoundness
 import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.RuntimeBoundaryAndComplexity
+import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.DesignAndEpistemicSoundness
 
 /-!
 # Typed Gerbil Unchecked Lowering, Footprint Transport & Aeneas TCB Soundness
@@ -21,7 +22,7 @@ Formalizes the structural isomorphism between:
   before emitting C-level unsafe Gambit primitives (`##unchecked-structure-ref/set!`,
   `IRCallUnchecked`, `(declare (not safe))`).
 
-Machine-checked theorems (48):
+Machine-checked theorems (58):
 1. `unchecked_lowering_soundness_iff` — exact sound & complete characterization of safe unchecked lowering
 2. `unsealed_object_blocks_unchecked_lowering` — unsealed receiver or uninitialized `#f` slot blocks lowering
 3. `stale_offset_or_rebind_blocks_specialization` — C3 child offset drift or `rebind: #t` blocks static specialization
@@ -70,4 +71,14 @@ Machine-checked theorems (48):
 46. `checked_grow_capacity_progress_and_no_overflow` — universal strict progress (`sz1 < cap`) and fixnum overflow bound (`cap ≤ maxFixnum`)
 47. `collision_quadratic_exceeds_linear_bound` — universal `n < triangleSum n` for `n ≥ 2` and exact `triangleSum 512 = 131328` collision complexity witness
 48. `runtimeBoundaryContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 4 runtime boundary & complexity invariants
+49. `blank_allocator_preserves_slot_contracts_iff` — public `#f`-initializing blank allocator (`new-instance`) vs non-nullable typed-slot contracts
+50. `blank_allocator_on_non_nullable_slot_causes_o1_ub` — countermodel for uninitialized `#f` escaping into `-O1` unchecked primitives
+51. `truthy_non_boolean_ssxi_folding_sound` — widened return types (`tMaybeFixnum`/`tAny`) block unsound `boolean?`/`fixnum?` folding
+52. `declared_bool_on_fixnum_return_miscompiles` — countermodel for declaring `boolean::t` on fixnum/truthy builtins (`string-contains`, `every`, `vector-every`)
+53. `put_back_grow_preserves_byte_stream` — buffered-IO `put-back` grow cursor invariant (`rlo' = 0`)
+54. `forgotten_rlo_reset_drops_prefix_bytes` — countermodel reproducing silent prefix byte drop when `rlo` is not reset
+55. `epistemic_conflict_dominance_iff` — conflict-dominated Horn-clause saturation blocks `.proven` on contradictory states
+56. `optimistic_saturation_returns_proven_on_contradiction` — countermodel showing optimistic `proven`-first precedence ignores `(refutes goal)`
+57. `lock_retry_preserves_fatal_errors_and_bounds_eexist` — bounded `eexist` retry and zero fatal-error (`eacces`/`erofs`/`enospc`) masking
+58. `designEpistemicContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 5 design & epistemic soundness gates
 -/
