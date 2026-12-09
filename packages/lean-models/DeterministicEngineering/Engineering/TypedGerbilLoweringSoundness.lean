@@ -59,8 +59,8 @@ Machine-checked theorems (40):
 36. `table_tag_eq_hash_universal_collision` — `∀ s` universal 100% collision proof when table object bits are masked instead of counter
 37. `paired_accessor_mutator_lowering_exact_symmetry` — exact accessor/mutator lowering guard symmetry
 38. `buggy_slot_guard_breaks_unchecked_mutator_parity` — exact direction proof: checked mutator stays safe while unchecked mutator loses unchecked lowering
-39. `v3CompilerSoundnessContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 4 v3 soundness gates
-40. `v3CompilerSoundnessContract_rejects_each_v3_defect` — concrete `LeanPoo` `diagnose` rejection witnesses for each v3 defect class
+39. `typedCompilerFeatureContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 4 feature soundness gates
+40. `typedCompilerFeatureContract_rejects_each_feature_defect` — concrete `LeanPoo` `diagnose` rejection witnesses for each feature defect class
 -/
 
 namespace DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
@@ -770,7 +770,7 @@ end RoundFourSoundness
 
 /-! ## Section 7: Operational Semantics & LeanPoo Proofs for Sentinel Folding, Unchecked-Call Evaluation Order, Identity-Hash Counter Allocation & Paired Mutator Guard Symmetry -/
 
-section RoundFiveV3Soundness
+section TypedCompilerFeatureSoundness
 
 /-! ### 7.1 Operational Denotational Semantics of SSXI Sentinel Predicate & `eof-object?` Folding -/
 
@@ -1135,7 +1135,7 @@ theorem table_tag_eq_hash_universal_collision (s : EqHashState) :
     h1 = h2 := by
   rfl
 
-/-! ### 7.4 Accessor/Mutator Paired Lowering Guard Symmetry & Unified `LeanPoo` v3 Release Contract -/
+/-! ### 7.4 Accessor/Mutator Paired Lowering Guard Symmetry & Unified `LeanPoo` Feature Release Contract -/
 
 inductive SlotLoweringKind where
   | uncheckedOp
@@ -1171,8 +1171,10 @@ theorem buggy_slot_guard_breaks_unchecked_mutator_parity :
   intro argsOk
   cases argsOk <;> rfl
 
-/-- Unified `LeanPoo.Functional.ObjectContract` extending compiler soundness with all 4 v3 gates. -/
-structure V3CompilerSoundnessConfig where
+/-- Unified `LeanPoo.Functional.ObjectContract` extending compiler soundness with all 4 feature gates:
+    SSXI sentinel folding, unchecked-call evaluation order, identity-hash counter allocation,
+    and paired accessor/mutator lowering guard symmetry. -/
+structure TypedCompilerFeatureConfig where
   base : Pr1507AuditConfig
   ssxiSentinelSound : Bool
   uncheckedCallEvalOrderSound : Bool
@@ -1180,7 +1182,7 @@ structure V3CompilerSoundnessConfig where
   pairedMutatorGuardSymmetric : Bool
   deriving DecidableEq, Repr
 
-inductive V3CompilerSoundnessKey where
+inductive TypedCompilerFeatureKey where
   | baseKey (k : Pr1507AuditKey)
   | ssxiSentinelSound
   | uncheckedCallEvalOrderSound
@@ -1188,7 +1190,7 @@ inductive V3CompilerSoundnessKey where
   | pairedMutatorGuardSymmetric
   deriving DecidableEq, Repr
 
-inductive V3CompilerSoundnessIssue where
+inductive TypedCompilerFeatureIssue where
   | baseIssue (i : Pr1507AuditIssue)
   | unsoundSsxiSentinelFolding
   | uncheckedCallEvalOrderReordered
@@ -1196,15 +1198,15 @@ inductive V3CompilerSoundnessIssue where
   | pairedMutatorGuardAsymmetry
   deriving DecidableEq, Repr
 
-private def v3SoundnessView : View V3CompilerSoundnessConfig V3CompilerSoundnessKey Unit where
+private def typedCompilerFeatureView : View TypedCompilerFeatureConfig TypedCompilerFeatureKey Unit where
   isObject := fun _ => true
   prototype := fun _ => true
   names := fun _ => []
   lookup := fun _ _ => none
 
-def baseV3CompilerContract :
-    Contract V3CompilerSoundnessConfig V3CompilerSoundnessKey Unit V3CompilerSoundnessIssue where
-  view := v3SoundnessView
+def baseTypedCompilerContract :
+    Contract TypedCompilerFeatureConfig TypedCompilerFeatureKey Unit TypedCompilerFeatureIssue where
+  view := typedCompilerFeatureView
   fields := []
   strict := true
   constraints := []
@@ -1214,29 +1216,29 @@ def baseV3CompilerContract :
     (if cfg.base.zeroDebugAdmissionLeaks then [] else [.rejected path (.baseIssue .debugOnlyAdmissionLeak)])
   validInventory := Or.inl rfl
 
-def v3SoundnessGatesExt (cfg : V3CompilerSoundnessConfig) (path : List V3CompilerSoundnessKey) :
-    List (Issue V3CompilerSoundnessKey V3CompilerSoundnessIssue) :=
+def typedCompilerFeatureGatesExt (cfg : TypedCompilerFeatureConfig) (path : List TypedCompilerFeatureKey) :
+    List (Issue TypedCompilerFeatureKey TypedCompilerFeatureIssue) :=
   (if cfg.ssxiSentinelSound then [] else [.rejected path .unsoundSsxiSentinelFolding]) ++
   (if cfg.uncheckedCallEvalOrderSound then [] else [.rejected path .uncheckedCallEvalOrderReordered]) ++
   (if cfg.eqHashCounterBound then [] else [.rejected path .eqHashTableTagCollision]) ++
   (if cfg.pairedMutatorGuardSymmetric then [] else [.rejected path .pairedMutatorGuardAsymmetry])
 
-/-- **Theorem 39 (`LeanPoo` 2-Step Refinement Preserves All v3 Compiler Soundness Rejections)**:
-    Layering the 4 v3 soundness gates AND any downstream Aitia/Marlin host policy extension
-    monotonically preserves every rejection from `baseV3CompilerContract`. -/
-theorem v3CompilerSoundnessContract_preserves_rejection
-    (hostAuditExt : V3CompilerSoundnessConfig → List V3CompilerSoundnessKey →
-      List (Issue V3CompilerSoundnessKey V3CompilerSoundnessIssue))
-    (cfg : V3CompilerSoundnessConfig) (path : List V3CompilerSoundnessKey)
-    (hRej : diagnose baseV3CompilerContract cfg path ≠ []) :
-    diagnose (refine (refine baseV3CompilerContract v3SoundnessGatesExt) hostAuditExt) cfg path ≠ [] :=
-  refine_two_step_preserves_rejection baseV3CompilerContract v3SoundnessGatesExt hostAuditExt cfg path hRej
+/-- **Theorem 39 (`LeanPoo` 2-Step Refinement Preserves All Feature Soundness Rejections)**:
+    Layering the 4 feature soundness gates AND any downstream Aitia/Marlin host policy extension
+    monotonically preserves every rejection from `baseTypedCompilerContract`. -/
+theorem typedCompilerFeatureContract_preserves_rejection
+    (hostAuditExt : TypedCompilerFeatureConfig → List TypedCompilerFeatureKey →
+      List (Issue TypedCompilerFeatureKey TypedCompilerFeatureIssue))
+    (cfg : TypedCompilerFeatureConfig) (path : List TypedCompilerFeatureKey)
+    (hRej : diagnose baseTypedCompilerContract cfg path ≠ []) :
+    diagnose (refine (refine baseTypedCompilerContract typedCompilerFeatureGatesExt) hostAuditExt) cfg path ≠ [] :=
+  refine_two_step_preserves_rejection baseTypedCompilerContract typedCompilerFeatureGatesExt hostAuditExt cfg path hRej
 
-/-- **Theorem 40 (`LeanPoo` Defect-Specific Rejection Witnesses)**:
-    Violating ANY ONE of the 4 v3 compiler soundness gates (`ssxiSentinelSound`,
+/-- **Theorem 40 (`LeanPoo` Feature-Specific Rejection Witnesses)**:
+    Violating ANY ONE of the 4 feature soundness gates (`ssxiSentinelSound`,
     `uncheckedCallEvalOrderSound`, `eqHashCounterBound`, `pairedMutatorGuardSymmetric`)
-    causes `diagnose (refine baseV3CompilerContract v3SoundnessGatesExt)` to reject (`≠ []`). -/
-theorem v3CompilerSoundnessContract_rejects_each_v3_defect :
+    causes `diagnose (refine baseTypedCompilerContract typedCompilerFeatureGatesExt)` to reject (`≠ []`). -/
+theorem typedCompilerFeatureContract_rejects_each_feature_defect :
     let okBase : Pr1507AuditConfig := {
       uncheckedLoweringProven := true
       ssxiEpochFenced := true
@@ -1244,15 +1246,15 @@ theorem v3CompilerSoundnessContract_rejects_each_v3_defect :
       o0O1AsanDifferentialClean := true
       funcSecAt1O1Preserved := true
     }
-    let c := refine baseV3CompilerContract v3SoundnessGatesExt
+    let c := refine baseTypedCompilerContract typedCompilerFeatureGatesExt
     diagnose c { base := okBase, ssxiSentinelSound := false, uncheckedCallEvalOrderSound := true, eqHashCounterBound := true, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
     diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallEvalOrderSound := false, eqHashCounterBound := true, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
     diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallEvalOrderSound := true, eqHashCounterBound := false, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
     diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallEvalOrderSound := true, eqHashCounterBound := true, pairedMutatorGuardSymmetric := false } [] ≠ [] := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [refine, diagnose, baseV3CompilerContract, v3SoundnessGatesExt,
-    v3SoundnessView, required, extras, LeanPoo.Functional.ObjectDiagnostics.andThen,
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [refine, diagnose, baseTypedCompilerContract, typedCompilerFeatureGatesExt,
+    typedCompilerFeatureView, required, extras, LeanPoo.Functional.ObjectDiagnostics.andThen,
     LeanPoo.Functional.ObjectDiagnostics.all, List.filterMap_nil]
 
-end RoundFiveV3Soundness
+end TypedCompilerFeatureSoundness
 
 end DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness
