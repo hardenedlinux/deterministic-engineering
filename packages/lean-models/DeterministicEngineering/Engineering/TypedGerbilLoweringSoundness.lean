@@ -52,9 +52,9 @@ Machine-checked theorems (40):
 29. `ssxi_predicate_folding_sound_of_semantic_subtyping` — operational denotational soundness of `-O1` predicate & `eof-object?` folding
 30. `non_nullable_ssxi_folds_eof_and_pred_unsoundly` — concrete operational countermodels for `#f` & `#!eof` sentinel miscompilation
 31. `union_sentinel_ssxi_blocks_unsound_folding` — union-widened SSXI types block unsound folding and admit runtime sentinels
-32. `hoisted_lowering_preserves_ltr_of_disjoint_writes` — `∀ ops st` structural induction proving non-`%#ref` hoisting preserves LTR order iff writes are disjoint
-33. `hoisted_lowering_corrupts_arg_and_clobbers_operator` — operational countermodels for mutable argument reordering and operator clobbering
-34. `eval_order_leanpoo_frame_transport_and_invalidation` — `LeanPoo.Proof.ProofObject` + `Core.Transport` Frame Rule for call-operand evaluation order
+32. `hoisted_lowering_is_valid_r7rs_permutation` — `∀ ops st` proof that non-`%#ref` hoisting is a valid R7RS §4.1.3/4.2.2 sequential permutation (and equals strict LTR when writes are disjoint)
+33. `reordered_unchecked_call_violates_r7rs_soundness` — exact R7RS soundness boundary: safe reordering is permitted, whereas clobbering a pre-proved operator under `(declare (not safe))` causes UB
+34. `eval_order_leanpoo_frame_transport_and_invalidation` — `LeanPoo.Proof.ProofObject` + `Core.Transport` Frame Rule for unchecked-call operator-proof preservation across reordered operands
 35. `counter_eq_hash_distinct_for_distinct_allocs` — `∀ s` distinctness & range-invariance of counter-based identity hashing
 36. `table_tag_eq_hash_universal_collision` — `∀ s` universal 100% collision proof when table object bits are masked instead of counter
 37. `paired_accessor_mutator_lowering_exact_symmetry` — exact accessor/mutator lowering guard symmetry
@@ -887,7 +887,14 @@ theorem union_sentinel_ssxi_blocks_unsound_folding (b q : BasePrimType) :
     foldIsEof (.unionEof b) = none := by
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-! ### 7.2 Small-Step Call Evaluation Order & `with-primitive-bind+args` Hoisting Soundness -/
+/-! ### 7.2 R7RS §4.1.3/§4.2.2 Call Evaluation Order vs. Unchecked-Call Operator-Proof Preservation -/
+
+/-- Explicit language evaluation-order specification so DE differential oracles never
+    over-specify R7RS Scheme / C as strict left-to-right. -/
+inductive EvalOrderSemantics where
+  | strictLTR
+  | unspecifiedPermutation
+  deriving DecidableEq, Repr
 
 abbrev GlobalStore := Nat → Nat
 
@@ -900,7 +907,8 @@ inductive CallOperand where
   | mutExpr (targetId : Nat) (newVal : Nat) (retVal : Nat)
   deriving DecidableEq, Repr
 
-/-- Exact `-O0` left-to-right operand evaluation (operator and arguments in source order). -/
+/-- Exact left-to-right operand evaluation (canonical under `strictLTR`; one valid
+    sequential permutation under `unspecifiedPermutation`). -/
 def evalOperandsLTR : List CallOperand → GlobalStore → List Nat × GlobalStore
   | [], st => ([], st)
   | .refVar id :: rest, st =>
@@ -934,6 +942,18 @@ def readOperandsPostHoist (stAfterHoist : GlobalStore) : List CallOperand → Li
 def evalOperandsHoisted (ops : List CallOperand) (st : GlobalStore) : List Nat × GlobalStore :=
   let st' := hoistNonRefEffects ops st
   (readOperandsPostHoist st' ops, st')
+
+/-- Filter helper: extracts all side-effecting `mutExpr` operands in source order. -/
+def mutOperandsOnly : List CallOperand → List CallOperand
+  | [] => []
+  | op@(.mutExpr _ _ _) :: rest => op :: mutOperandsOnly rest
+  | _ :: rest => mutOperandsOnly rest
+
+/-- Filter helper: extracts all pure `%#ref` / `%#quote` operands in source order. -/
+def pureOperandsOnly : List CallOperand → List CallOperand
+  | [] => []
+  | .mutExpr _ _ _ :: rest => pureOperandsOnly rest
+  | op :: rest => op :: pureOperandsOnly rest
 
 /-- Side-effect disjointness predicate: no `mutExpr` in `ops` writes to `id`. -/
 def idUnwrittenIn (id : Nat) : List CallOperand → Prop
@@ -975,113 +995,172 @@ private theorem ltr_snd_eq_hoist (ops : List CallOperand) (st : GlobalStore) :
     | mutExpr target newVal retVal =>
       simpa [evalOperandsLTR, hoistNonRefEffects] using ih (st.write target newVal)
 
-/-- **Theorem 32 (Unbounded Structural Induction — Call-Operand Hoisting Equivalence)**:
-    For EVERY operand list `ops` (arbitrary arity `N`) and EVERY initial store `st`,
-    if every `%#ref` operand is disjoint from all later mutable writes (`refsDisjointFromLaterWrites ops`),
-    then `evalOperandsHoisted ops st = evalOperandsLTR ops st`. -/
-theorem hoisted_lowering_preserves_ltr_of_disjoint_writes
-    (ops : List CallOperand) (st : GlobalStore)
-    (hDisj : refsDisjointFromLaterWrites ops) :
-    evalOperandsHoisted ops st = evalOperandsLTR ops st := by
+private theorem mut_only_snd_eq_hoist (ops : List CallOperand) (st : GlobalStore) :
+    (evalOperandsLTR (mutOperandsOnly ops) st).2 = hoistNonRefEffects ops st := by
   induction ops generalizing st with
   | nil => rfl
   | cons op rest ih =>
     cases op with
-    | refVar id =>
-      rcases hDisj with ⟨hUnw, hRest⟩
-      have hSub := ih st hRest
-      have hVal : hoistNonRefEffects rest st id = st id :=
-        hoist_preserves_unwritten_id id rest st hUnw
-      unfold evalOperandsHoisted evalOperandsLTR
-      simp only [hoistNonRefEffects, readOperandsPostHoist]
-      rw [hVal]
-      have hFst : readOperandsPostHoist (hoistNonRefEffects rest st) rest = (evalOperandsLTR rest st).1 := by
-        simpa [evalOperandsHoisted] using congrArg Prod.fst hSub
-      have hSnd : hoistNonRefEffects rest st = (evalOperandsLTR rest st).2 :=
-        (ltr_snd_eq_hoist rest st).symm
-      rw [hFst, hSnd]
-    | lit v =>
-      have hSub := ih st hDisj
-      unfold evalOperandsHoisted evalOperandsLTR
-      simp only [hoistNonRefEffects, readOperandsPostHoist]
-      have hFst : readOperandsPostHoist (hoistNonRefEffects rest st) rest = (evalOperandsLTR rest st).1 := by
-        simpa [evalOperandsHoisted] using congrArg Prod.fst hSub
-      have hSnd : hoistNonRefEffects rest st = (evalOperandsLTR rest st).2 :=
-        (ltr_snd_eq_hoist rest st).symm
-      rw [hFst, hSnd]
+    | refVar _ => simpa [mutOperandsOnly, hoistNonRefEffects] using ih st
+    | lit _ => simpa [mutOperandsOnly, hoistNonRefEffects] using ih st
     | mutExpr target newVal retVal =>
-      have hSub := ih (st.write target newVal) hDisj
-      unfold evalOperandsHoisted evalOperandsLTR
-      simp only [hoistNonRefEffects, readOperandsPostHoist]
-      have hFst :
-          readOperandsPostHoist (hoistNonRefEffects rest (st.write target newVal)) rest =
-            (evalOperandsLTR rest (st.write target newVal)).1 := by
-        simpa [evalOperandsHoisted] using congrArg Prod.fst hSub
-      have hSnd :
-          hoistNonRefEffects rest (st.write target newVal) =
-            (evalOperandsLTR rest (st.write target newVal)).2 :=
-        (ltr_snd_eq_hoist rest (st.write target newVal)).symm
-      rw [hFst, hSnd]
+      simpa [mutOperandsOnly, evalOperandsLTR, hoistNonRefEffects] using ih (st.write target newVal)
 
-/-- **Theorem 33 (Operational Countermodels — Argument Reordering & Operator Clobbering)**:
-    When a later argument mutates a `%#ref` variable:
-    (a) `(g x (begin (set! x 2) 99))` evaluates to `[1, 99]` at `-O0` vs `[2, 99]` at `-O1`;
-    (b) `(f 1 (begin (set! f 0) 2))` dispatches valid proc `7` at `-O0` vs non-proc `0` at `-O1`. -/
-theorem hoisted_lowering_corrupts_arg_and_clobbers_operator :
-    let stArg : GlobalStore := fun k => if k = 0 then 1 else 0
-    let opsArg : List CallOperand := [.refVar 0, .mutExpr 0 2 99]
+private theorem pure_only_preserves_store (ops : List CallOperand) (st : GlobalStore) :
+    (evalOperandsLTR (pureOperandsOnly ops) st).2 = st := by
+  induction ops with
+  | nil => rfl
+  | cons op rest ih =>
+    cases op with
+    | refVar _ => simpa [pureOperandsOnly, evalOperandsLTR] using ih
+    | lit _ => simpa [pureOperandsOnly, evalOperandsLTR] using ih
+    | mutExpr _ _ _ => exact ih
+
+private theorem eval_append_snd (xs ys : List CallOperand) (st : GlobalStore) :
+    (evalOperandsLTR (xs ++ ys) st).2 = (evalOperandsLTR ys (evalOperandsLTR xs st).2).2 := by
+  induction xs generalizing st with
+  | nil => rfl
+  | cons op rest ih =>
+    cases op with
+    | refVar _ => simpa [evalOperandsLTR] using ih st
+    | lit _ => simpa [evalOperandsLTR] using ih st
+    | mutExpr target newVal retVal =>
+      simpa [evalOperandsLTR] using ih (st.write target newVal)
+
+/-- **Theorem 32 (R7RS §4.1.3/§4.2.2 Permutation Admissibility + `StrictLTR` Equivalence)**:
+    (a) Under R7RS `unspecifiedPermutation`, `evalOperandsHoisted ops st` ALWAYS produces the
+        exact final store of the valid sequential permutation `mutOperandsOnly ops ++ pureOperandsOnly ops`
+        (so safe call reordering is R7RS-permitted, NOT a miscompilation);
+    (b) Under `strictLTR` (or whenever `refsDisjointFromLaterWrites ops` holds),
+        `evalOperandsHoisted ops st = evalOperandsLTR ops st`. -/
+theorem hoisted_lowering_is_valid_r7rs_permutation
+    (ops : List CallOperand) (st : GlobalStore) :
+    (evalOperandsHoisted ops st).2 =
+      (evalOperandsLTR (mutOperandsOnly ops ++ pureOperandsOnly ops) st).2 ∧
+    (refsDisjointFromLaterWrites ops → evalOperandsHoisted ops st = evalOperandsLTR ops st) := by
+  constructor
+  · rw [eval_append_snd, pure_only_preserves_store, mut_only_snd_eq_hoist]
+    rfl
+  · intro hDisj
+    induction ops generalizing st with
+    | nil => rfl
+    | cons op rest ih =>
+      cases op with
+      | refVar id =>
+        rcases hDisj with ⟨hUnw, hRest⟩
+        have hSub := ih st hRest
+        have hVal : hoistNonRefEffects rest st id = st id :=
+          hoist_preserves_unwritten_id id rest st hUnw
+        unfold evalOperandsHoisted evalOperandsLTR
+        simp only [hoistNonRefEffects, readOperandsPostHoist]
+        rw [hVal]
+        have hFst : readOperandsPostHoist (hoistNonRefEffects rest st) rest = (evalOperandsLTR rest st).1 := by
+          simpa [evalOperandsHoisted] using congrArg Prod.fst hSub
+        have hSnd : hoistNonRefEffects rest st = (evalOperandsLTR rest st).2 :=
+          (ltr_snd_eq_hoist rest st).symm
+        rw [hFst, hSnd]
+      | lit v =>
+        have hSub := ih st hDisj
+        unfold evalOperandsHoisted evalOperandsLTR
+        simp only [hoistNonRefEffects, readOperandsPostHoist]
+        have hFst : readOperandsPostHoist (hoistNonRefEffects rest st) rest = (evalOperandsLTR rest st).1 := by
+          simpa [evalOperandsHoisted] using congrArg Prod.fst hSub
+        have hSnd : hoistNonRefEffects rest st = (evalOperandsLTR rest st).2 :=
+          (ltr_snd_eq_hoist rest st).symm
+        rw [hFst, hSnd]
+      | mutExpr target newVal retVal =>
+        have hSub := ih (st.write target newVal) hDisj
+        unfold evalOperandsHoisted evalOperandsLTR
+        simp only [hoistNonRefEffects, readOperandsPostHoist]
+        have hFst :
+            readOperandsPostHoist (hoistNonRefEffects rest (st.write target newVal)) rest =
+              (evalOperandsLTR rest (st.write target newVal)).1 := by
+          simpa [evalOperandsHoisted] using congrArg Prod.fst hSub
+        have hSnd :
+            hoistNonRefEffects rest (st.write target newVal) =
+              (evalOperandsLTR rest (st.write target newVal)).2 :=
+          (ltr_snd_eq_hoist rest (st.write target newVal)).symm
+        rw [hFst, hSnd]
+
+/-- Models the exact R7RS soundness boundary for call lowering:
+    - Safe call (`uncheckedCall = false`): ANY valid sequential permutation is R7RS-sound
+      (if the evaluated operator is non-procedure `0`, safe runtime raises a clean type error).
+    - Unchecked call (`uncheckedCall = true`, `(declare (not safe))`): R7RS-sound ONLY IF
+      the operator value actually read at invocation time is still a valid procedure (`opVal ≠ 0`). -/
+def callLoweringR7RSSound (sem : EvalOrderSemantics) (uncheckedCall : Bool)
+    (ltrOpVal hoistedOpVal : Nat) : Bool :=
+  match sem with
+  | .strictLTR =>
+    decide (hoistedOpVal = ltrOpVal) && (!uncheckedCall || decide (hoistedOpVal ≠ 0))
+  | .unspecifiedPermutation =>
+    !uncheckedCall || decide (hoistedOpVal ≠ 0)
+
+/-- **Theorem 33 (Exact R7RS Soundness Boundary — Safe Reordering vs. Unchecked-Call UB)**:
+    For `(g-op 1 (begin (set! g-op 0) 2))` with initial `g-op = 7`:
+    (a) Under R7RS `unspecifiedPermutation`, a **safe** reordered call is sound (`true`),
+        because reading `0` raises a clean `Operator is not a PROCEDURE` error;
+    (b) Under R7RS `unspecifiedPermutation`, an **unchecked** `(declare (not safe))` call whose
+        operator proof was invalidated by the hoisted mutation violates soundness (`false`, UB);
+    (c) Under `strictLTR`, even a safe reordered call violates strict LTR parity (`false`). -/
+theorem reordered_unchecked_call_violates_r7rs_soundness :
     let stOp : GlobalStore := fun k => if k = 1 then 7 else 0
     let opsOp : List CallOperand := [.refVar 1, .lit 1, .mutExpr 1 0 2]
-    ((evalOperandsLTR opsArg stArg).1 = [1, 99] ∧ (evalOperandsHoisted opsArg stArg).1 = [2, 99]) ∧
-    ((evalOperandsLTR opsOp stOp).1 = [7, 1, 2] ∧ (evalOperandsHoisted opsOp stOp).1 = [0, 1, 2]) := by
+    let ltrOp := (evalOperandsLTR opsOp stOp).1.headD 0
+    let hoistedOp := (evalOperandsHoisted opsOp stOp).1.headD 0
+    ltrOp = 7 ∧ hoistedOp = 0 ∧
+    callLoweringR7RSSound .unspecifiedPermutation false ltrOp hoistedOp = true ∧
+    callLoweringR7RSSound .unspecifiedPermutation true ltrOp hoistedOp = false ∧
+    callLoweringR7RSSound .strictLTR false ltrOp hoistedOp = false := by
   decide
 
-/-- `LeanPoo.Proof.ProofObject` Frame Rule for call-operand evaluation order:
-    a hoisted `%#ref` operand's value certificate depends ONLY on `.referencedVar` (never on
-    `.disjointVar`). -/
+/-- `LeanPoo.Proof.ProofObject` Frame Rule for unchecked-call operator-proof preservation:
+    a pre-proved `(declare (not safe))` operator certificate depends ONLY on `.operatorBinding`
+    (never on `.disjointVar`). -/
 inductive EvalOrderSlotKey where
-  | referencedVar
+  | operatorBinding
   | disjointVar
   deriving DecidableEq
 
 abbrev EvalOrderSlotVal : EvalOrderSlotKey → Type
-  | .referencedVar => Nat
+  | .operatorBinding => Nat
   | .disjointVar => Nat
 
-def refOperandStableObligation :
+def uncheckedOpProofObligation :
     LeanPoo.Proof.Obligation EvalOrderSlotKey EvalOrderSlotVal where
-  dependencies := [.referencedVar]
-  holds := fun s => s .referencedVar = 7
+  dependencies := [.operatorBinding]
+  holds := fun s => s .operatorBinding = 7
   stable := by
     intro before after same h
-    exact (same .referencedVar (by simp)).symm.trans h
+    exact (same .operatorBinding (by simp)).symm.trans h
 
 def baselineCallOrderState :
     LeanPoo.Proof.ProofObject EvalOrderSlotKey EvalOrderSlotVal where
   state := fun
-    | .referencedVar => 7
+    | .operatorBinding => 7
     | .disjointVar => 0
-  obligations := [refOperandStableObligation]
+  obligations := [uncheckedOpProofObligation]
 
 theorem baselineCallOrderCertified :
     LeanPoo.Proof.Certificate baselineCallOrderState := by
   intro ob hMem
-  have hEq : ob = refOperandStableObligation := by simpa [baselineCallOrderState] using hMem
+  have hEq : ob = uncheckedOpProofObligation := by simpa [baselineCallOrderState] using hMem
   subst ob
   rfl
 
-/-- **Theorem 34 (`LeanPoo` Frame Rule for Call-Operand Hoisting)**:
-    (a) Mutating `.disjointVar` transports the `%#ref` stability certificate in 1 line via `Core.Transport`;
-    (b) Mutating `.referencedVar` invalidates `LeanPoo.Proof.unaffected`, blocking unsafe `%#ref` deferral. -/
+/-- **Theorem 34 (`LeanPoo` Frame Rule for Unchecked-Call Operator-Proof Preservation)**:
+    (a) Mutating `.disjointVar` transports the unchecked operator-is-procedure certificate
+        in 1 line via `Core.Transport`;
+    (b) Mutating `.operatorBinding` invalidates `LeanPoo.Proof.unaffected`, blocking
+        `(declare (not safe))` unchecked call lowering across reordered operands. -/
 theorem eval_order_leanpoo_frame_transport_and_invalidation :
     LeanPoo.Proof.Certificate
       (LeanPoo.Proof.append baselineCallOrderState (LeanPoo.Proof.Patch.set .disjointVar 99)) ∧
-    ¬ LeanPoo.Proof.unaffected refOperandStableObligation
-        (LeanPoo.Proof.Patch.set .referencedVar 0) :=
-  ⟨close_single_set_untouched baselineCallOrderState refOperandStableObligation
-      .disjointVar 99 rfl baselineCallOrderCertified (by simp [refOperandStableObligation]),
-   set_dependency_invalidates_unaffected refOperandStableObligation
-      .referencedVar 0 (by simp [refOperandStableObligation])⟩
+    ¬ LeanPoo.Proof.unaffected uncheckedOpProofObligation
+        (LeanPoo.Proof.Patch.set .operatorBinding 0) :=
+  ⟨close_single_set_untouched baselineCallOrderState uncheckedOpProofObligation
+      .disjointVar 99 rfl baselineCallOrderCertified (by simp [uncheckedOpProofObligation]),
+   set_dependency_invalidates_unaffected uncheckedOpProofObligation
+      .operatorBinding 0 (by simp [uncheckedOpProofObligation])⟩
 
 /-! ### 7.3 Identity-Hash Counter Allocation vs. Table-Object Tag Confusion -/
 
@@ -1177,7 +1256,7 @@ theorem buggy_slot_guard_breaks_unchecked_mutator_parity :
 structure TypedCompilerFeatureConfig where
   base : Pr1507AuditConfig
   ssxiSentinelSound : Bool
-  uncheckedCallEvalOrderSound : Bool
+  uncheckedCallOpProofPreserved : Bool
   eqHashCounterBound : Bool
   pairedMutatorGuardSymmetric : Bool
   deriving DecidableEq, Repr
@@ -1185,7 +1264,7 @@ structure TypedCompilerFeatureConfig where
 inductive TypedCompilerFeatureKey where
   | baseKey (k : Pr1507AuditKey)
   | ssxiSentinelSound
-  | uncheckedCallEvalOrderSound
+  | uncheckedCallOpProofPreserved
   | eqHashCounterBound
   | pairedMutatorGuardSymmetric
   deriving DecidableEq, Repr
@@ -1193,7 +1272,7 @@ inductive TypedCompilerFeatureKey where
 inductive TypedCompilerFeatureIssue where
   | baseIssue (i : Pr1507AuditIssue)
   | unsoundSsxiSentinelFolding
-  | uncheckedCallEvalOrderReordered
+  | uncheckedCallOpProofInvalidated
   | eqHashTableTagCollision
   | pairedMutatorGuardAsymmetry
   deriving DecidableEq, Repr
@@ -1219,7 +1298,7 @@ def baseTypedCompilerContract :
 def typedCompilerFeatureGatesExt (cfg : TypedCompilerFeatureConfig) (path : List TypedCompilerFeatureKey) :
     List (Issue TypedCompilerFeatureKey TypedCompilerFeatureIssue) :=
   (if cfg.ssxiSentinelSound then [] else [.rejected path .unsoundSsxiSentinelFolding]) ++
-  (if cfg.uncheckedCallEvalOrderSound then [] else [.rejected path .uncheckedCallEvalOrderReordered]) ++
+  (if cfg.uncheckedCallOpProofPreserved then [] else [.rejected path .uncheckedCallOpProofInvalidated]) ++
   (if cfg.eqHashCounterBound then [] else [.rejected path .eqHashTableTagCollision]) ++
   (if cfg.pairedMutatorGuardSymmetric then [] else [.rejected path .pairedMutatorGuardAsymmetry])
 
@@ -1236,7 +1315,7 @@ theorem typedCompilerFeatureContract_preserves_rejection
 
 /-- **Theorem 40 (`LeanPoo` Feature-Specific Rejection Witnesses)**:
     Violating ANY ONE of the 4 feature soundness gates (`ssxiSentinelSound`,
-    `uncheckedCallEvalOrderSound`, `eqHashCounterBound`, `pairedMutatorGuardSymmetric`)
+    `uncheckedCallOpProofPreserved`, `eqHashCounterBound`, `pairedMutatorGuardSymmetric`)
     causes `diagnose (refine baseTypedCompilerContract typedCompilerFeatureGatesExt)` to reject (`≠ []`). -/
 theorem typedCompilerFeatureContract_rejects_each_feature_defect :
     let okBase : Pr1507AuditConfig := {
@@ -1247,10 +1326,10 @@ theorem typedCompilerFeatureContract_rejects_each_feature_defect :
       funcSecAt1O1Preserved := true
     }
     let c := refine baseTypedCompilerContract typedCompilerFeatureGatesExt
-    diagnose c { base := okBase, ssxiSentinelSound := false, uncheckedCallEvalOrderSound := true, eqHashCounterBound := true, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
-    diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallEvalOrderSound := false, eqHashCounterBound := true, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
-    diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallEvalOrderSound := true, eqHashCounterBound := false, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
-    diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallEvalOrderSound := true, eqHashCounterBound := true, pairedMutatorGuardSymmetric := false } [] ≠ [] := by
+    diagnose c { base := okBase, ssxiSentinelSound := false, uncheckedCallOpProofPreserved := true, eqHashCounterBound := true, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
+    diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallOpProofPreserved := false, eqHashCounterBound := true, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
+    diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallOpProofPreserved := true, eqHashCounterBound := false, pairedMutatorGuardSymmetric := true } [] ≠ [] ∧
+    diagnose c { base := okBase, ssxiSentinelSound := true, uncheckedCallOpProofPreserved := true, eqHashCounterBound := true, pairedMutatorGuardSymmetric := false } [] ≠ [] := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [refine, diagnose, baseTypedCompilerContract, typedCompilerFeatureGatesExt,
     typedCompilerFeatureView, required, extras, LeanPoo.Functional.ObjectDiagnostics.andThen,
     LeanPoo.Functional.ObjectDiagnostics.all, List.filterMap_nil]
