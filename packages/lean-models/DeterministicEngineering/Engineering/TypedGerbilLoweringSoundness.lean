@@ -22,7 +22,7 @@ Formalizes the structural isomorphism between:
   before emitting C-level unsafe Gambit primitives (`##unchecked-structure-ref/set!`,
   `IRCallUnchecked`, `(declare (not safe))`).
 
-Machine-checked theorems (62):
+Machine-checked theorems (65):
 1. `unchecked_lowering_soundness_iff` — exact sound & complete characterization of safe unchecked lowering
 2. `unsealed_object_blocks_unchecked_lowering` — unsealed receiver or uninitialized `#f` slot blocks lowering
 3. `stale_offset_or_rebind_blocks_specialization` — C3 child offset drift or `rebind: #t` blocks static specialization
@@ -85,4 +85,7 @@ Machine-checked theorems (62):
 60. `cross_class_mutator_specializer_poisons_typed_slot` — countermodel where name-only specializer turns `.notAnInstance` into `.typedSlotPoisonedUB` / `.crossClassSlotLeak`
 61. `macro_fender_binder_coherence_iff` — `syntax-case` dispatch fender binder identity characterization
 62. `unbound_fender_identifier_renders_clause_dead` — universal dead-clause proof when a fender queries an unbound identifier instead of the pattern binder
+63. `buffer_cache_alloc_min_cap_and_no_overflow` — universal `∀ W n` minimum-capacity contract, `< 2×` overhead, and zero fixnum shift overflow
+64. `buffer_cache_cold_miss_roundtrip_fixed_point` — universal `∀ W n` ceiling-get / floor-put bucket fixed-point & zero-shrink reuse (+ `n = 13` old-policy counterexample)
+65. `buffer_cache_odd_external_safe_and_boundary_fallback` — odd external buffer non-undersizing safety & exact 64-bit (`W=60`) / 32-bit (`W=29`) fixnum-boundary fallback
 -/

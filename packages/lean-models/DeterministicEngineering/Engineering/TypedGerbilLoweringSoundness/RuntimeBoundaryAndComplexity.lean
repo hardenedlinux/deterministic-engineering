@@ -186,6 +186,7 @@ structure RuntimeBoundaryConfig where
   allocatorBoundarySafe : Bool
   reflectiveSingleFetchSafe : Bool
   growthOverflowAndHashLinearSafe : Bool
+  bufferCacheMinCapAndFixnumSafe : Bool
   deriving DecidableEq, Repr
 
 inductive RuntimeBoundaryKey where
@@ -193,6 +194,7 @@ inductive RuntimeBoundaryKey where
   | allocatorBoundarySafe
   | reflectiveSingleFetchSafe
   | growthOverflowAndHashLinearSafe
+  | bufferCacheMinCapAndFixnumSafe
   deriving DecidableEq, Repr
 
 inductive RuntimeBoundaryIssue where
@@ -200,6 +202,7 @@ inductive RuntimeBoundaryIssue where
   | unsafePublicAllocatorOrSystemClass
   | reflectiveLookupDescriptorOrOffsetUnsafe
   | containerGrowthOverflowOrQuadraticHash
+  | bufferCacheBucketMismatchOrFixnumOverflow
   deriving DecidableEq, Repr
 
 private def runtimeBoundaryView : View RuntimeBoundaryConfig RuntimeBoundaryKey Unit where
@@ -222,12 +225,13 @@ def baseRuntimeBoundaryContract :
 def runtimeBoundaryExtendedGates (cfg : RuntimeBoundaryConfig) (path : List RuntimeBoundaryKey) :
     List (Issue RuntimeBoundaryKey RuntimeBoundaryIssue) :=
   (if cfg.reflectiveSingleFetchSafe then [] else [.rejected path .reflectiveLookupDescriptorOrOffsetUnsafe]) ++
-  (if cfg.growthOverflowAndHashLinearSafe then [] else [.rejected path .containerGrowthOverflowOrQuadraticHash])
+  (if cfg.growthOverflowAndHashLinearSafe then [] else [.rejected path .containerGrowthOverflowOrQuadraticHash]) ++
+  (if cfg.bufferCacheMinCapAndFixnumSafe then [] else [.rejected path .bufferCacheBucketMismatchOrFixnumOverflow])
 
 /-- **Theorem 48 (`LeanPoo` 2-Step Refinement Preserves All Runtime Boundary Rejections)**:
-    Layering reflective single-fetch + overflow/complexity bounds AND any downstream
-    Aitia/Marlin host policy extension monotonically preserves every rejection from
-    `baseRuntimeBoundaryContract`. -/
+    Layering reflective single-fetch + overflow/complexity + buffer-cache bucket bounds AND
+    any downstream Aitia/Marlin host policy extension monotonically preserves every rejection
+    from `baseRuntimeBoundaryContract`. -/
 theorem runtimeBoundaryContract_preserves_rejection
     (hostAuditExt : RuntimeBoundaryConfig → List RuntimeBoundaryKey →
       List (Issue RuntimeBoundaryKey RuntimeBoundaryIssue))
@@ -235,6 +239,193 @@ theorem runtimeBoundaryContract_preserves_rejection
     (hRej : diagnose baseRuntimeBoundaryContract cfg path ≠ []) :
     diagnose (refine (refine baseRuntimeBoundaryContract runtimeBoundaryExtendedGates) hostAuditExt) cfg path ≠ [] :=
   refine_two_step_preserves_rejection baseRuntimeBoundaryContract runtimeBoundaryExtendedGates hostAuditExt cfg path hRej
+
+/-! ### 8.6 Power-of-Two Buffer Cache Ceiling/Floor Bucket Fixed-Point & Fixnum-Boundary Safety -/
+
+/-- Exact Scheme `integer-length` on nonnegative integers: `0 ↦ 0`, `(n > 0) ↦ ⌊log₂ n⌋ + 1`. -/
+def natBitLen (n : Nat) : Nat :=
+  if n = 0 then 0 else Nat.log2 n + 1
+
+/-- Ceiling power-of-two bucket queried by `buffer-cache.get`: `⌈log₂ n⌉ = integer-length (n - 1)`. -/
+def ceilPow2Bucket (n : Nat) : Nat :=
+  natBitLen (n - 1)
+
+/-- Floor power-of-two bucket populated by `buffer-cache.put!`: `⌊log₂ L⌋ = integer-length L - 1`. -/
+def floorPow2Bucket (L : Nat) : Nat :=
+  natBitLen L - 1
+
+/-- Architecture-independent cold-miss allocation size for positive fixnum width `W`
+    (`maxPow2Bucket = W - 1`, e.g. `59` on 64-bit Gambit and `28` on 32-bit Gambit):
+    rounds up to `2 ^ ceilPow2Bucket n` iff representable without fixnum shift overflow,
+    otherwise falls back to `n`. -/
+def bufferCacheAllocSize (maxPow2Bucket n : Nat) : Nat :=
+  if n = 0 then 0
+  else
+    let b := ceilPow2Bucket n
+    if b ≤ maxPow2Bucket then 2 ^ b else n
+
+private theorem natBitLen_pow2 (k : Nat) : natBitLen (2 ^ k) = k + 1 := by
+  have hPos : 2 ^ k ≠ 0 := Nat.ne_of_gt (Nat.two_pow_pos k)
+  unfold natBitLen
+  simp only [hPos, ↓reduceIte]
+  have hGe : k ≤ Nat.log2 (2 ^ k) := (Nat.le_log2 hPos).2 (Nat.le_refl _)
+  have hLt : Nat.log2 (2 ^ k) < k + 1 :=
+    (Nat.log2_lt hPos).2 (by rw [Nat.pow_succ]; have := Nat.two_pow_pos k; omega)
+  omega
+
+private theorem le_two_pow_ceilPow2Bucket (n : Nat) (hPos : 1 ≤ n) :
+    n ≤ 2 ^ ceilPow2Bucket n := by
+  unfold ceilPow2Bucket natBitLen
+  by_cases h1 : n - 1 = 0
+  · simp only [h1, ↓reduceIte]; omega
+  · simp only [h1, ↓reduceIte]
+    have hLt : n - 1 < 2 ^ (Nat.log2 (n - 1) + 1) := (Nat.log2_lt h1).1 (Nat.lt_succ_self _)
+    omega
+
+private theorem two_pow_ceilPow2Bucket_lt_two_mul (n : Nat) (hPos : 1 ≤ n) :
+    2 ^ ceilPow2Bucket n < 2 * n := by
+  unfold ceilPow2Bucket natBitLen
+  by_cases h1 : n - 1 = 0
+  · simp only [h1, ↓reduceIte]; omega
+  · simp only [h1, ↓reduceIte]
+    have hLe : 2 ^ Nat.log2 (n - 1) ≤ n - 1 := (Nat.le_log2 h1).1 (Nat.le_refl _)
+    rw [Nat.pow_succ]
+    omega
+
+private theorem ceilPow2Bucket_le_of_le_pow2 (n k : Nat) (hLe : n ≤ 2 ^ k) :
+    ceilPow2Bucket n ≤ k := by
+  unfold ceilPow2Bucket natBitLen
+  by_cases h1 : n - 1 = 0
+  · simp only [h1, ↓reduceIte]; exact Nat.zero_le k
+  · simp only [h1, ↓reduceIte]
+    have hLt : n - 1 < 2 ^ k := by omega
+    have hLogLt : Nat.log2 (n - 1) < k := (Nat.log2_lt h1).2 hLt
+    omega
+
+/-- **Theorem 63 (Minimum-Capacity Contract, `< 2×` Overhead & Zero Fixnum Overflow)**:
+    For every fixnum bit-width `W ≥ 2` (covering 32-bit `W = 29`, 64-bit `W = 60`, and arbitrary `W`)
+    and every positive fixnum `1 ≤ n < 2 ^ W`:
+    (a) `n ≤ bufferCacheAllocSize (W - 1) n` (never undersized);
+    (b) `bufferCacheAllocSize (W - 1) n < 2 ^ W` (never overflows fixnum);
+    (c) whenever `n ≤ 2 ^ (W - 1)`, `bufferCacheAllocSize (W - 1) n = 2 ^ ceilPow2Bucket n < 2 * n`. -/
+theorem buffer_cache_alloc_min_cap_and_no_overflow
+    (W n : Nat) (hW : 2 ≤ W) (hPos : 1 ≤ n) (hFix : n < 2 ^ W) :
+    n ≤ bufferCacheAllocSize (W - 1) n ∧
+    bufferCacheAllocSize (W - 1) n < 2 ^ W ∧
+    (n ≤ 2 ^ (W - 1) →
+      bufferCacheAllocSize (W - 1) n = 2 ^ ceilPow2Bucket n ∧
+      bufferCacheAllocSize (W - 1) n < 2 * n) := by
+  have hNz : n ≠ 0 := by omega
+  unfold bufferCacheAllocSize
+  simp only [hNz, ↓reduceIte]
+  refine ⟨?_, ?_, ?_⟩
+  · split
+    · exact le_two_pow_ceilPow2Bucket n hPos
+    · exact Nat.le_refl n
+  · split
+    · rename_i hB
+      have hPowLe : 2 ^ ceilPow2Bucket n ≤ 2 ^ (W - 1) := Nat.pow_le_pow_right (by decide) hB
+      have hPowLt : 2 ^ (W - 1) < 2 ^ W := Nat.pow_lt_pow_right (by decide) (by omega)
+      omega
+    · exact hFix
+  · intro hLePow
+    have hB : ceilPow2Bucket n ≤ W - 1 := ceilPow2Bucket_le_of_le_pow2 n (W - 1) hLePow
+    refine ⟨?_, ?_⟩
+    · simp only [hB, ↓reduceIte]
+    · simp only [hB, ↓reduceIte]
+      exact two_pow_ceilPow2Bucket_lt_two_mul n hPos
+
+/-- **Theorem 64 (Cold-Miss Round-Trip Fixed Point & Zero-Shrink Reuse)**:
+    For every representable request `1 ≤ n ≤ 2 ^ (W - 1)`, allocating `L = bufferCacheAllocSize (W - 1) n`
+    on a cold miss guarantees:
+    (a) `floorPow2Bucket L = ceilPow2Bucket n` (returning `L` unchanged hits the exact bucket queried by `get n`);
+    (b) `L = 2 ^ floorPow2Bucket L` (zero `u8vector-shrink!` on `put!`).
+    Conversely, exact-size allocation on `n = 13` misses its own bucket (`floor = 3 ≠ 4 = ceil`) and shrinks to `8`. -/
+theorem buffer_cache_cold_miss_roundtrip_fixed_point
+    (W n : Nat) (hPos : 1 ≤ n) (hLePow : n ≤ 2 ^ (W - 1)) :
+    let L := bufferCacheAllocSize (W - 1) n
+    floorPow2Bucket L = ceilPow2Bucket n ∧
+    L = 2 ^ floorPow2Bucket L ∧
+    (floorPow2Bucket 13 = 3 ∧ ceilPow2Bucket 13 = 4 ∧ 2 ^ floorPow2Bucket 13 = 8) := by
+  have hNz : n ≠ 0 := by omega
+  have hB : ceilPow2Bucket n ≤ W - 1 := ceilPow2Bucket_le_of_le_pow2 n (W - 1) hLePow
+  have hL : bufferCacheAllocSize (W - 1) n = 2 ^ ceilPow2Bucket n := by
+    unfold bufferCacheAllocSize
+    simp only [hNz, hB, ↓reduceIte]
+  have hFloor : floorPow2Bucket (2 ^ ceilPow2Bucket n) = ceilPow2Bucket n := by
+    unfold floorPow2Bucket
+    rw [natBitLen_pow2]
+    omega
+  refine ⟨?_, ?_, by decide⟩
+  · show floorPow2Bucket (bufferCacheAllocSize (W - 1) n) = ceilPow2Bucket n
+    rw [hL, hFloor]
+  · show bufferCacheAllocSize (W - 1) n = 2 ^ floorPow2Bucket (bufferCacheAllocSize (W - 1) n)
+    rw [hL, hFloor]
+
+/-- **Theorem 65 (Odd External Buffer Safety & Architecture-Independent Fixnum-Boundary Fallback)**:
+    (a) Returning any external buffer of length `m ≥ 1` into floor bucket `b = floorPow2Bucket m`
+        shrinks it to `2 ^ b ≤ m`, and if `get n` hits bucket `b` (`ceilPow2Bucket n = b`), then
+        `n ≤ 2 ^ b` (never hands out an undersized buffer);
+    (b) At both 64-bit (`W = 60`) and 32-bit (`W = 29`) boundaries, requests above `2 ^ (W - 1)`
+        satisfy `ceilPow2Bucket n = W > W - 1` and fall back to exact `n` without shift overflow. -/
+theorem buffer_cache_odd_external_safe_and_boundary_fallback
+    (m n : Nat) (hm : 1 ≤ m) (hn : 1 ≤ n) :
+    (2 ^ floorPow2Bucket m ≤ m) ∧
+    (ceilPow2Bucket n = floorPow2Bucket m → n ≤ 2 ^ floorPow2Bucket m) ∧
+    (bufferCacheAllocSize 59 (2 ^ 59 + 1) = 2 ^ 59 + 1 ∧
+     bufferCacheAllocSize 59 (2 ^ 60 - 1) = 2 ^ 60 - 1 ∧
+     bufferCacheAllocSize 28 (2 ^ 28 + 1) = 2 ^ 28 + 1 ∧
+     bufferCacheAllocSize 28 (2 ^ 29 - 1) = 2 ^ 29 - 1) := by
+  refine ⟨?_, ?_, ?_⟩
+  · unfold floorPow2Bucket natBitLen
+    have hmNz : m ≠ 0 := by omega
+    simp only [hmNz, ↓reduceIte, Nat.add_sub_cancel]
+    exact (Nat.le_log2 hmNz).1 (Nat.le_refl _)
+  · intro hEq
+    rw [← hEq]
+    exact le_two_pow_ceilPow2Bucket n hn
+  · have h64a : ¬ (ceilPow2Bucket (2 ^ 59 + 1) ≤ 59) := by
+      unfold ceilPow2Bucket natBitLen
+      have hSub : 2 ^ 59 + 1 - 1 = 2 ^ 59 := by omega
+      rw [hSub]
+      have hLen := natBitLen_pow2 59
+      unfold natBitLen at hLen
+      have hNz : 2 ^ 59 ≠ 0 := Nat.ne_of_gt (Nat.two_pow_pos 59)
+      simp only [hNz, ↓reduceIte] at hLen ⊢
+      omega
+    have h64b : ¬ (ceilPow2Bucket (2 ^ 60 - 1) ≤ 59) := by
+      unfold ceilPow2Bucket natBitLen
+      have hSub : 2 ^ 60 - 1 - 1 ≠ 0 := by omega
+      simp only [hSub, ↓reduceIte]
+      have hGe : 59 ≤ Nat.log2 (2 ^ 60 - 1 - 1) :=
+        (Nat.le_log2 hSub).2 (by decide)
+      omega
+    have h32a : ¬ (ceilPow2Bucket (2 ^ 28 + 1) ≤ 28) := by
+      unfold ceilPow2Bucket natBitLen
+      have hSub : 2 ^ 28 + 1 - 1 = 2 ^ 28 := by omega
+      rw [hSub]
+      have hLen := natBitLen_pow2 28
+      unfold natBitLen at hLen
+      have hNz : 2 ^ 28 ≠ 0 := Nat.ne_of_gt (Nat.two_pow_pos 28)
+      simp only [hNz, ↓reduceIte] at hLen ⊢
+      omega
+    have h32b : ¬ (ceilPow2Bucket (2 ^ 29 - 1) ≤ 28) := by
+      unfold ceilPow2Bucket natBitLen
+      have hSub : 2 ^ 29 - 1 - 1 ≠ 0 := by omega
+      simp only [hSub, ↓reduceIte]
+      have hGe : 28 ≤ Nat.log2 (2 ^ 29 - 1 - 1) :=
+        (Nat.le_log2 hSub).2 (by decide)
+      omega
+    unfold bufferCacheAllocSize
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · have hNz : 2 ^ 59 + 1 ≠ 0 := by omega
+      simp only [hNz, h64a, ↓reduceIte]
+    · have hNz : 2 ^ 60 - 1 ≠ 0 := by decide
+      simp only [hNz, h64b, ↓reduceIte]
+    · have hNz : 2 ^ 28 + 1 ≠ 0 := by omega
+      simp only [hNz, h32a, ↓reduceIte]
+    · have hNz : 2 ^ 29 - 1 ≠ 0 := by decide
+      simp only [hNz, h32b, ↓reduceIte]
 
 end RuntimeBoundaryAndComplexityInvariants
 
