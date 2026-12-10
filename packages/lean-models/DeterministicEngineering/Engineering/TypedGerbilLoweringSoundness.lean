@@ -9,6 +9,7 @@ import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.Diagnos
 import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.FeatureOperationalSoundness
 import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.RuntimeBoundaryAndComplexity
 import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.DesignAndEpistemicSoundness
+import DeterministicEngineering.Engineering.TypedGerbilLoweringSoundness.PerformanceAndComplexityInvariants
 
 /-!
 # Typed Gerbil Unchecked Lowering, Footprint Transport & Aeneas TCB Soundness
@@ -22,7 +23,7 @@ Formalizes the structural isomorphism between:
   before emitting C-level unsafe Gambit primitives (`##unchecked-structure-ref/set!`,
   `IRCallUnchecked`, `(declare (not safe))`).
 
-Machine-checked theorems (65):
+Machine-checked theorems (72):
 1. `unchecked_lowering_soundness_iff` — exact sound & complete characterization of safe unchecked lowering
 2. `unsealed_object_blocks_unchecked_lowering` — unsealed receiver or uninitialized `#f` slot blocks lowering
 3. `stale_offset_or_rebind_blocks_specialization` — C3 child offset drift or `rebind: #t` blocks static specialization
@@ -88,4 +89,11 @@ Machine-checked theorems (65):
 63. `buffer_cache_alloc_min_cap_and_no_overflow` — universal `∀ W n` minimum-capacity contract, `< 2×` overhead, and zero fixnum shift overflow
 64. `buffer_cache_cold_miss_roundtrip_fixed_point` — universal `∀ W n` ceiling-get / floor-put bucket fixed-point & zero-shrink reuse (+ `n = 13` old-policy counterexample)
 65. `buffer_cache_odd_external_safe_and_boundary_fallback` — odd external buffer non-undersizing safety & exact 64-bit (`W=60`) / 32-bit (`W=29`) fixnum-boundary fallback
+66. `memo_table_hit_zero_recompute_and_total_fallback` — bounded memoized constant-table totality & zero-recompute hit invariant vs dead-cache / missing-`else` countermodel
+67. `fold_accumulator_preservation_and_void_corruption` — total counting-fold accumulator preservation vs one-armed `unless` `#!void` corruption
+68. `geometric_vs_linear_growth_allocation_bounds` — exact closed-form `Θ(P · k²)` linear-page-grow vs `< 2×` geometric doubling allocation bounds
+69. `nested_retry_exponential_vs_decoupled_linear_work` — universal `∀ r ≥ 2, K ≥ 3`, `r * K < r ^ K` decoupled loop analysis vs nested speculative body retry
+70. `loop_copy_barrier_decouples_inplace_bce_from_peeling` — zero-copy in-place inductive BCE dominance over copy-barrier-coupled gating on `let` / `@type` loops
+71. `specializer_memo_reduces_quadratic_per_call_to_linear` — universal `∀ C, m` (`C ≥ 2, m ≥ 4` or `C ≥ 3, m ≥ 3`), `m*(m-1) + C*m < C*m*(m-1)` memoized specializer selection bound
+72. `performanceComplexityContract_preserves_rejection` — `LeanPoo.Functional.ObjectContract` 2-step refinement over all 6 performance & complexity gates
 -/
